@@ -425,13 +425,18 @@ def consultar(lat: float, lon: float, zon, ade, via, extras=None) -> dict:
         tp_hit = extras["tp"][extras["tp"].contains(ponto)]
         if not tp_hit.empty:
             tp_val = float(tp_hit.iloc[0]["TAXA_PERME"])
-            ficha["taxa_permeabilidade_min"] = f"{tp_val:g}%"
-            ficha["taxa_ocupacao_max"] = TP_PARA_TO.get(tp_val, "conferir tabela 11")
-            msg = tp_hit.iloc[0].get("MENSAGEM_P")
-            if isinstance(msg, str) and msg.strip():
-                ficha["tp_observacao"] = msg
-            if "ADE Cidade Jardim" in r["ades"]:
-                ficha["taxa_ocupacao_max"] = "40% (ADE Cidade Jardim, t.11 nota 5 — prevalece)"
+            if tp_val != tp_val:
+                # NaN: a camada cobre o ponto mas não traz o valor (visto em ZEIS-1). Antes
+                # isso virava "nan%" na ficha; agora vira "Não verificado" com aviso.
+                r["alertas"].append("Taxa de permeabilidade: a camada oficial cobre este ponto mas não informa o valor. TP/TO não verificadas; confirme na Informação Básica da Prefeitura.")
+            else:
+                ficha["taxa_permeabilidade_min"] = f"{tp_val:g}%"
+                ficha["taxa_ocupacao_max"] = TP_PARA_TO.get(tp_val, "conferir tabela 11")
+                msg = tp_hit.iloc[0].get("MENSAGEM_P")
+                if isinstance(msg, str) and msg.strip():
+                    ficha["tp_observacao"] = msg
+                if "ADE Cidade Jardim" in r["ades"]:
+                    ficha["taxa_ocupacao_max"] = "40% (ADE Cidade Jardim, t.11 nota 5 — prevalece)"
         else:
             r["alertas"].append("Ponto fora da camada de taxa de permeabilidade — TO/TP não determinadas.")
 

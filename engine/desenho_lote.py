@@ -290,26 +290,47 @@ def calcular_altura_maxima(poly_desenho, testadas, af_por_rua, af_exc, fator_b,
         mancha, _ = calcular_mancha(envelope, faixa_tp, to_m2_max)
         return mancha.area if mancha is not None else 0.0
 
-    if _mancha_area(h_min) < area_min_util:
+    import time as _time
+    _t0 = _time.perf_counter()
+    _area_hmin = _mancha_area(h_min)
+    _custo = _time.perf_counter() - _t0
+    if _area_hmin < area_min_util:
         return h_min  # nem na altura mínima sobra área útil
 
+    # Lote "pesado": se UMA avaliação já leva mais de 0,15 s (polígono com muitos
+    # vértices, como o quarteirão público de 19 ha e 119 vértices em -19,9245/-43,9352,
+    # que levava ~170 s aqui e estourava o tempo do servidor em produção, virando
+    # erro 500), a varredura de 0,5 em 0,5 m faz ~190 avaliações. Então a varredura
+    # é grossa (de 10 em 10 m) e a busca binária final refina dentro do intervalo
+    # em que achou o primeiro zero (o suficiente: o resultado é arredondado a 0,1 m).
+    # Troca aceita só para lote pesado: um zero "passageiro" (o solavanco descrito
+    # acima) menor que 10 m pode passar batido. Lote leve (a imensa maioria) segue
+    # exatamente como antes.
+    grosso = passo * 20 if _custo > 0.15 else passo
+
     h_anterior = h_min
-    h = h_min + passo
-    while h <= h_max:
+    h = h_min
+    while True:
+        h = min(h + grosso, h_max)
         if _mancha_area(h) < area_min_util:
-            # achou o primeiro "zero" — refina só entre h_anterior (bom) e
-            # h (ruim), sem olhar mais nada acima disso
-            lo, hi = h_anterior, h
-            for _ in range(10):
-                mid = (lo + hi) / 2
-                if _mancha_area(mid) >= area_min_util:
-                    lo = mid
-                else:
-                    hi = mid
-            return round(lo, 1)
+            break  # achou o primeiro "zero"
         h_anterior = h
-        h += passo
-    return round(h_anterior, 1)  # nunca zerou até h_max
+        if h >= h_max:
+            return round(h_anterior, 1)  # nunca zerou até h_max
+        if _custo > 0.15 and _time.perf_counter() - _t0 > 5.0:
+            # orçamento de tempo só para lote pesado (o servidor grátis é mais lento que este
+            # computador e mata a requisição em ~30 s): devolve a última altura JÁ confirmada
+            # como construível. É um teto conservador para o controle, nunca um valor inventado.
+            return round(h_anterior, 1)
+    # refina só entre h_anterior (bom) e h (ruim), sem olhar mais nada acima disso
+    lo, hi = h_anterior, h
+    for _ in range(10 if grosso == passo else 8):
+        mid = (lo + hi) / 2
+        if _mancha_area(mid) >= area_min_util:
+            lo = mid
+        else:
+            hi = mid
+    return round(lo, 1)
 
 
 def poligono_para_coords(poly):

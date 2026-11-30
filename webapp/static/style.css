@@ -1755,3 +1755,107 @@ nav .links a { white-space: nowrap; }
 @media (max-width: 640px) { .cta-meio .link-exemplos { display: block; margin: 14px 0 0; } }
 
 .ficha-exemplo .aviso-ficha { font-size: 13px; line-height: 1.5; margin: 0 0 18px; padding: 10px 14px; border-left: 3px solid var(--terra); background: rgba(0,0,0,.035); }
+
+/* ============================================================
+   Fim da ficha em janelas + ajustes do celular (30/11/2026)
+   O texto longo (o que não verifica, fontes, base legal, aviso e contato)
+   saiu da página e mora em <dialog>, aberto por chips. O rodapé ficou
+   com uma linha de aviso e uma linha de links.
+   ============================================================ */
+.link-btn {
+  appearance: none; -webkit-appearance: none; background: none; border: 0;
+  padding: 6px 2px; margin: 0; font: inherit; color: inherit; cursor: pointer;
+  text-decoration: underline; text-underline-offset: 2px; letter-spacing: inherit;
+}
+.link-btn:hover { color: var(--terra); }
+footer .aviso-curto { max-width: 720px; margin: 0 auto 12px; font-size: 12.5px; line-height: 1.5; }
+footer .aviso-curto .link-btn { color: var(--terra); font-weight: 600; }
+.legal .link-btn { font-family: var(--mono); font-size: 10.5px; color: var(--grafite); }
+.legal .link-btn:hover { color: var(--terra); }
+
+/* barra de chips no fim da ficha */
+.ficha-mais { margin: 6px 22px 20px; padding-top: 14px; border-top: 1px dashed var(--linha); }
+.ficha-mais-rotulo {
+  display: block; margin-bottom: 10px;
+  font-family: var(--mono); font-size: 10px; font-weight: 600; letter-spacing: .16em;
+  text-transform: uppercase; color: var(--grafite);
+}
+.ficha-mais-botoes { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip-info {
+  font-family: var(--mono); font-size: 12px; letter-spacing: .03em; line-height: 1.2;
+  color: var(--tinta); background: var(--papel-vivo);
+  border: 1.5px solid var(--tinta); border-radius: 0;
+  padding: 9px 14px; min-height: 40px; cursor: pointer;
+}
+.chip-info:hover { background: var(--tinta); color: var(--papel); }
+.chip-info:focus-visible, .info-dialog-x:focus-visible, .link-btn:focus-visible { outline: 2px solid var(--terra); outline-offset: 2px; }
+/* "o que não verifica" é aviso de honestidade: destaque tracejado em terra */
+.chip-info-alerta { border-style: dashed; border-color: var(--terra); color: var(--terra); }
+.chip-info-alerta:hover { background: var(--terra); color: #fff; }
+.chip-info .bloco-qtd { font-weight: 400; }
+
+/* a janela */
+dialog.info-dialog {
+  border: 2px solid var(--tinta); background: var(--papel-vivo); color: var(--tinta);
+  padding: 0; margin: auto;
+  width: min(640px, calc(100vw - 24px)); max-width: calc(100vw - 24px);
+  max-height: min(82vh, 720px);
+  box-shadow: 6px 6px 0 rgba(20, 32, 44, .25); overflow: hidden;
+}
+dialog.info-dialog::backdrop { background: rgba(20, 32, 44, .55); }
+.info-dialog-caixa { display: flex; flex-direction: column; max-height: min(82vh, 720px); }
+.info-dialog-cab {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 12px 8px 12px 18px; border-bottom: 2px solid var(--tinta); flex-shrink: 0;
+}
+.info-dialog-cab h4 { margin: 0; font-family: var(--serif); font-size: 18px; font-weight: 600; letter-spacing: -.01em; }
+.info-dialog-x {
+  appearance: none; -webkit-appearance: none; background: none; border: 0; cursor: pointer;
+  width: 44px; height: 44px; font-size: 28px; line-height: 1; color: var(--grafite);
+}
+.info-dialog-x:hover { color: var(--terra); }
+.info-dialog-corpo {
+  padding: 16px 18px 22px; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+}
+.info-dialog-corpo p { font-size: 14px; line-height: 1.55; color: var(--tinta-2); margin: 0 0 12px; }
+.info-dialog-corpo ul { margin: 0 0 12px; padding-left: 18px; }
+.info-dialog-corpo li { font-size: 13.5px; line-height: 1.5; color: var(--tinta-2); margin-bottom: 9px; }
+.info-dialog-corpo .sub { font-size: 12px; color: var(--grafite); }
+.info-dialog-acao { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--linha); }
+.info-dialog-acao .link-btn { color: var(--terra); font-weight: 600; }
+/* o corpo da base legal reaproveita a classe antiga, que tinha moldura e margem */
+.info-dialog-corpo.bloco-base-legal { margin: 0; border: 0; padding: 16px 18px 22px; }
+.info-dialog .base-legal-art summary { padding: 6px 0; min-height: 36px; }
+html.dialog-aberto { overflow: hidden; }
+
+/* celular: a janela vira uma folha que sobe da borda de baixo */
+@media (max-width: 640px) {
+  dialog.info-dialog {
+    width: 100vw; max-width: 100vw; margin: auto 0 0 0;
+    border-width: 2px 0 0 0; box-shadow: none; max-height: 88vh;
+  }
+  .info-dialog-caixa { max-height: 88vh; padding-bottom: env(safe-area-inset-bottom); }
+  .ficha-mais { margin-left: 14px; margin-right: 14px; }
+  .ficha-mais-botoes { gap: 8px; }
+  .chip-info { flex: 1 1 calc(50% - 8px); text-align: center; }
+}
+
+/* ---- celular: ficha mais curta, campos legíveis e alvos de toque ---- */
+@media (max-width: 760px) {
+  /* campos curtos em duas colunas (antes: um por linha, a ficha ficava com ~9.000 px) */
+  .cel { grid-column: span 1; padding: 11px 12px; }
+  .cel-1, .cel-2, .cel-ca { grid-column: span 1; }
+  .cel-3, .cel-full { grid-column: 1 / -1; }
+  .cel .v { overflow-wrap: anywhere; }
+  .cel .v.vnum { font-size: 19px; }
+  .cel .k { font-size: 9px; }
+  .ficha-rodape { font-size: 10px; }
+}
+@media (max-width: 640px) {
+  /* 16px no campo de busca: abaixo disso o iPhone dá zoom ao tocar */
+  .caixa-busca input[type="text"], .busca-hero input[type="text"] { font-size: 16px; }
+}
+@media (pointer: coarse) {
+  .fsec-fontes-btn { padding: 10px 15px; }
+  .botao-mini { min-height: 42px; }
+}

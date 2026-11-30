@@ -901,4 +901,45 @@
       });
     });
   }
+
+  /* ---------- 10. Janelas de informação (dialog nativo) ----------
+     O texto longo do fim da ficha (o que não verifica, fontes, base legal, aviso e
+     contato) fica em janelas abertas por botões [data-dialog="id"]. Fecha com o X,
+     com Esc ou tocando fora. Sem showModal (navegador muito antigo), abre simples. */
+  function abrirDialog(id) {
+    var d = document.getElementById(id);
+    if (!d) return;
+    if (typeof d.showModal === "function") {
+      if (!d.open) d.showModal();
+    } else {
+      d.setAttribute("open", "");
+    }
+    document.documentElement.classList.add("dialog-aberto");
+    try { ga("info_aberta", { janela: id }); } catch (e) { /* analytics é opcional */ }
+  }
+  document.addEventListener("click", function (e) {
+    var abre = e.target.closest ? e.target.closest("[data-dialog]") : null;
+    if (abre) { e.preventDefault(); abrirDialog(abre.getAttribute("data-dialog")); return; }
+    var fecha = e.target.closest ? e.target.closest("[data-fechar-dialog]") : null;
+    if (fecha) {
+      var d = fecha.closest("dialog");
+      if (d) { if (d.close) d.close(); else d.removeAttribute("open"); }
+      if (fecha.hasAttribute("data-abrir-relato")) {
+        var r = document.getElementById("abrir-relato");
+        if (r) r.click();
+      }
+      return;
+    }
+    // toque no fundo escurecido: o alvo é o próprio <dialog> (a caixa interna cobre todo o conteúdo)
+    if (e.target.tagName === "DIALOG" && e.target.classList.contains("info-dialog")) {
+      if (e.target.close) e.target.close(); else e.target.removeAttribute("open");
+    }
+  });
+  // destrava a rolagem da página quando a última janela fecha (por X, Esc ou fundo)
+  document.addEventListener("close", function (e) {
+    if (e.target && e.target.tagName === "DIALOG" &&
+        !document.querySelector("dialog.info-dialog[open]")) {
+      document.documentElement.classList.remove("dialog-aberto");
+    }
+  }, true);
 })();

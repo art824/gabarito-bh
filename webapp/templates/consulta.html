@@ -34,6 +34,9 @@
 <p class="fontes-grupo"><span class="fonte-tag tag-conta">Conta do Gabarito</span> medido ou calculado por nós — é o que mais vale conferir</p>
 {% endmacro %}
 
+{# o aviso curto já está no fim da ficha; o rodapé não o repete #}
+{% block aviso_rodape %}{% endblock %}
+
 {% block conteudo %}
 
 <div class="container consulta-topo {{ 'com-ficha' if resultado else '' }}">
@@ -469,6 +472,12 @@
           <span class="v vnum">{{ f.taxa_ocupacao_max }}</span>
           {% if f.tp_observacao %}<span class="sub">{{ f.tp_observacao }}</span>{% endif %}
         </div>
+        {% else %}
+        <div class="cel cel-full">
+          <span class="k">Permeabilidade (TP) e ocupação (TO)</span>
+          <span class="v">Não verificado</span>
+          <span class="sub">A camada oficial não informa o valor neste ponto. Confirme na Informação Básica da Prefeitura.</span>
+        </div>
         {% endif %}
       </div>
 
@@ -851,19 +860,26 @@
     </div>
     {% endif %}
 
+    {# Fim da ficha: o texto longo mora em janelas (dialog), abertas por chips. #}
     {% if resultado.alertas %}
-    <details class="bloco-alertas bloco-recolhivel">
-      <summary><h4>O que esta ficha não verifica <span class="bloco-qtd">({{ resultado.alertas|length }})</span></h4></summary>
-      <ul>
-        {% for a in resultado.alertas %}
-        <li>{{ a }}</li>
-        {% endfor %}
-      </ul>
-    </details>
+    <dialog class="info-dialog" id="dlg-alertas" aria-labelledby="dlg-alertas-t">
+      <div class="info-dialog-caixa">
+        <div class="info-dialog-cab"><h4 id="dlg-alertas-t">O que esta ficha não verifica</h4><button type="button" class="info-dialog-x" data-fechar-dialog aria-label="Fechar">×</button></div>
+        <div class="info-dialog-corpo">
+          <ul>
+            {% for a in resultado.alertas %}
+            <li>{{ a }}</li>
+            {% endfor %}
+          </ul>
+        </div>
+      </div>
+    </dialog>
     {% endif %}
 
-    <details class="bloco-fontes bloco-recolhivel">
-      <summary><h4>Fontes dos dados</h4></summary>
+    <dialog class="info-dialog" id="dlg-fontes" aria-labelledby="dlg-fontes-t">
+      <div class="info-dialog-caixa">
+        <div class="info-dialog-cab"><h4 id="dlg-fontes-t">Fontes dos dados</h4><button type="button" class="info-dialog-x" data-fechar-dialog aria-label="Fechar">×</button></div>
+        <div class="info-dialog-corpo">
       <ul>
         <li><b>Prefeitura de Belo Horizonte</b> — mapas oficiais de zoneamento, ADEs e seus setores, classificação viária, taxa de permeabilidade, conexão verde, conexão de fundo de vale, centralidade local, recuo de alinhamento, projeto viário prioritário, bairros, proteção cultural e APP. Públicos no BHMap (bhmap.pbh.gov.br); a cópia usada aqui é de <b>julho/2026</b>.</li>
         <li><b>Cadastro Técnico Municipal</b> — o desenho oficial de cada lote e sua área.</li>
@@ -874,11 +890,15 @@
         <li><b>Mapbox</b> — só converte o endereço digitado em coordenada. O lote em si é sempre confirmado no cadastro da Prefeitura, nunca no Mapbox.</li>
       </ul>
       <p class="sub">Duas ressalvas honestas: o Plano Diretor está em revisão, então a base legal pode mudar; e a Prefeitura atualiza seus cadastros periodicamente, então pode haver divergência entre a cópia de julho/2026 usada aqui e o cadastro de hoje. Para decisões definitivas, confirme na fonte.</p>
-    </details>
+        </div>
+      </div>
+    </dialog>
 
     {% if base_legal %}
-    <details class="bloco-base-legal bloco-recolhivel">
-      <summary><h4>Base legal</h4></summary>
+    <dialog class="info-dialog" id="dlg-base-legal" aria-labelledby="dlg-base-legal-t">
+      <div class="info-dialog-caixa">
+        <div class="info-dialog-cab"><h4 id="dlg-base-legal-t">Base legal</h4><button type="button" class="info-dialog-x" data-fechar-dialog aria-label="Fechar">×</button></div>
+        <div class="info-dialog-corpo bloco-base-legal">
       <p class="sub">{{ base_legal.lei }}. Artigos em que esta ficha se apoia. Texto conferido em <b>{{ base_legal.verificado_em[8:10] }}/{{ base_legal.verificado_em[5:7] }}/{{ base_legal.verificado_em[0:4] }}</b> ({{ base_legal.fonte }}). Os números da ficha vêm do Anexo XII, que é outra tabela.</p>
       {% for a in base_legal.artigos %}
       <details class="base-legal-art">
@@ -886,15 +906,27 @@
         <div class="base-legal-texto">
           {% for l in a.linhas %}<p>{{ l }}</p>{% endfor %}
           <p class="mono base-legal-rodape">{{ a.local }} · situação no texto consolidado: {{ a.situacao }}</p>
-        </details>
+        </div>
       </details>
       {% endfor %}
       <p class="sub">{{ base_legal.aviso }}{% if base_legal.url_oficial %} Texto oficial: <a href="{{ base_legal.url_oficial }}" target="_blank" rel="noopener">site da Câmara Municipal</a>.{% endif %}</p>
-    </div>
+        </div>
+      </div>
+    </dialog>
     {% endif %}
 
+    <div class="ficha-mais">
+      <span class="ficha-mais-rotulo">Mais sobre esta ficha</span>
+      <div class="ficha-mais-botoes">
+        {% if resultado.alertas %}<button type="button" class="chip-info chip-info-alerta" data-dialog="dlg-alertas">O que não verifica <span class="bloco-qtd">({{ resultado.alertas|length }})</span></button>{% endif %}
+        <button type="button" class="chip-info" data-dialog="dlg-fontes">Fontes dos dados</button>
+        {% if base_legal %}<button type="button" class="chip-info" data-dialog="dlg-base-legal">Base legal</button>{% endif %}
+        <button type="button" class="chip-info" data-dialog="dlg-sobre-aviso">Aviso e contato</button>
+      </div>
+    </div>
+
     <div class="ficha-rodape">
-      <span>Apoio ao estudo preliminar — não substitui um responsável técnico (arquiteto/engenheiro) nem a consulta oficial à Prefeitura de BH</span>
+      <span>Estudo preliminar: não substitui responsável técnico nem a consulta oficial à Prefeitura. Plano Diretor em revisão.</span>
       <span>GABARITO · BH</span>
     </div>
   </article>

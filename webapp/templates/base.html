@@ -60,27 +60,29 @@
 
 <footer>
   <div class="container">
-    <p class="aviso">
-      O Gabarito é uma ferramenta de apoio ao estudo preliminar. As informações
-      apresentadas <b>não substituem</b> a análise de um responsável técnico nem a
-      consulta oficial junto à Prefeitura de Belo Horizonte. O Plano Diretor
-      (Lei 11.181/19) está em processo de revisão — a base legal pode mudar.
+    {% block aviso_rodape %}
+    <p class="aviso aviso-curto">
+      Ferramenta de apoio ao estudo preliminar: <b>não substitui</b> um responsável técnico nem a
+      consulta oficial à Prefeitura de BH. O Plano Diretor (Lei 11.181/19) está em revisão.
+      <button type="button" class="link-btn" data-dialog="dlg-sobre-aviso">Saiba mais</button>
     </p>
-    <div class="footer-feedback">
-      <p>Alguma informação estava incorreta ou não ideal? Nos informe para que possamos melhorar.</p>
-      <button type="button" class="botao botao-mini" id="abrir-relato">Reportar um erro</button>
-    </div>
-    <div class="assinatura">
-      <p class="assinatura-autor">
-        Desenvolvido por <b>Arthur Cunha Ferreira</b>, graduando em Arquitetura e Urbanismo pela UFMG.
-      </p>
-      <p class="assinatura-contato">
-        Contato: <span class="email-destaque">arthurcunhaf@gmail.com</span>
-      </p>
-    </div>
-    <p class="legal">Gabarito · Lei 11.181/19 · Belo Horizonte, MG · <a href="/exemplos">Exemplos</a> · <a href="/sobre">Sobre</a> · <a href="/privacidade">Privacidade</a></p>
+    {% endblock %}
+    <p class="legal">Gabarito · Belo Horizonte, MG · <a href="/exemplos">Exemplos</a> · <a href="/sobre">Sobre</a> · <a href="/privacidade">Privacidade</a> · <button type="button" class="link-btn" id="abrir-relato">Reportar um erro</button></p>
   </div>
 </footer>
+
+<!-- Aviso completo e contato: antes ocupavam o rodapé de todas as páginas; agora ficam numa janela. -->
+<dialog class="info-dialog" id="dlg-sobre-aviso" aria-labelledby="dlg-sobre-aviso-t">
+  <div class="info-dialog-caixa">
+    <div class="info-dialog-cab"><h4 id="dlg-sobre-aviso-t">Aviso e contato</h4><button type="button" class="info-dialog-x" data-fechar-dialog aria-label="Fechar">×</button></div>
+    <div class="info-dialog-corpo">
+      <p>O Gabarito é uma ferramenta de apoio ao estudo preliminar. As informações apresentadas <b>não substituem</b> a análise de um responsável técnico nem a consulta oficial junto à Prefeitura de Belo Horizonte. O Plano Diretor (Lei 11.181/19) está em processo de revisão: a base legal pode mudar.</p>
+      <p>Desenvolvido por <b>Arthur Cunha Ferreira</b>, graduando em Arquitetura e Urbanismo pela UFMG.</p>
+      <p>Contato: <span class="email-destaque">arthurcunhaf@gmail.com</span></p>
+      <p class="info-dialog-acao">Alguma informação estava incorreta ou não ideal? <button type="button" class="link-btn" data-fechar-dialog data-abrir-relato>Reportar um erro</button></p>
+    </div>
+  </div>
+</dialog>
 
 <!-- Formulário de relato: enviado pro servidor (não usa mailto:, que no
      Windows abre o diálogo de "escolher app de e-mail" e falha sem cliente
