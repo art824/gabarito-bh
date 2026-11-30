@@ -373,6 +373,7 @@
 
       /* nome da via — único texto de contexto que fica no desenho, além
          da área do lote */
+      var nomesVia = [];
       (d.testadas || []).forEach(function (t) {
         if (!t.rua) return;
         var meio = pontoMedioArestas(d.contorno, t.indices_arestas, n);
@@ -389,6 +390,7 @@
         });
         nomeVia.textContent = (t.classificacao ? _rotuloClasseVia(t.classificacao) + " · " : "") + t.rua;
         gCotas.appendChild(nomeVia);
+        nomesVia.push(nomeVia);
       });
 
       /* área: caixa de destaque grande, posição fixa (canto sup. esquerdo,
@@ -407,6 +409,33 @@
       val.textContent = fmtBR(d.area_total) + " m²";
       gArea.appendChild(rot); gArea.appendChild(val);
       gCotas.appendChild(gArea);
+
+      /* o nome da via de cima podia ficar POR BAIXO da caixa "ÁREA DO LOTE" (visto
+         no celular: "Via Arterial · RUA CLAUDIO MANOEL" cortado pela caixa). Se um
+         nome colide com a caixa, desliza para a direita da caixa; se não couber na
+         largura do desenho, desce para baixo dela. */
+      try {
+        var svgDes = gCotas.ownerSVGElement, vb = svgDes && svgDes.viewBox && svgDes.viewBox.baseVal;
+        var cx1 = 12, cy1 = 12, cx2 = 132, cy2 = 62;
+        nomesVia.forEach(function (el) {
+          var b = el.getBBox();
+          if (b.x + b.width < cx1 || b.x > cx2 || b.y + b.height < cy1 || b.y > cy2) return;
+          var x = parseFloat(el.getAttribute("x"));
+          var novoX = x + (cx2 + 8 - b.x);
+          if (vb && vb.width && novoX + b.width / 2 <= vb.width - 6) {
+            el.setAttribute("x", novoX);
+          } else {
+            el.setAttribute("y", parseFloat(el.getAttribute("y")) + (cy2 + 8 - b.y));
+          }
+        });
+        /* nome de via comprido não pode passar da borda do desenho (era cortado) */
+        nomesVia.forEach(function (el) {
+          if (!vb || !vb.width) return;
+          var b = el.getBBox(), x = parseFloat(el.getAttribute("x"));
+          if (b.x < 4) el.setAttribute("x", x + (4 - b.x));
+          else if (b.x + b.width > vb.width - 4) el.setAttribute("x", x - (b.x + b.width - (vb.width - 4)));
+        });
+      } catch (e) { /* ajuste estético: se o navegador não medir o texto, segue como estava */ }
 
       var calcTxt;
       if (H < 8) calcTxt = "H < 8,0 m → afast. lateral/fundos mín. 1,50 m (t.4)";
