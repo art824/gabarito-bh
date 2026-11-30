@@ -1768,8 +1768,6 @@ nav .links a { white-space: nowrap; }
   text-decoration: underline; text-underline-offset: 2px; letter-spacing: inherit;
 }
 .link-btn:hover { color: var(--terra); }
-footer .aviso-curto { max-width: 720px; margin: 0 auto 12px; font-size: 12.5px; line-height: 1.5; }
-footer .aviso-curto .link-btn { color: var(--terra); font-weight: 600; }
 .legal .link-btn { font-family: var(--mono); font-size: 10.5px; color: var(--grafite); }
 .legal .link-btn:hover { color: var(--terra); }
 

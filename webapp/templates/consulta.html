@@ -34,9 +34,6 @@
 <p class="fontes-grupo"><span class="fonte-tag tag-conta">Conta do Gabarito</span> medido ou calculado por nós — é o que mais vale conferir</p>
 {% endmacro %}
 
-{# o aviso curto já está no fim da ficha; o rodapé não o repete #}
-{% block aviso_rodape %}{% endblock %}
-
 {% block conteudo %}
 
 <div class="container consulta-topo {{ 'com-ficha' if resultado else '' }}">
@@ -921,7 +918,6 @@
         {% if resultado.alertas %}<button type="button" class="chip-info chip-info-alerta" data-dialog="dlg-alertas">O que não verifica <span class="bloco-qtd">({{ resultado.alertas|length }})</span></button>{% endif %}
         <button type="button" class="chip-info" data-dialog="dlg-fontes">Fontes dos dados</button>
         {% if base_legal %}<button type="button" class="chip-info" data-dialog="dlg-base-legal">Base legal</button>{% endif %}
-        <button type="button" class="chip-info" data-dialog="dlg-sobre-aviso">Aviso e contato</button>
       </div>
     </div>
 
