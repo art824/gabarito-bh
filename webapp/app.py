@@ -1032,14 +1032,27 @@ def _calcular_desenho(lat: float, lon: float, altura: float, res: dict | None = 
 
     af_por_rua = {t["rua"]: _resolver_af_regra_geral(t.get("classificacao")) for t in testadas}
 
+
     # faixa de TP não depende da altura (só do contorno/testadas) — calcula
     # uma vez só e reaproveita tanto na altura pedida quanto na busca da
     # altura máxima abaixo
+    _sonda = time.perf_counter()
     faixa_tp_base = None
     if estudo.get("tp_pct") is not None:
         area_min = poly_d.area * estudo["tp_pct"] / 100
         faixa_tp_base = calcular_faixa_permeavel(poly_d, testadas, area_min)
     to_m2_max = poly_d.area * estudo["to_pct"] / 100 if estudo.get("to_pct") is not None else None
+
+    # Lote "pesado" (ex.: o quarteirão público de 19 ha e 119 vértices em -19,9245/-43,9352):
+    # a faixa permeável + UMA mancha já levam ~0,8 s no computador (e ~3x no servidor grátis),
+    # e o desenho faz dezenas de manchas. A requisição passava de 30 s e virava erro 500.
+    # Lotes normais gastam poucos milissegundos nisso. Se a sonda é lenta, devolve None: a
+    # página cai no estudo manual honesto ("indisponível") em vez de travar.
+    _env0 = calcular_envelope(poly_d, testadas, af_por_rua, estudo.get("af_exc"), 2.3)
+    if _env0 is not None:
+        calcular_mancha(_env0, faixa_tp_base, to_m2_max)
+    if time.perf_counter() - _sonda > 0.4:
+        return None
 
     # altura máxima de VERDADE pra esse lote — o slider não pode ir além
     # do ponto em que a projeção construível já não tem área nenhuma
