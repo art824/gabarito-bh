@@ -84,6 +84,18 @@ Token Mapbox em `.env` (`MAPBOX_TOKEN=...`), nunca versionado.
   esperar alguns segundos antes de concluir que quebrou. O desvanecimento é película por cima
   (`.mapa-lote::after`), não `mask-image`. O mapa NUNCA pode ser dependência da ficha: se falhar,
   some (`mapa-falhou`).
+- Barra do topo fixa (`nav { position: sticky }`): `body { overflow-x: hidden }` faz do body uma caixa de
+  rolagem e QUEBRA o sticky; usar `overflow-x: clip` no body (o `html` já tem `hidden`). `html` tem
+  `scroll-padding-top: 76px` para âncoras não ficarem sob a barra. Em `/consulta`, depois de rolar
+  (entra a 60 px, sai a 20 px), `html.barra-compacta` esconde os links e leva "Apoiar" + tema para a esquerda.
+- Estudo interativo só no computador: a condição `(max-width: 760px), (hover: none) and (pointer: coarse) and
+  (max-width: 950px)` está DUPLICADA em `style.css` (esconde `.estudo-envelope`, mostra `.estudo-so-pc`) e em
+  `script.js` (`estudoSoPC`, não inicia o estudo e manda `estudo_bloqueado_celular`): mudar nos dois.
+- Efeitos de tema (onda por View Transitions API, ícone que cresce) e a festa de emojis ao copiar o Pix NÃO
+  respeitam `prefers-reduced-motion`: decisão do dono em 08/12/2026. Sem suporte do navegador, a troca de tema é direta.
+- Testar sem os dados: `python webapp/app.py` não sobe sem `data/geo` (1,5 GB, não versionado, ausente nesta
+  máquina/worktree). Para páginas sem motor (home, /apoiar, estrutura da consulta), um Flask mínimo que aponte
+  `template_folder`/`static_folder` para `webapp/` e injete `asset`, `doacao_ativa`, `doacao_pix` serve.
 
 ## Decisões de SEO e IA (10/11/2026)
 - robots.txt: fichas `/consulta?...` e rotas `/consulta/...` bloqueadas para TODOS os robôs (protege a consulta ao vivo ao
