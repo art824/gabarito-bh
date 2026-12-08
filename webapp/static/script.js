@@ -125,6 +125,25 @@
     });
   }
 
+  /* ---------- 3. Modo claro / escuro ----------
+     O tema inicial é definido no <head> (antes de pintar, sem piscar): vale o que a pessoa
+     escolheu da última vez; sem escolha, segue o tema do aparelho. */
+  var temaBtn = document.getElementById("tema-toggle");
+  function aplicarTema(t, salvar) {
+    document.documentElement.setAttribute("data-tema", t);
+    if (salvar) { try { localStorage.setItem("tema", t); } catch (e) {} }
+    var m = document.querySelector('meta[name="theme-color"]');
+    if (m) m.setAttribute("content", t === "escuro" ? "#101A24" : "#F2EDE0");
+    if (temaBtn) temaBtn.setAttribute("aria-pressed", t === "escuro" ? "true" : "false");
+    document.dispatchEvent(new CustomEvent("gabarito-tema", { detail: t }));
+  }
+  if (temaBtn) {
+    aplicarTema(document.documentElement.getAttribute("data-tema") === "escuro" ? "escuro" : "claro", false);
+    temaBtn.addEventListener("click", function () {
+      aplicarTema(document.documentElement.getAttribute("data-tema") === "escuro" ? "claro" : "escuro", true);
+    });
+  }
+
   /* ---------- 3a. Aquecer o mapa da ficha ----------
      A ficha leva alguns segundos para chegar. Nesse tempo (e enquanto a pessoa digita),
      baixamos a biblioteca do mapa e o estilo do fundo; quando a ficha chegar, já estão

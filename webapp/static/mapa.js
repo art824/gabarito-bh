@@ -72,24 +72,58 @@
     for (var i = 0; i < coords.length; i++) estenderCaixa(caixa, coords[i]);
   }
 
-  /* o fundo "positron" é cinza-frio; aproxima do papel e da tinta do site */
+  function escuro() { return document.documentElement.getAttribute("data-tema") === "escuro"; }
+  function corTerra() { return escuro() ? "#E0684E" : "#B0402C"; }
+
+  /* o fundo "positron" é cinza-frio: no modo claro aproxima do papel e da tinta do
+     site; no modo escuro recolore tudo para o azul-tinta. Guarda o valor original de
+     cada propriedade alterada para poder voltar ao claro sem recarregar o mapa. */
+  var guardado = {};
+  function pintar(map, id, prop, valor) {
+    var k = id + "|" + prop;
+    if (!(k in guardado)) guardado[k] = map.getPaintProperty(id, prop);
+    map.setPaintProperty(id, prop, valor);
+  }
   function aquecerFundo(map) {
-    var estilo = map.getStyle();
+    var estilo = map.getStyle(), noite = escuro();
+    // 1º volta tudo ao original; 2º aplica o tema (assim claro <-> escuro não acumula resíduo)
+    Object.keys(guardado).forEach(function (k) {
+      var q = k.split("|");
+      try { map.setPaintProperty(q[0], q[1], guardado[k]); } catch (e) {}
+    });
     (estilo.layers || []).forEach(function (camada) {
       try {
-        if (camada.type === "background") {
-          map.setPaintProperty(camada.id, "background-color", "#F2EDE0");
-        } else if (camada.type === "fill" && /water/.test(camada.id)) {
-          map.setPaintProperty(camada.id, "fill-color", "#D6DCD8");
-        } else if (camada.type === "fill" && /landuse|park|landcover/.test(camada.id)) {
-          map.setPaintProperty(camada.id, "fill-opacity", 0.35);
-        } else if (camada.type === "fill" && /building/.test(camada.id)) {
-          map.setPaintProperty(camada.id, "fill-color", "#E4DDCB");
-        } else if (camada.type === "symbol") {
-          map.setPaintProperty(camada.id, "text-color", "#5C584C");
+        var id = camada.id, t = camada.type;
+        if (noite) {
+          if (t === "background") pintar(map, id, "background-color", "#101A24");
+          else if (t === "fill" && /water/.test(id)) pintar(map, id, "fill-color", "#1B2A38");
+          else if (t === "fill" && /building/.test(id)) pintar(map, id, "fill-color", "#1B2733");
+          else if (t === "fill") pintar(map, id, "fill-color", "#16212C");
+          else if (t === "line" && /water/.test(id)) pintar(map, id, "line-color", "#1B2A38");
+          else if (t === "line" && /boundary/.test(id)) pintar(map, id, "line-color", "#3A4A59");
+          else if (t === "line") pintar(map, id, "line-color", "#3A4B5C");
+          else if (t === "symbol") {
+            pintar(map, id, "text-color", "#A8B2BA");
+            pintar(map, id, "text-halo-color", "#101A24");
+          }
+        } else if (t === "background") {
+          pintar(map, id, "background-color", "#F2EDE0");
+        } else if (t === "fill" && /water/.test(id)) {
+          pintar(map, id, "fill-color", "#D6DCD8");
+        } else if (t === "fill" && /landuse|park|landcover/.test(id)) {
+          pintar(map, id, "fill-opacity", 0.35);
+        } else if (t === "fill" && /building/.test(id)) {
+          pintar(map, id, "fill-color", "#E4DDCB");
+        } else if (t === "symbol") {
+          pintar(map, id, "text-color", "#5C584C");
         }
       } catch (e) { /* camada sem essa propriedade: ignora */ }
     });
+    // contorno e preenchimento do lote acompanham o tema
+    try {
+      if (map.getLayer("lote-preenchimento")) map.setPaintProperty("lote-preenchimento", "fill-color", corTerra());
+      if (map.getLayer("lote-contorno")) map.setPaintProperty("lote-contorno", "line-color", corTerra());
+    } catch (e) {}
   }
 
   /* Desenho imediato do lote (SVG) assim que os dados chegam, antes de a
@@ -171,10 +205,10 @@
         paint: { "line-color": "#6E6858", "line-width": 0.8, "line-opacity": 0.75 } });
       map.addLayer({ id: "lote-preenchimento", type: "fill", source: "ctm",
         filter: ["==", ["get", "papel"], "lote"],
-        paint: { "fill-color": "#B0402C", "fill-opacity": 0.42 } });
+        paint: { "fill-color": corTerra(), "fill-opacity": 0.42 } });
       map.addLayer({ id: "lote-contorno", type: "line", source: "ctm",
         filter: ["==", ["get", "papel"], "lote"],
-        paint: { "line-color": "#B0402C", "line-width": 2.4 } });
+        paint: { "line-color": corTerra(), "line-width": 2.4 } });
 
       map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
 
@@ -205,6 +239,8 @@
       el.classList.add("mapa-pronto");
       var ph = el.querySelector(".mapa-placeholder");
       if (ph) ph.parentNode.removeChild(ph);
+      // trocar o tema com a ficha aberta: recolore o mapa na hora
+      document.addEventListener("gabarito-tema", function () { if (!desistiu) aquecerFundo(map); });
       // só depois do enquadramento final: o primeiro "idle" costuma vir antes dele
       map.once("idle", liberar);
       }).catch(function (e) { desistir(e.message); });
