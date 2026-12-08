@@ -1189,24 +1189,28 @@
     window.addEventListener("load", alinhar);
   })();
 
-  // "De onde vêm estes dados?": o botão (ⓘ) fica logo à direita do título de cada seção e o painel
-  // abre logo abaixo do título. Sem JS, o <details> continua no fim da seção, como antes.
-  document.querySelectorAll(".fsec").forEach(function (sec) {
+  // "De onde vêm estes dados?": o botão (ⓘ) fica logo à direita do título de cada seção e abre uma janela
+  // (dialog, com fundo escurecido) com o texto das fontes. Sem JS, o <details> continua no fim da seção.
+  document.querySelectorAll(".fsec").forEach(function (sec, n) {
     var cab = sec.querySelector(".fsec-cab"), det = sec.querySelector(":scope > details.fsec-fontes");
-    if (!cab || !det) return;
+    var corpo = det && det.querySelector(".fontes-corpo");
+    if (!cab || !corpo) return;
+    var tit = cab.querySelector("h3"), id = "dlg-fontes-sec-" + n;
+    var dlg = document.createElement("dialog");
+    dlg.className = "info-dialog"; dlg.id = id; dlg.setAttribute("aria-labelledby", id + "-t");
+    dlg.innerHTML = '<div class="info-dialog-caixa"><div class="info-dialog-cab"><h4 id="' + id + '-t"></h4>' +
+      '<button type="button" class="info-dialog-x" data-fechar-dialog aria-label="Fechar">×</button></div>' +
+      '<div class="info-dialog-corpo"></div></div>';
+    dlg.querySelector("h4").textContent = "De onde vêm estes dados?" + (tit ? " · " + tit.textContent.trim() : "");
+    dlg.querySelector(".info-dialog-corpo").appendChild(corpo);
+    sec.appendChild(dlg);
+    det.remove();
     var btn = document.createElement("button");
-    btn.type = "button"; btn.className = "fontes-btn";
+    btn.type = "button"; btn.className = "fontes-btn"; btn.textContent = "i";
     btn.setAttribute("aria-label", "De onde vêm estes dados?");
+    btn.setAttribute("aria-haspopup", "dialog");
     btn.title = "De onde vêm estes dados?";
-    btn.setAttribute("aria-expanded", det.open ? "true" : "false");
-    btn.textContent = "i";
-    btn.addEventListener("click", function () {
-      det.open = !det.open;
-      btn.setAttribute("aria-expanded", det.open ? "true" : "false");
-    });
-    var tit = cab.querySelector("h3");
+    btn.setAttribute("data-dialog", id);
     if (tit) tit.insertAdjacentElement("afterend", btn); else cab.appendChild(btn);
-    det.classList.add("fsec-fontes-topo");
-    cab.insertAdjacentElement("afterend", det);
   });
 })();

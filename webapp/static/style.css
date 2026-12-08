@@ -1181,12 +1181,7 @@ input[type="range"]::-moz-range-thumb {
   background: transparent;
   transition: background .15s, color .15s;
 }
-/* versão movida pelo JS: botão ⓘ ? no canto direito do título; o painel abre logo abaixo, sem linha pontilhada */
-.fsec-fontes-topo { margin: 12px 0 0; padding: 0; border-top: 0; }
-.fsec-fontes-topo > summary { display: none; }
-.fsec-fontes-topo .fontes-corpo {
-  padding: 8px 16px 14px; background: rgba(20, 32, 44, .035); border-left: 3px solid var(--terra);
-}
+/* botão ⓘ ao lado do título: abre a janela (dialog) com as fontes da seção */
 .fontes-btn {
   flex: none; align-self: center; margin-left: -2px; cursor: pointer; padding: 0;
   display: inline-flex; align-items: center; justify-content: center;
@@ -1195,10 +1190,10 @@ input[type="range"]::-moz-range-thumb {
   color: var(--terra); background: transparent; border: 1.5px solid var(--terra);
   transition: background-color .2s ease, color .2s ease;
 }
-.fontes-btn:hover, .fontes-btn[aria-expanded="true"] { background: var(--terra); color: #fff; }
+.fontes-btn:hover { background: var(--terra); color: #fff; }
 .fontes-btn:focus-visible { outline: 2px solid var(--tinta); outline-offset: 2px; }
-  :root[data-tema="escuro"] .fontes-btn:hover, :root[data-tema="escuro"] .fontes-btn[aria-expanded="true"] { color: #121212; }
-@media print { .fontes-btn { display: none; } .fsec-fontes-topo { display: none; } }
+  :root[data-tema="escuro"] .fontes-btn:hover { color: #121212; }
+@media print { .fontes-btn { display: none; } }
 @media (max-width: 760px) { .fsec-cab .fonte { order: 3; } }
 .fsec-fontes-btn::before {
   content: "ⓘ"; font-size: 13px; line-height: 1;
