@@ -74,11 +74,16 @@ BASE_LEGAL = _carregar_base_legal()
 # DOACAO_URL (opcional, variável de ambiente) vira um botão "Abrir no celular".
 _DOACAO_ATIVA = (Path(__file__).parent / "static" / "doacao-qr.png").exists()
 _DOACAO_URL = os.environ.get("DOACAO_URL", "").strip()
+# Pix "copia e cola" (static/doacao-pix.txt): quem está no celular não consegue ler o QR da
+# própria tela, então o aviso oferece um botão que copia este código.
+_PIX_TXT = Path(__file__).parent / "static" / "doacao-pix.txt"
+_DOACAO_PIX = _PIX_TXT.read_text(encoding="utf-8").strip() if _PIX_TXT.exists() else ""
 
 
 @app.context_processor
 def _injetar_base_legal():
-    return {"base_legal": BASE_LEGAL, "doacao_ativa": _DOACAO_ATIVA, "doacao_url": _DOACAO_URL}
+    return {"base_legal": BASE_LEGAL, "doacao_ativa": _DOACAO_ATIVA, "doacao_url": _DOACAO_URL,
+            "doacao_pix": _DOACAO_PIX}
 
 
 # ---------------------------------------------------------------------------

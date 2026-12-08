@@ -164,6 +164,32 @@
     Array.prototype.forEach.call(document.querySelectorAll("[data-doacao='link']"), function (a) {
       a.addEventListener("click", function () { evento("doacao_link_clicado"); });
     });
+    /* botão "Copiar código Pix": no celular a pessoa não lê o QR da própria tela */
+    Array.prototype.forEach.call(document.querySelectorAll(".doacao-copiar"), function (b) {
+      b.addEventListener("click", function () {
+        var codigo = b.getAttribute("data-pix") || "";
+        var pronto = function () {
+          var antes = b.getAttribute("data-rotulo") || b.textContent;
+          b.setAttribute("data-rotulo", antes);
+          b.textContent = "Copiado! Cole no app do seu banco";
+          evento("doacao_pix_copiado");
+          setTimeout(function () { b.textContent = antes; }, 3500);
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(codigo).then(pronto, function () { copiarAntigo(codigo) && pronto(); });
+        } else if (copiarAntigo(codigo)) { pronto(); }
+      });
+    });
+    function copiarAntigo(texto) {
+      try {
+        var t = document.createElement("textarea");
+        t.value = texto; t.setAttribute("readonly", ""); t.style.position = "fixed"; t.style.opacity = "0";
+        document.body.appendChild(t); t.select();
+        var ok = document.execCommand("copy");
+        document.body.removeChild(t);
+        return ok;
+      } catch (e) { return false; }
+    }
     Array.prototype.forEach.call(document.querySelectorAll("#abrir-doacao, #abrir-doacao-topo"), function (b) {
       b.addEventListener("click", abrirDoacao);
     });
