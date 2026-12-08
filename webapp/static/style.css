@@ -89,7 +89,7 @@ nav .links a.destaque {
 }
 nav .links a.destaque:hover {
   text-decoration: none;
-  background: var(--terra);
+  background: #2C3E50; border-color: #2C3E50; /* um tom mais claro do mesmo azul, sem mudar de cor */
 }
 
 /* ---------- Hero ---------- */
@@ -142,7 +142,7 @@ nav .links a.destaque:hover {
   cursor: pointer;
   transition: background-color .2s ease, border-color .2s ease;
 }
-.botao:hover { background: var(--terra); border-color: var(--terra); }
+.botao:hover { background: #2C3E50; border-color: #2C3E50; }
 .hero .nota-lei { margin-top: 16px; color: var(--grafite); }
 
 /* Prancha do hero (SVG) */
@@ -240,7 +240,7 @@ section.faixa { padding: 80px 0; }
 .mapa-placeholder { position: absolute; inset: 0; width: 100%; height: 100%; padding: 90px 40px 110px; box-sizing: border-box; }
 /* nota única, pequena, no pé do mapa (substitui a legenda) */
 .mapa-nota {
-  position: absolute; z-index: 2; left: var(--borda); bottom: 112px;
+  position: absolute; z-index: 2; left: var(--borda-e, var(--borda)); bottom: 112px;
   font-size: 9.5px; letter-spacing: .05em; color: var(--grafite); margin: 0; pointer-events: auto;
 }
 .mapa-nota a { color: var(--grafite); text-decoration: underline; text-underline-offset: 2px; }
@@ -248,21 +248,21 @@ section.faixa { padding: 80px 0; }
 .mapa-lote .maplibregl-canvas { outline: none; }
 /* botão "Baixar CAD" no canto inferior direito do mapa, acima da atribuição */
 .mapa-dxf {
-  position: absolute; z-index: 2; right: var(--borda); bottom: 150px;
+  position: absolute; z-index: 2; right: var(--borda-d, var(--borda)); bottom: 150px;
   display: inline-flex; align-items: center; gap: 7px;
   font-family: var(--sans); font-size: 12.5px; font-weight: 600; letter-spacing: .01em;
   padding: 9px 14px; color: var(--papel); background: var(--tinta); border: 1.5px solid var(--tinta);
   text-decoration: none; transition: background-color .2s ease, border-color .2s ease;
 }
-.mapa-dxf:hover { background: var(--terra); border-color: var(--terra); text-decoration: none; }
+.mapa-dxf:hover { background: #2C3E50; border-color: #2C3E50; text-decoration: none; }
 @media (max-width: 640px) { .mapa-lote { --borda: 20px; } .mapa-dxf { bottom: 128px; padding: 8px 12px; font-size: 12px; } }
 .mapa-credito { color: var(--grafite); pointer-events: auto; }
 .mapa-credito a { color: var(--grafite); text-decoration: underline; text-underline-offset: 2px; }
 .mapa-cor-lote { background: rgba(176, 64, 44, .55); border: 1.5px solid var(--terra); }
 .mapa-cor-vizinho { background: transparent; border: 1px solid #6E6858; }
 /* a atribuição (obrigatória) fica visível, mas discreta, dentro da faixa sem máscara */
-.mapa-lote .maplibregl-ctrl-bottom-right { bottom: 120px; right: calc(var(--borda) - 10px); }
-.mapa-lote .maplibregl-ctrl-top-right { top: 84px; right: calc(var(--borda) - 10px); }
+.mapa-lote .maplibregl-ctrl-bottom-right { bottom: 120px; right: calc(var(--borda-d, var(--borda)) - 10px); }
+.mapa-lote .maplibregl-ctrl-top-right { top: 84px; right: calc(var(--borda-d, var(--borda)) - 10px); }
 .consulta-topo .ficha { position: relative; z-index: 1; }
 .consulta-topo .caixa-busca, .consulta-topo .dica { position: relative; z-index: 1; }
 @media (max-width: 640px) {
@@ -1201,6 +1201,7 @@ input[type="range"]::-moz-range-thumb {
 }
 .fontes-btn:hover, .fontes-btn[aria-expanded="true"] { background: var(--terra); color: #fff; }
 .fontes-btn:focus-visible { outline: 2px solid var(--tinta); outline-offset: 2px; }
+  :root[data-tema="escuro"] .fontes-btn:hover, :root[data-tema="escuro"] .fontes-btn[aria-expanded="true"] { color: #121212; }
 @media print { .fontes-btn { display: none; } .fsec-fontes-topo { display: none; } }
 @media (max-width: 760px) { .fontes-btn { order: 2; margin-left: auto; } .fsec-cab .fonte { order: 3; } }
 .fsec-fontes-btn::before {
@@ -2118,10 +2119,12 @@ nav .links .nav-apoio:hover { text-decoration: underline; text-underline-offset:
   :root[data-tema="escuro"] select { background: var(--papel-vivo); color: var(--tinta); }
   :root[data-tema="escuro"] ::placeholder { color: var(--grafite); opacity: 1; }
   :root[data-tema="escuro"] .botao,
+  :root[data-tema="escuro"] .mapa-dxf,
   :root[data-tema="escuro"] nav .links a.destaque {
     background: var(--acao); color: #FFF4EC; border-color: var(--acao); box-shadow: none;
   }
   :root[data-tema="escuro"] .botao:hover,
+  :root[data-tema="escuro"] .mapa-dxf:hover,
   :root[data-tema="escuro"] nav .links a.destaque:hover {
     background: #CF5A41; border-color: #CF5A41; box-shadow: none; transform: none;
   }

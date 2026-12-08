@@ -1173,6 +1173,22 @@
     }
   }, true);
 
+  // Mapa do topo: nota, zoom e botão CAD seguem as bordas REAIS da ficha (medidas no navegador), então ficam
+  // alinhados com ela em qualquer largura de janela. O CSS (--borda) é só o valor de reserva.
+  (function () {
+    var mapa = document.getElementById("mapa-lote"), ficha = document.querySelector(".ficha");
+    if (!mapa || !ficha) return;
+    function alinhar() {
+      var m = mapa.getBoundingClientRect(), f = ficha.getBoundingClientRect();
+      if (!m.width || !f.width) return;
+      mapa.style.setProperty("--borda-e", Math.max(0, Math.round(f.left - m.left)) + "px");
+      mapa.style.setProperty("--borda-d", Math.max(0, Math.round(m.right - f.right)) + "px");
+    }
+    alinhar();
+    window.addEventListener("resize", alinhar);
+    window.addEventListener("load", alinhar);
+  })();
+
   // "De onde vêm estes dados?": o botão (ⓘ ?) sobe para a direita do título de cada seção e o painel
   // abre logo abaixo do título. Sem JS, o <details> continua no fim da seção, como antes.
   document.querySelectorAll(".fsec").forEach(function (sec) {
