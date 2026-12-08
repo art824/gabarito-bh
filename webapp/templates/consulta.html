@@ -212,7 +212,7 @@
             <span class="chip {{ 'sim' if valor == 'Sim' else 'nao' }}">{{ nome }}</span>
             {% endfor %}
           </div>
-          <span class="sub">Verde = presente no logradouro, segundo o cadastro do IPTU.</span>
+          <span class="sub">Preenchido em preto = presente no logradouro; cinza vazado = não consta. Segundo o cadastro do IPTU.</span>
         </div>
       </div>
 
@@ -878,15 +878,51 @@
 
     {# Fim da ficha: o texto longo mora em janelas (dialog), abertas por chips. #}
     {% if resultado.alertas %}
+    {# separa o que a ficha NÃO conseguiu verificar (limite) do que ela achou e merece atenção neste lote (aviso) #}
+    {% set limites = [] %}{% set avisos = [] %}
+    {% for a in resultado.alertas %}
+      {% if 'não verificad' in a or 'não determinad' in a or 'não automatizad' in a or 'não pôde' in a or 'manuais' in a or 'não conferidos' in a or 'Conferir manualmente' in a %}
+        {% set _ = limites.append(a) %}
+      {% else %}
+        {% set _ = avisos.append(a) %}
+      {% endif %}
+    {% endfor %}
     <dialog class="info-dialog" id="dlg-alertas" aria-labelledby="dlg-alertas-t">
       <div class="info-dialog-caixa">
-        <div class="info-dialog-cab"><h4 id="dlg-alertas-t">O que esta ficha não verifica</h4><button type="button" class="info-dialog-x" data-fechar-dialog aria-label="Fechar">×</button></div>
+        <div class="info-dialog-cab"><h4 id="dlg-alertas-t">Limites e avisos desta ficha</h4><button type="button" class="info-dialog-x" data-fechar-dialog aria-label="Fechar">×</button></div>
         <div class="info-dialog-corpo">
+          {% if limites %}
+          <p class="info-dialog-sub">O que esta ficha não verificou</p>
+          <ul>{% for a in limites %}<li>{{ a }}</li>{% endfor %}</ul>
+          {% endif %}
+          {% if avisos %}
+          <p class="info-dialog-sub">Atenção neste lote</p>
+          <ul>{% for a in avisos %}<li>{{ a }}</li>{% endfor %}</ul>
+          {% endif %}
+        </div>
+      </div>
+    </dialog>
+    {% endif %}
+
+    {% if estudo and estudo.desenho_inicial %}
+    <dialog class="info-dialog" id="dlg-dxf" aria-labelledby="dlg-dxf-t">
+      <div class="info-dialog-caixa">
+        <div class="info-dialog-cab"><h4 id="dlg-dxf-t">Baixar para o CAD (.dxf)</h4><button type="button" class="info-dialog-x" data-fechar-dialog aria-label="Fechar">×</button></div>
+        <div class="info-dialog-corpo">
+          <p>Você vai baixar um arquivo <b>.dxf</b> com o estudo deste lote, para abrir no AutoCAD, Revit, SketchUp ou qualquer programa de CAD. Cada elemento vem em uma camada (layer) própria, então dá para ligar, desligar e recolorir:</p>
           <ul>
-            {% for a in resultado.alertas %}
-            <li>{{ a }}</li>
-            {% endfor %}
+            <li><b>LOTE</b>: o contorno oficial do lote, do Cadastro Técnico da Prefeitura.</li>
+            <li><b>ENVELOPE</b>: a área onde dá para construir depois dos afastamentos, para a altura escolhida no estudo (<span id="dxf-altura">a altura do controle</span>).</li>
+            <li><b>PROJECAO_MAXIMA</b>: a projeção máxima da edificação, já limitada pela taxa de ocupação e pela taxa de permeabilidade.</li>
+            <li><b>TAXA_PERMEAVEL</b>: a faixa que precisa ficar permeável, quando a ficha a calcula.</li>
+            <li><b>INFO</b>: textos de referência (zona, altura, áreas).</li>
           </ul>
+          <p>As coordenadas estão em UTM real (SIRGAS 2000 / 23S), o mesmo sistema das plantas da Prefeitura. O desenho entra na posição certa sobre um levantamento topográfico, sem precisar girar nada.</p>
+          <p class="sub">É um estudo preliminar: não substitui o projeto nem a consulta oficial à Prefeitura.</p>
+          <div class="info-dialog-acao dxf-acoes">
+            <a id="dxf-confirmar" class="botao botao-mini" href="#" download>Baixar arquivo .dxf</a>
+            <button type="button" class="link-btn" data-fechar-dialog>Cancelar</button>
+          </div>
         </div>
       </div>
     </dialog>
@@ -894,8 +930,9 @@
 
     <dialog class="info-dialog" id="dlg-fontes" aria-labelledby="dlg-fontes-t">
       <div class="info-dialog-caixa">
-        <div class="info-dialog-cab"><h4 id="dlg-fontes-t">Fontes dos dados</h4><button type="button" class="info-dialog-x" data-fechar-dialog aria-label="Fechar">×</button></div>
+        <div class="info-dialog-cab"><h4 id="dlg-fontes-t">Origem dos dados: mapas e cadastros</h4><button type="button" class="info-dialog-x" data-fechar-dialog aria-label="Fechar">×</button></div>
         <div class="info-dialog-corpo">
+      <p class="sub">Aqui está <b>quem publicou</b> cada mapa e cadastro usado (os números). Já os <b>artigos da lei</b> que dão base às regras estão em "Base legal".</p>
       <ul>
         <li><b>Prefeitura de Belo Horizonte</b> — mapas oficiais de zoneamento, ADEs e seus setores, classificação viária, taxa de permeabilidade, conexão verde, conexão de fundo de vale, centralidade local, recuo de alinhamento, projeto viário prioritário, bairros, proteção cultural e APP. Públicos no BHMap (bhmap.pbh.gov.br); a cópia usada aqui é de <b>julho/2026</b>.</li>
         <li><b>Cadastro Técnico Municipal</b> — o desenho oficial de cada lote e sua área.</li>
@@ -934,9 +971,9 @@
     <div class="ficha-mais">
       <span class="ficha-mais-rotulo">Mais sobre esta ficha</span>
       <div class="ficha-mais-botoes">
-        {% if resultado.alertas %}<button type="button" class="chip-info chip-info-alerta" data-dialog="dlg-alertas">O que não verifica <span class="bloco-qtd">({{ resultado.alertas|length }})</span></button>{% endif %}
-        <button type="button" class="chip-info" data-dialog="dlg-fontes">Fontes dos dados</button>
-        {% if base_legal %}<button type="button" class="chip-info" data-dialog="dlg-base-legal">Base legal</button>{% endif %}
+        {% if resultado.alertas %}<button type="button" class="chip-info chip-info-alerta" data-dialog="dlg-alertas">Limites e avisos <span class="bloco-qtd">({{ resultado.alertas|length }})</span></button>{% endif %}
+        <button type="button" class="chip-info" data-dialog="dlg-fontes" title="Quem publicou cada mapa e cadastro usado">Origem dos dados</button>
+        {% if base_legal %}<button type="button" class="chip-info" data-dialog="dlg-base-legal" title="Os artigos da lei em que as regras se apoiam">Base legal (artigos)</button>{% endif %}
       </div>
     </div>
 

@@ -769,8 +769,6 @@
         });
       }
       atualizarLinkDxf(parseFloat(inH.value));
-      if (linkDxf) linkDxf.addEventListener("click", function () { ga("baixou_dxf"); });
-      if (linkDxfMapa) linkDxfMapa.addEventListener("click", function () { ga("baixou_dxf", { onde: "mapa" }); });
 
       inH.addEventListener("input", function () {
         var H = parseFloat(inH.value);
@@ -1185,6 +1183,26 @@
     }
   }, true);
 
+  /* "Baixar para o CAD": os dois botões (mapa e estudo) abrem antes uma janela que explica o que vem no
+     arquivo; o download só acontece no botão da janela. Sem JS, os links baixam direto. */
+  document.addEventListener("click", function (e) {
+    var a = e.target.closest ? e.target.closest("#baixar-dxf-mapa, #baixar-dxf") : null;
+    var dlg = document.getElementById("dlg-dxf"), go = document.getElementById("dxf-confirmar");
+    if (a && dlg && go) {
+      e.preventDefault();
+      go.href = a.href; go.setAttribute("data-onde", a.id === "baixar-dxf-mapa" ? "mapa" : "estudo");
+      var m = /[?&]altura=([0-9.]+)/.exec(a.href), el = document.getElementById("dxf-altura");
+      if (el && m) el.textContent = String(parseFloat(m[1])).replace(".", ",") + " m";
+      abrirDialog("dlg-dxf");
+      return;
+    }
+    if (e.target.closest && e.target.closest("#dxf-confirmar")) {
+      var d = document.getElementById("dlg-dxf");
+      ga("baixou_dxf", { onde: document.getElementById("dxf-confirmar").getAttribute("data-onde") || "estudo" });
+      setTimeout(function () { if (d && d.close) d.close(); }, 250);
+    }
+  });
+
   // Mapa do topo: nota, zoom e botão CAD seguem as bordas REAIS da ficha (medidas no navegador), então ficam
   // alinhados com ela em qualquer largura de janela. O CSS (--borda) é só o valor de reserva.
   (function () {
@@ -1204,7 +1222,7 @@
   // "De onde vêm estes dados?": o botão (ⓘ) fica logo à direita do título de cada seção e abre uma janela
   // (dialog, com fundo escurecido) com o texto das fontes. Sem JS, o <details> continua no fim da seção.
   document.querySelectorAll(".fsec").forEach(function (sec, n) {
-    var cab = sec.querySelector(".fsec-cab"), det = sec.querySelector(":scope > details.fsec-fontes");
+    var cab = sec.querySelector(".fsec-cab"), det = sec.querySelector("details.fsec-fontes");
     var corpo = det && det.querySelector(".fontes-corpo");
     if (!cab || !corpo) return;
     var tit = cab.querySelector("h3"), id = "dlg-fontes-sec-" + n;

@@ -169,6 +169,27 @@
     return svg;
   }
 
+  /* Faixa VISÍVEL do mapa: o topo fica atrás da busca e o pé atrás da ficha (margens negativas).
+     Medimos no navegador (não por conta no CSS) para centrar o lote e posicionar nota, zoom e botão
+     CAD nos cantos do que a pessoa realmente vê. Guardado em --faixa-t / --faixa-b no elemento. */
+  function faixa() {
+    var m = el.getBoundingClientRect(), ficha = document.querySelector(".ficha");
+    var acima = el.previousElementSibling;
+    while (acima) {
+      var pos = getComputedStyle(acima).position;
+      if (acima.offsetHeight > 0 && pos !== "fixed" && pos !== "absolute") break;
+      acima = acima.previousElementSibling;
+    }
+    var t = acima ? Math.max(0, Math.round(acima.getBoundingClientRect().bottom - m.top)) : 0;
+    var b = ficha ? Math.max(0, Math.round(m.bottom - ficha.getBoundingClientRect().top)) : 0;
+    el.style.setProperty("--faixa-t", t + "px");
+    el.style.setProperty("--faixa-b", b + "px");
+    return { t: t, b: b };
+  }
+  faixa();
+  window.addEventListener("resize", faixa);
+  window.addEventListener("load", faixa);
+
   function montar() {
     var toque = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
     var map;
@@ -186,7 +207,7 @@
         interactive: true, scrollZoom: false, dragPan: false, dragRotate: false,
         touchZoomRotate: false, doubleClickZoom: false, boxZoom: false, keyboard: false,
         touchPitch: false, pitchWithRotate: false,
-        maxZoom: 19.5, minZoom: 15
+        maxZoom: 19.5, minZoom: 13
       });
     } catch (e) { return desistir("WebGL indisponível"); }
 
@@ -225,20 +246,42 @@
       if (lote) {
         var caixa = [Infinity, Infinity, -Infinity, -Infinity];
         estenderCaixa(caixa, lote.geometry.coordinates);
-        // a busca cobre o topo do mapa e a ficha cobre o pé (margens negativas
-        // no CSS, mais os 40 px de margem da ficha): o lote vai pro meio do resto
-        var cs = getComputedStyle(el);
-        var cobertoTopo = Math.max(0, -parseFloat(cs.marginTop) || 0);
-        var cobertoPe = Math.max(0, -parseFloat(cs.marginBottom) || 0) + 40;
+        // o lote vai para o centro da faixa VISÍVEL (a busca cobre o topo e a ficha o pé)
+        var f = faixa();
         var largura = el.clientWidth;
         var lado = Math.max(40, Math.round(largura / 2 - 160));
-        map.fitBounds([[caixa[0], caixa[1]], [caixa[2], caixa[3]]], {
-          padding: { top: cobertoTopo + 24, bottom: cobertoPe + 24, left: lado, right: lado },
-          maxZoom: 18.6, duration: 0
+        var limites = [[caixa[0], caixa[1]], [caixa[2], caixa[3]]];
+        var centroLote = [(caixa[0] + caixa[2]) / 2, (caixa[1] + caixa[3]) / 2];
+        var cam = map.cameraForBounds(limites, {
+          padding: { top: f.t + 24, bottom: f.b + 24, left: lado, right: lado }, maxZoom: 18.6
         });
+        // visão padrão = 1 clique de "−" mais longe do enquadramento justo (pedido do Arthur)
+        var zd = Math.max(14, (cam && typeof cam.zoom === "number" ? cam.zoom : 18.6) - 1);
+        map.jumpTo({ center: centroLote, zoom: zd, padding: { top: f.t, bottom: f.b, left: 0, right: 0 } });
+        map.setMinZoom(zd); // até a vizinhança larga chegar, não afasta além da visão padrão
+        window.addEventListener("resize", function () { f = faixa(); map.setPadding({ top: f.t, bottom: f.b, left: 0, right: 0 }); });
+
+        // vizinhança larga: busca DEPOIS de o lote já estar na tela, cobrindo a faixa visível mesmo no
+        // máximo afastamento (2 cliques além da visão padrão); só então libera o zoom para longe
+        var zLonge = Math.max(15, zd - 2);
+        var mpp = function (z) { return 78271.517 * Math.cos(lat * Math.PI / 180) / Math.pow(2, z); };
+        var rx = Math.min(1000, Math.ceil(el.clientWidth / 2 * mpp(zLonge) * 1.08));
+        var ry = Math.min(450, Math.ceil(el.clientHeight / 2 * mpp(zLonge) * 1.15));
+        fetch("/consulta/mapa?lat=" + lat.toFixed(6) + "&lon=" + lon.toFixed(6) + "&rx=" + rx + "&ry=" + ry)
+          .then(function (r) { if (!r.ok) throw new Error("vizinhança larga: " + r.status); return r.json(); })
+          .then(function (larga) {
+            if (desistiu || !larga.features || !larga.features.length) return;
+            var soLote = (dados.features || []).filter(function (x) { return x.properties.papel === "lote"; });
+            map.getSource("ctm").setData({ type: "FeatureCollection", features: soLote.concat(larga.features) });
+            // se a caixa bateu no teto do servidor, limita o afastamento para a borda nunca aparecer
+            var zx = Math.log2(78271.517 * Math.cos(lat * Math.PI / 180) * (el.clientWidth / 2) * 1.08 / rx);
+            var zy = Math.log2(78271.517 * Math.cos(lat * Math.PI / 180) * (el.clientHeight / 2) * 1.15 / ry);
+            map.setMinZoom(Math.min(zd, Math.max(zLonge, zx, zy)));
+          }).catch(function () { /* sem a vizinhança larga o mapa segue como estava */ });
       } else {
         // lote não identificado: marca só o ponto pesquisado
         new maplibregl.Marker({ color: "#B0402C" }).setLngLat([lon, lat]).addTo(map);
+        map.setMinZoom(16);
       }
 
       // mostra já: o fundo continua chegando em pedaços, mas o lote já está

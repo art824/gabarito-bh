@@ -86,6 +86,28 @@ def lotes_no_raio(con, x: float, y: float, raio_m: float, limite: int = 400):
     return [(n, _wkb.loads(bytes(w))) for n, w in linhas]
 
 
+def lotes_na_caixa(con, x: float, y: float, rx: float, ry: float, limite: int = 4500):
+    """Lotes CTM que tocam a caixa centrada em (x,y) (EPSG:31983), de meia-largura rx e
+    meia-altura ry em metros. Usado pelo mapa da ficha para encher a faixa visível quando a
+    pessoa afasta o zoom (a faixa é larga e baixa, por isso caixa e não círculo)."""
+    if con is None:
+        return []
+    cur = con.cursor()
+    try:
+        linhas = cur.execute(
+            """
+            SELECT NULOTCTM, ST_AsWKB(geom) AS wkb
+            FROM lotes
+            WHERE ST_Intersects(geom, ST_MakeEnvelope(?, ?, ?, ?))
+            LIMIT ?
+            """,
+            [x - rx, y - ry, x + rx, y + ry, limite],
+        ).fetchall()
+    finally:
+        cur.close()
+    return [(n, _wkb.loads(bytes(w))) for n, w in linhas]
+
+
 def registros_indice_por_nulotctm(con, nulotctm: str):
     """Todos os registros do cadastro imobiliário (uma linha por 'economia')
     com esse NULOTCTM. Lista vazia se não achar ou banco não existir."""

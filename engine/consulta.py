@@ -458,7 +458,9 @@ def consultar(lat: float, lon: float, zon, ade, via, extras=None) -> dict:
     # (o aviso de setor de ADE já é emitido por ADE, de forma específica, no
     # passo 2 — usando a camada ADE_SETORES quando disponível; não repetir
     # aqui um aviso genérico que hoje seria simplesmente falso.)
-    r["alertas"].append("Sobreposições de OUC e PVP não verificadas (camadas não incorporadas).")
+    r["alertas"].append("Sobreposição com Operações Urbanas Consorciadas (OUC) não verificada: a camada ainda não foi incorporada.")
+    if pv is None:
+        r["alertas"].append("Projeto Viário Prioritário não verificado: a camada não está disponível neste servidor.")
 
     r["ficha"] = ficha
     return r

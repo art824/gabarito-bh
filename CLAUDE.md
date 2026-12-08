@@ -93,6 +93,10 @@ Token Mapbox em `.env` (`MAPBOX_TOKEN=...`), nunca versionado.
   `script.js` (`estudoSoPC`, não inicia o estudo e manda `estudo_bloqueado_celular`): mudar nos dois.
 - Efeitos de tema (onda por View Transitions API, ícone que cresce) e a festa de emojis ao copiar o Pix NÃO
   respeitam `prefers-reduced-motion`: decisão do dono em 08/12/2026. Sem suporte do navegador, a troca de tema é direta.
+- Mapa do topo (`mapa.js`): a faixa VISÍVEL (entre a busca e a ficha, que cobrem as pontas por margens negativas) é medida no
+  navegador e guardada em `--faixa-t/--faixa-b` (e `--borda-e/--borda-d` em `script.js`, pelas bordas reais da ficha): nota, zoom e
+  botão CAD usam essas variáveis; o lote é centrado com `padding` na câmera. Visão padrão = enquadramento justo − 1 nível; a
+  vizinhança larga (`/consulta/mapa?rx=&ry=`, caixa em metros, teto 1000×450) chega depois e só então libera o zoom até −2 níveis.
 - Testar sem os dados: `python webapp/app.py` não sobe sem `data/geo` (1,5 GB, não versionado, ausente nesta
   máquina/worktree). Para páginas sem motor (home, /apoiar, estrutura da consulta), um Flask mínimo que aponte
   `template_folder`/`static_folder` para `webapp/` e injete `asset`, `doacao_ativa`, `doacao_pix` serve.

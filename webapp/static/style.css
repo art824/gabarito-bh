@@ -240,35 +240,33 @@ section.faixa { padding: 80px 0; }
 .mapa-placeholder { position: absolute; inset: 0; width: 100%; height: 100%; padding: 90px 40px 110px; box-sizing: border-box; }
 /* nota única, pequena, no pé do mapa (substitui a legenda) */
 .mapa-nota {
-  position: absolute; z-index: 2; left: var(--borda-e, var(--borda)); bottom: 112px;
+  position: absolute; z-index: 2; left: var(--borda-e, var(--borda)); bottom: calc(var(--faixa-b, 98px) + 14px);
   font-size: 9.5px; letter-spacing: .05em; color: var(--grafite); margin: 0; pointer-events: auto;
 }
 .mapa-nota a { color: var(--grafite); text-decoration: underline; text-underline-offset: 2px; }
-@media (max-width: 640px) { .mapa-nota { bottom: 96px; left: 20px; right: 20px; font-size: 9px; line-height: 1.4; } }
+@media (max-width: 640px) { .mapa-nota { left: 20px; right: 150px; font-size: 9px; line-height: 1.4; } }
 .mapa-lote .maplibregl-canvas { outline: none; }
 /* botão "Baixar CAD" no canto inferior direito do mapa, acima da atribuição */
 .mapa-dxf {
-  position: absolute; z-index: 2; right: var(--borda-d, var(--borda)); bottom: 150px;
+  position: absolute; z-index: 2; right: var(--borda-d, var(--borda)); bottom: calc(var(--faixa-b, 98px) + 14px);
   display: inline-flex; align-items: center; gap: 7px;
   font-family: var(--sans); font-size: 12.5px; font-weight: 600; letter-spacing: .01em;
   padding: 9px 14px; color: var(--papel); background: var(--tinta); border: 1.5px solid var(--tinta);
   text-decoration: none; transition: background-color .2s ease, border-color .2s ease;
 }
 .mapa-dxf:hover { background: #2C3E50; border-color: #2C3E50; text-decoration: none; }
-@media (max-width: 640px) { .mapa-lote { --borda: 20px; } .mapa-dxf { bottom: 128px; padding: 8px 12px; font-size: 12px; } }
+@media (max-width: 640px) { .mapa-lote { --borda: 20px; } .mapa-dxf { padding: 8px 12px; font-size: 12px; } }
 .mapa-credito { color: var(--grafite); pointer-events: auto; }
 .mapa-credito a { color: var(--grafite); text-decoration: underline; text-underline-offset: 2px; }
 .mapa-cor-lote { background: rgba(176, 64, 44, .55); border: 1.5px solid var(--terra); }
 .mapa-cor-vizinho { background: transparent; border: 1px solid #6E6858; }
 /* a atribuição (obrigatória) fica visível, mas discreta, dentro da faixa sem máscara */
 .mapa-lote .maplibregl-ctrl-bottom-right { bottom: 120px; right: calc(var(--borda-d, var(--borda)) - 10px); }
-.mapa-lote .maplibregl-ctrl-top-right { top: 84px; right: calc(var(--borda-d, var(--borda)) - 10px); }
+.mapa-lote .maplibregl-ctrl-top-right { top: calc(var(--faixa-t, 70px) + 4px); right: calc(var(--borda-d, var(--borda)) - 10px); }
 .consulta-topo .ficha { position: relative; z-index: 1; }
 .consulta-topo .caixa-busca, .consulta-topo .dica { position: relative; z-index: 1; }
 @media (max-width: 640px) {
   .mapa-lote { height: 320px; margin-top: -40px; margin-bottom: -90px; }
-  .mapa-lote .maplibregl-ctrl-bottom-right { bottom: 98px; }
-  .mapa-lote .maplibregl-ctrl-top-right { top: 56px; }
 }
 @media print { .mapa-lote { display: none !important; } }
 
@@ -421,6 +419,8 @@ section.faixa { padding: 80px 0; }
 .base-legal-texto p { margin: 0 0 6px; font-size: 12.5px; line-height: 1.55; color: var(--tinta-2); }
 .base-legal-texto .base-legal-rodape { margin-top: 10px; font-size: 10px; color: var(--grafite); }
 
+/* na tela o aviso legal já está no rodapé do site; o rodapé da ficha só existe na impressão (PDF) */
+@media screen { .ficha-rodape { display: none; } }
 .ficha-rodape {
   border-top: 2px solid var(--tinta);
   padding: 12px 22px;
@@ -1222,7 +1222,7 @@ input[type="range"]::-moz-range-thumb {
   letter-spacing: .08em; text-transform: uppercase;
   padding: 3px 8px; border-radius: 2px; color: #fff; white-space: nowrap;
 }
-.tag-oficial { background: #3E6B4F; }
+.tag-oficial { background: #6B6552; }
 .tag-lei     { background: var(--tinta); }
 .tag-conta   { background: var(--terra); }
 .fontes-nota {
@@ -1393,8 +1393,10 @@ input[type="range"]::-moz-range-thumb {
   background: var(--papel);
   color: var(--grafite);
 }
+/* presente = preenchido em tinta (preto no claro); ausente = vazado e cinza. Sem verde: o site só usa tinta, cinzas e terra. */
+.chip { border-color: var(--linha); background: transparent; color: var(--grafite); }
 .chip.sim {
-  border: 1.5px solid var(--ok); color: #1F4A30; background: #CBE6D2;
+  border: 1px solid var(--tinta); color: var(--papel); background: var(--tinta);
   font-weight: 600;
 }
 .botao-cel {
@@ -1888,6 +1890,9 @@ dialog.info-dialog::backdrop { background: rgba(20, 32, 44, .55); }
 .info-dialog-corpo ul { margin: 0 0 12px; padding-left: 18px; }
 .info-dialog-corpo li { font-size: 13.5px; line-height: 1.5; color: var(--tinta-2); margin-bottom: 9px; }
 .info-dialog-corpo .sub { font-size: 12px; color: var(--grafite); }
+.dxf-acoes { display: flex; align-items: center; gap: 18px; }
+.dxf-acoes .link-btn { color: var(--grafite); }
+.info-dialog-sub { margin: 4px 0 8px !important; font-family: var(--mono); font-size: 10.5px !important; letter-spacing: .1em; text-transform: uppercase; color: var(--grafite) !important; }
 .info-dialog-acao { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--linha); }
 .info-dialog-acao .link-btn { color: var(--terra); font-weight: 600; }
 /* o corpo da base legal reaproveita a classe antiga, que tinha moldura e margem */
@@ -1989,6 +1994,7 @@ nav .links .nav-apoio:hover { text-decoration: underline; text-underline-offset:
   :root[data-tema="escuro"] .modo:not(.ativo):hover,
   :root[data-tema="escuro"] .hero-modos .hm:not(.ativo):hover { background: rgba(255, 255, 255, .06); }
   :root[data-tema="escuro"] .tag-lei { background: #3C3C3C; }
+  :root[data-tema="escuro"] .tag-oficial { background: #5A5750; }
   :root[data-tema="escuro"] .pot-svg-ca,
   :root[data-tema="escuro"] .pot-svg-m2 { fill: var(--tinta); }
   /* gráficos SVG com traço azul-tinta fixo no atributo: no escuro viram a cor de tinta clara (senão somem no fundo) */

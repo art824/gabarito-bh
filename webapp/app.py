@@ -37,6 +37,7 @@ from indice_cadastral import buscar_por_indice, IndiceCadastralError
 from db_lotes import (
     registros_indice_por_nulotctm, edificacoes_por_lote, projetos_por_nulotctm, lote_por_nulotctm,
     lotes_no_raio,
+    lotes_na_caixa,
 )
 from cindacta import consultar_altimetria_aero, CindactaError
 
@@ -1155,19 +1156,22 @@ _PARA_WGS84 = None  # transformador UTM 23S -> lat/lon, criado na 1ª chamada do
 _RAIO_MAPA_M = 90    # vizinhos mostrados em volta do lote no mapa da ficha
 
 
-def _geojson_wgs84(geom) -> dict:
+_CAIXA_MAX_RX_M, _CAIXA_MAX_RY_M = 1000.0, 450.0  # teto da caixa larga do mapa (meia-largura, meia-altura)
+
+
+def _geojson_wgs84(geom, casas: int = 6, simplifica: float = 0.1) -> dict:
     """Geometria shapely em EPSG:31983 -> dicionário GeoJSON em lat/lon,
-    com 6 casas (~10 cm), que é o que o mapa precisa."""
+    com `casas` decimais (6 = ~10 cm), que é o que o mapa precisa."""
     global _PARA_WGS84
     if _PARA_WGS84 is None:
         from pyproj import Transformer
         _PARA_WGS84 = Transformer.from_crs(CRS_DADOS, "EPSG:4326", always_xy=True)
     from shapely.ops import transform
-    g = transform(lambda x, y, z=None: _PARA_WGS84.transform(x, y), geom.simplify(0.1))
+    g = transform(lambda x, y, z=None: _PARA_WGS84.transform(x, y), geom.simplify(simplifica))
     gj = g.__geo_interface__
 
     def arred(c):
-        return [round(c[0], 6), round(c[1], 6)] if isinstance(c[0], float) else [arred(i) for i in c]
+        return [round(c[0], casas), round(c[1], casas)] if isinstance(c[0], float) else [arred(i) for i in c]
     return {"type": gj["type"], "coordinates": arred(gj["coordinates"])}
 
 
@@ -1186,6 +1190,25 @@ def consulta_mapa():
     ponto = gpd.GeoSeries([Point(float(lon), float(lat))], crs="EPSG:4326").to_crs(CRS_DADOS).iloc[0]
     achado = localizar_lote(ponto, con)
     nulot = str(achado["row"].get("NULOTCTM")) if achado else None
+
+    # Modo "caixa larga" (rx e ry em metros): só os vizinhos numa caixa em volta do ponto, para o
+    # mapa encher a faixa visível quando a pessoa afasta o zoom. O mapa pede isso DEPOIS de já ter
+    # desenhado o lote e os vizinhos próximos, então não atrasa a abertura.
+    if request.args.get("rx") is not None:
+        try:
+            rx = min(max(float(request.args.get("rx")), 50.0), _CAIXA_MAX_RX_M)
+            ry = min(max(float(request.args.get("ry", "150")), 50.0), _CAIXA_MAX_RY_M)
+        except (TypeError, ValueError):
+            return jsonify({"erro": "rx/ry inválidos"}), 400
+        larga = []
+        for n, geom in lotes_na_caixa(con, ponto.x, ponto.y, rx, ry):
+            if nulot and str(n) == nulot:
+                continue
+            larga.append({"type": "Feature", "properties": {"papel": "vizinho"},
+                          "geometry": _geojson_wgs84(geom, casas=5, simplifica=0.4)})
+        resp = jsonify({"type": "FeatureCollection", "features": larga, "rx": rx, "ry": ry})
+        resp.headers["Cache-Control"] = "public, max-age=86400"
+        return resp
 
     feicoes = []
     for n, geom in lotes_no_raio(con, ponto.x, ponto.y, _RAIO_MAPA_M):
