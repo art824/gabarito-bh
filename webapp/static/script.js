@@ -145,7 +145,21 @@
   if (temaBtn) {
     aplicarTema(document.documentElement.getAttribute("data-tema") === "escuro" ? "escuro" : "claro", false);
     temaBtn.addEventListener("click", function () {
-      aplicarTema(document.documentElement.getAttribute("data-tema") === "escuro" ? "claro" : "escuro", true);
+      var novo = document.documentElement.getAttribute("data-tema") === "escuro" ? "claro" : "escuro";
+      // Efeito de onda: o tema novo se espalha em círculo a partir do botão (View Transitions API).
+      // Sem suporte ou com "reduzir movimento" ligado, troca direto, sem animação.
+      var reduz = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (!document.startViewTransition || reduz) { aplicarTema(novo, true); return; }
+      var r = temaBtn.getBoundingClientRect();
+      var x = r.left + r.width / 2, y = r.top + r.height / 2;
+      var raio = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+      var vt = document.startViewTransition(function () { aplicarTema(novo, true); });
+      vt.ready.then(function () {
+        document.documentElement.animate(
+          { clipPath: ["circle(0px at " + x + "px " + y + "px)", "circle(" + raio + "px at " + x + "px " + y + "px)"] },
+          { duration: 750, easing: "cubic-bezier(.4, 0, .2, 1)", pseudoElement: "::view-transition-new(root)" }
+        );
+      }).catch(function () {});
     });
   }
 

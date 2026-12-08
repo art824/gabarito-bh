@@ -1745,8 +1745,20 @@ summary.grupo-k:focus-visible { outline: 2px solid var(--terra); outline-offset:
 
 /* Perguntas frequentes da página inicial */
 .faq { max-width: 760px; }
-.faq h3 { font-size: 19px; margin: 28px 0 8px; }
+.faq h3 { font-size: 19px; margin: 0; flex: 1; }
 .faq p { margin: 0; line-height: 1.6; }
+/* perguntas em sanfona: clica na pergunta para abrir a resposta */
+.faq-item { border-bottom: 1px solid var(--linha); }
+.faq-item:first-child { border-top: 1px solid var(--linha); }
+.faq-item > summary {
+  cursor: pointer; list-style: none; display: flex; align-items: center; gap: 16px; padding: 18px 0;
+}
+.faq-item > summary::-webkit-details-marker { display: none; }
+.faq-item > summary::after { content: "+"; font-family: var(--mono); font-size: 22px; color: var(--grafite); transition: transform .2s; }
+.faq-item[open] > summary::after { content: "−"; }
+.faq-item > summary:hover h3 { color: var(--terra); }
+.faq-item > summary:focus-visible { outline: 2px solid var(--terra); outline-offset: 3px; }
+.faq-item > p { padding: 0 34px 20px 0; }
 
 /* menu do topo: "Sobre" só em tela larga (no celular fica no rodapé); links não quebram linha */
 nav .links a { white-space: nowrap; }
@@ -1877,6 +1889,11 @@ html.dialog-aberto { overflow: hidden; }
 }
 .tema-toggle:hover { border-color: var(--tinta); }
 .tema-toggle .ico-sol { display: none; }
+/* onda ao trocar o tema: o script anima o clip-path do "novo" a partir do botão; aqui só
+   desligamos o fade padrão do navegador para o círculo aparecer por cima do tema antigo */
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+::view-transition-old(root) { z-index: 1; }
+::view-transition-new(root) { z-index: 2; }
 @media print { .tema-toggle { display: none; } }
 /* celular: o botão de tema precisa caber no menu, então o link "A ficha" sai e o espaçamento diminui */
 /* "Apoiar" no topo: cor de destaque para chamar atenção; no celular fica só no rodapé (falta espaço) */
