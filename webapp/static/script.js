@@ -376,11 +376,11 @@
       overlayCarregando.setAttribute("aria-hidden", "false");
       var btn = buscaHero.querySelector('button[type="submit"]');
       if (btn) { btn.disabled = true; btn.textContent = "Consultando…"; }
-      // passou de 8 s: provavelmente o servidor grátis estava dormindo; diz a verdade em vez de girar mudo
+      // passou de 25 s: provavelmente o servidor grátis estava dormindo; diz a verdade em vez de girar mudo
       var msg = overlayCarregando.querySelector("p");
       if (msg) setTimeout(function () {
         if (!overlayCarregando.hidden) msg.textContent = "O servidor estava dormindo e está acordando. A primeira busca do dia pode levar até 1 minuto.";
-      }, 8000);
+      }, 25000);
     });
   }
 
