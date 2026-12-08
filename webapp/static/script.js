@@ -153,9 +153,8 @@
         temaBtn.classList.remove("pulo"); temaBtn.removeEventListener("animationend", fim);
       });
       // Efeito de onda: o tema novo se espalha em círculo a partir do botão (View Transitions API).
-      // Sem suporte ou com "reduzir movimento" ligado, troca direto, sem animação.
-      var reduz = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
-      if (!document.startViewTransition || reduz) { aplicarTema(novo, true); return; }
+      // Decisão do dono: toca mesmo com "reduzir movimento" ligado. Sem suporte do navegador, troca direto.
+      if (!document.startViewTransition) { aplicarTema(novo, true); return; }
       var r = temaBtn.getBoundingClientRect();
       var x = r.left + r.width / 2, y = r.top + r.height / 2;
       var raio = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
@@ -196,10 +195,9 @@
       a.addEventListener("click", function () { evento("doacao_link_clicado"); });
     });
     /* festa de emojis ao copiar o Pix: sobem em leque a partir do botão e caem girando.
-       Decoração: com "reduzir movimento" ligado não toca. Some sozinha em ~3 s. */
+       Decisão do dono: toca mesmo com "reduzir movimento" ligado. Some sozinha em ~3 s. */
     function festaEmojis(origem) {
-      var reduz = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
-      if (reduz || !document.body.animate) return;
+      if (!document.body.animate) return;
       var r = origem.getBoundingClientRect(), x0 = r.left + r.width / 2, y0 = r.top + r.height / 2;
       var emojis = ["🎉", "🎊", "🥳", "✨", "💛", "🙏", "🏗️", "📐", "🏠", "☕", "🇧🇷", "💚"];
       var cx = document.createElement("div");
