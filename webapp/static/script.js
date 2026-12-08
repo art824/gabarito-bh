@@ -1189,7 +1189,7 @@
     window.addEventListener("load", alinhar);
   })();
 
-  // "De onde vêm estes dados?": o botão (ⓘ ?) sobe para a direita do título de cada seção e o painel
+  // "De onde vêm estes dados?": o botão (ⓘ) fica logo à direita do título de cada seção e o painel
   // abre logo abaixo do título. Sem JS, o <details> continua no fim da seção, como antes.
   document.querySelectorAll(".fsec").forEach(function (sec) {
     var cab = sec.querySelector(".fsec-cab"), det = sec.querySelector(":scope > details.fsec-fontes");
@@ -1199,12 +1199,13 @@
     btn.setAttribute("aria-label", "De onde vêm estes dados?");
     btn.title = "De onde vêm estes dados?";
     btn.setAttribute("aria-expanded", det.open ? "true" : "false");
-    btn.innerHTML = '<span class="fontes-i" aria-hidden="true">i</span><span class="fontes-q" aria-hidden="true">?</span>';
+    btn.textContent = "i";
     btn.addEventListener("click", function () {
       det.open = !det.open;
       btn.setAttribute("aria-expanded", det.open ? "true" : "false");
     });
-    cab.appendChild(btn);
+    var tit = cab.querySelector("h3");
+    if (tit) tit.insertAdjacentElement("afterend", btn); else cab.appendChild(btn);
     det.classList.add("fsec-fontes-topo");
     cab.insertAdjacentElement("afterend", det);
   });

@@ -1188,22 +1188,18 @@ input[type="range"]::-moz-range-thumb {
   padding: 8px 16px 14px; background: rgba(20, 32, 44, .035); border-left: 3px solid var(--terra);
 }
 .fontes-btn {
-  flex: none; align-self: center; margin-left: 4px; cursor: pointer;
-  display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 12px;
-  font-family: var(--mono); font-size: 13px; font-weight: 700; line-height: 1;
-  color: var(--terra); background: transparent; border: 1px solid var(--terra); border-radius: 999px;
-  transition: background-color .2s ease, color .2s ease;
-}
-.fontes-btn .fontes-i {
-  width: 16px; height: 16px; border: 1.5px solid currentColor; border-radius: 50%;
+  flex: none; align-self: center; margin-left: -2px; cursor: pointer; padding: 0;
   display: inline-flex; align-items: center; justify-content: center;
-  font-family: var(--serif); font-style: italic; font-size: 11px; font-weight: 700;
+  width: 24px; height: 24px; border-radius: 50%;
+  font-family: var(--sans); font-style: normal; font-size: 14px; font-weight: 700; line-height: 1;
+  color: var(--terra); background: transparent; border: 1.5px solid var(--terra);
+  transition: background-color .2s ease, color .2s ease;
 }
 .fontes-btn:hover, .fontes-btn[aria-expanded="true"] { background: var(--terra); color: #fff; }
 .fontes-btn:focus-visible { outline: 2px solid var(--tinta); outline-offset: 2px; }
   :root[data-tema="escuro"] .fontes-btn:hover, :root[data-tema="escuro"] .fontes-btn[aria-expanded="true"] { color: #121212; }
 @media print { .fontes-btn { display: none; } .fsec-fontes-topo { display: none; } }
-@media (max-width: 760px) { .fontes-btn { order: 2; margin-left: auto; } .fsec-cab .fonte { order: 3; } }
+@media (max-width: 760px) { .fsec-cab .fonte { order: 3; } }
 .fsec-fontes-btn::before {
   content: "ⓘ"; font-size: 13px; line-height: 1;
 }
