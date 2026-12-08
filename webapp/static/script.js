@@ -127,7 +127,7 @@
 
   /* ---------- 3. Modo claro / escuro ----------
      O tema inicial é definido no <head> (antes de pintar, sem piscar): vale o que a pessoa
-     escolheu da última vez; sem escolha, segue o tema do aparelho. */
+     escolheu da última vez; sem escolha, abre CLARO (decisão do dono, 08/12/2026: não segue o tema do aparelho). */
   var temaBtn = document.getElementById("tema-toggle");
   function aplicarTema(t, salvar) {
     document.documentElement.setAttribute("data-tema", t);
