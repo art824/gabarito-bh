@@ -28,19 +28,27 @@
      aos pedaços. Teto de 4 s; se o JS morrer, o CSS a tira sozinho aos 6 s. */
   var overlay = document.getElementById("overlay-mapa");
   var liberado = false;
-  function liberar() {
+  var t0 = performance.now();
+  /* Google Analytics: quanto o mapa levou para ficar pronto (via: idle = carregou completo,
+     teto = passou de 4 s e a tela foi liberada mesmo assim, falha = o mapa não abriu) */
+  function liberar(via) {
     if (liberado) return;
     liberado = true;
+    try {
+      if (typeof window.gtag === "function") {
+        window.gtag("event", "mapa_pronto", { via: typeof via === "string" ? via : "idle", ms: Math.round(performance.now() - t0) });
+      }
+    } catch (e) { /* analytics é opcional */ }
     if (!overlay) return;
     overlay.classList.add("saindo");
     setTimeout(function () { if (overlay.parentNode) overlay.parentNode.removeChild(overlay); }, 400);
   }
-  var tetoOverlay = setTimeout(liberar, 4000);
+  var tetoOverlay = setTimeout(function () { liberar("teto"); }, 4000);
 
   if (!isFinite(lat) || !isFinite(lon)) return desistir("coordenadas ausentes");
 
   function desistir(motivo) {
-    liberar();
+    liberar("falha");
     if (desistiu) return;
     desistiu = true;
     clearTimeout(tempoLimite);
@@ -242,7 +250,7 @@
       // trocar o tema com a ficha aberta: recolore o mapa na hora
       document.addEventListener("gabarito-tema", function () { if (!desistiu) aquecerFundo(map); });
       // só depois do enquadramento final: o primeiro "idle" costuma vir antes dele
-      map.once("idle", liberar);
+      map.once("idle", function () { liberar("idle"); });
       }).catch(function (e) { desistir(e.message); });
     });
   }

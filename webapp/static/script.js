@@ -131,7 +131,12 @@
   var temaBtn = document.getElementById("tema-toggle");
   function aplicarTema(t, salvar) {
     document.documentElement.setAttribute("data-tema", t);
-    if (salvar) { try { localStorage.setItem("tema", t); } catch (e) {} }
+    if (salvar) {
+      try { localStorage.setItem("tema", t); } catch (e) {}
+      ga("tema_alternado", { tema: t });
+    }
+    // propriedade do usuário no GA4: quantos usam o modo escuro
+    if (typeof window.gtag === "function") window.gtag("set", "user_properties", { tema: t });
     var m = document.querySelector('meta[name="theme-color"]');
     if (m) m.setAttribute("content", t === "escuro" ? "#141414" : "#F2EDE0");
     if (temaBtn) temaBtn.setAttribute("aria-pressed", t === "escuro" ? "true" : "false");
@@ -145,22 +150,28 @@
   }
 
   /* ---------- Aviso de apoio ao projeto (QR) ----------
-     Aparece depois de ~45 s de tempo real no site (só conta com a aba visível, somando
-     as páginas da mesma visita). Ao aparecer, volta no máximo uma vez por semana;
-     se a pessoa fechar, só depois de 30 dias. O link "Apoiar o projeto" do rodapé abre
-     o aviso a qualquer momento. */
+     Aparece 30 s depois de a pessoa abrir QUALQUER página (só conta com a aba visível), até
+     ela fechar. Fechou uma vez (X, "Não, obrigado" ou Esc) ou copiou o Pix: não aparece mais
+     sozinho em nenhuma página por 90 dias (o estado fica no aparelho, então vale também ao
+     consultar um lote). Os links "Apoiar" do topo e do rodapé abrem o aviso quando a pessoa quiser. */
   var doacao = document.getElementById("doacao-popup");
   var overlayEspera = document.getElementById("carregando-overlay");
   if (doacao) {
-    var CHAVE = "doacao_ate";
-    var evento = function (nome) { try { if (window.gtag) window.gtag("event", nome); } catch (e) {} };
-    var silenciarDias = function (dias) { try { localStorage.setItem(CHAVE, String(Date.now() + dias * 864e5)); } catch (e) {} };
-    var silenciado = function () { try { return Date.now() < parseInt(localStorage.getItem(CHAVE) || "0", 10); } catch (e) { return false; } };
-    var abrirDoacao = function () { doacao.hidden = false; evento("doacao_aviso_aberto"); };
-    var fecharDoacao = function () { doacao.hidden = true; silenciarDias(30); evento("doacao_aviso_fechado"); };
-    doacao.querySelector(".doacao-fechar").addEventListener("click", fecharDoacao);
-    doacao.querySelector(".doacao-depois").addEventListener("click", fecharDoacao);
-    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !doacao.hidden) fecharDoacao(); });
+    var CHAVE = "doacao_dispensado_ate";
+    var evento = ga;
+    var dispensarDias = function (dias) { try { localStorage.setItem(CHAVE, String(Date.now() + dias * 864e5)); } catch (e) {} };
+    var dispensado = function () { try { return Date.now() < parseInt(localStorage.getItem(CHAVE) || "0", 10); } catch (e) { return false; } };
+    // origem: "automatico" (30 s), "topo" ou "rodape" (a pessoa clicou em Apoiar)
+    var abrirDoacao = function (origem) { doacao.hidden = false; evento("doacao_aviso_aberto", { origem: origem || "automatico" }); };
+    // via: "x", "nao_obrigado" ou "esc"
+    var fecharDoacao = function (via) { doacao.hidden = true; dispensarDias(90); evento("doacao_aviso_fechado", { via: via || "x" }); };
+    // ao enviar uma busca, o aviso sai da frente (sem contar como "fechou")
+    Array.prototype.forEach.call(document.querySelectorAll('form[action="/consulta"]'), function (f) {
+      f.addEventListener("submit", function () { doacao.hidden = true; });
+    });
+    doacao.querySelector(".doacao-fechar").addEventListener("click", function () { fecharDoacao("x"); });
+    doacao.querySelector(".doacao-depois").addEventListener("click", function () { fecharDoacao("nao_obrigado"); });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !doacao.hidden) fecharDoacao("esc"); });
     Array.prototype.forEach.call(document.querySelectorAll("[data-doacao='link']"), function (a) {
       a.addEventListener("click", function () { evento("doacao_link_clicado"); });
     });
@@ -172,7 +183,8 @@
           var antes = b.getAttribute("data-rotulo") || b.textContent;
           b.setAttribute("data-rotulo", antes);
           b.textContent = "Copiado! Cole no app do seu banco";
-          evento("doacao_pix_copiado");
+          evento("doacao_pix_copiado", { onde: b.closest(".doacao-popup") ? "aviso" : (b.closest(".doacao-cartao") ? "cartao_ficha" : "pagina_apoiar") });
+          dispensarDias(90); // já copiou: não insistir
           setTimeout(function () { b.textContent = antes; }, 3500);
         };
         if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -191,19 +203,21 @@
       } catch (e) { return false; }
     }
     Array.prototype.forEach.call(document.querySelectorAll("#abrir-doacao, #abrir-doacao-topo"), function (b) {
-      b.addEventListener("click", abrirDoacao);
+      b.addEventListener("click", function () {
+        var local = b.id === "abrir-doacao-topo" ? "topo" : "rodape";
+        evento("apoio_clicado", { local: local });
+        abrirDoacao(local);
+      });
     });
+    // 30 s por página (conta de novo a cada página aberta); dentro da própria página de apoio não faz sentido
     var segundos = 0;
-    try { segundos = parseInt(sessionStorage.getItem("tempo_no_site") || "0", 10) || 0; } catch (e) {}
-    // dentro da própria página de apoio o aviso não faz sentido
     var naPaginaApoio = location.pathname.indexOf("/apoiar") === 0;
     var relogio = naPaginaApoio ? 0 : setInterval(function () {
+      if (dispensado()) { clearInterval(relogio); return; }
       if (document.visibilityState !== "visible" || !doacao.hidden) return;
-      if (silenciado()) { clearInterval(relogio); return; }
       segundos++;
-      try { sessionStorage.setItem("tempo_no_site", String(segundos)); } catch (e) {}
       var ocupado = document.getElementById("overlay-mapa") || (overlayEspera && !overlayEspera.hidden);
-      if (segundos >= 45 && !ocupado) { clearInterval(relogio); silenciarDias(7); abrirDoacao(); }
+      if (segundos >= 30 && !ocupado) { clearInterval(relogio); abrirDoacao(); }
     }, 1000);
   }
 
@@ -212,6 +226,19 @@
      baixamos a biblioteca do mapa e o estilo do fundo; quando a ficha chegar, já estão
      no cache do navegador e o mapa monta na hora. Só baixa depois de a pessoa mostrar
      intenção de buscar (foco no campo ou envio). */
+  /* cliques em botões/links marcados com data-ga="nome_do_evento" (data-ga-onde opcional) */
+  document.addEventListener("click", function (e) {
+    var el = e.target.closest ? e.target.closest("[data-ga]") : null;
+    if (el) ga(el.getAttribute("data-ga"), { onde: el.getAttribute("data-ga-onde") || location.pathname });
+  });
+  /* busca enviada (home ou página de consulta): complementa consulta_visualizada, que só conta fichas exibidas */
+  Array.prototype.forEach.call(document.querySelectorAll('form[action="/consulta"]'), function (f) {
+    f.addEventListener("submit", function () {
+      var modo = f.querySelector('input[name="modo"]');
+      ga("busca_enviada", { origem: location.pathname === "/" ? "home" : "consulta", modo: modo ? modo.value : "endereco" });
+    });
+  });
+
   var mapaAquecido = false;
   function aquecerMapa() {
     if (mapaAquecido) return;

@@ -1893,11 +1893,13 @@ nav .links .nav-apoio:hover { text-decoration: underline; text-underline-offset:
 @media screen {
   :root[data-tema="escuro"] {
     color-scheme: dark;
-    --papel: #141414; --papel-vivo: #1D1D1D;
-    --tinta: #ECE8DF; --tinta-2: #C6C3BB; --grafite: #9A978F;
-    --terra: #E0684E; --terra-fundo: #35231E; --ok: #78B893;
-    --linha: #313131; --linha-forte: #ECE8DF;
-    --grid: rgba(255, 255, 255, 0.045);
+    -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale;
+    --papel: #121212; --papel-vivo: #1B1B1B; --elevado: #232323;
+    --tinta: #E6E2D8; --tinta-2: #B5B2AA; --grafite: #8E8B84;
+    --terra: #E08A70; --terra-fundo: #2E211D; --ok: #86C29E; --acao: #BF4A32;
+    --linha: #2E2E2E; --linha-forte: #E6E2D8;
+    --borda-suave: rgba(255, 255, 255, .13); --borda-controle: rgba(255, 255, 255, .36);
+    --grid: rgba(255, 255, 255, 0.04);
   }
   :root[data-tema="escuro"] .tema-toggle .ico-lua { display: none; }
   :root[data-tema="escuro"] .tema-toggle .ico-sol { display: inline; }
@@ -1905,7 +1907,7 @@ nav .links .nav-apoio:hover { text-decoration: underline; text-underline-offset:
   :root[data-tema="escuro"] .faixa-escura,
   :root[data-tema="escuro"] .mini-ficha,
   :root[data-tema="escuro"] .area-caixa {
-    --papel: #F2EDE0; --papel-vivo: #FBF8F0; --tinta: #262626;
+    --papel: #F2EDE0; --papel-vivo: #FBF8F0; --tinta: #1A1A1A;
     --terra: #B0402C; --linha: #D9D1BD;
   }
   /* cores fixas que não seguem as variáveis */
@@ -1982,3 +1984,100 @@ nav .links .nav-apoio:hover { text-decoration: underline; text-underline-offset:
 .apoiar-qr img { width: 168px; height: 168px; background: #fff; padding: 8px; }
 .apoiar-qr .mono { font-size: 10px; letter-spacing: .06em; color: var(--grafite); text-align: center; max-width: 280px; }
 @media print { .doacao-popup, .doacao-cartao { display: none !important; } }
+
+/* ---- Modo escuro, refinamento (princípios de dark mode) ----
+   1) Profundidade por superfície mais clara, não por contorno forte nem sombra dura.
+   2) Bordas decorativas suaves (13 por cento de branco); controles com borda de 36 por cento (precisam de 3:1 de contraste).
+   3) Botão principal na cor da marca, não um bloco claro enorme (evita brilho e "neon").
+   4) Sem sombras duras de deslocamento; só sombra suave nas camadas flutuantes.
+   5) Acento dessaturado; texto fora do branco puro. */
+@media screen {
+  :root[data-tema="escuro"] nav,
+  :root[data-tema="escuro"] .botao,
+  :root[data-tema="escuro"] .prancha-hero,
+  :root[data-tema="escuro"] .faixa-escura,
+  :root[data-tema="escuro"] .caixa-busca,
+  :root[data-tema="escuro"] .ficha,
+  :root[data-tema="escuro"] .carimbo,
+  :root[data-tema="escuro"] .carimbo > div,
+  :root[data-tema="escuro"] .ficha-rodape,
+  :root[data-tema="escuro"] .estudo-veu-caixa,
+  :root[data-tema="escuro"] .destaques-altura,
+  :root[data-tema="escuro"] .estudo-dxf,
+  :root[data-tema="escuro"] .mini-ficha,
+  :root[data-tema="escuro"] .leg-cor,
+  :root[data-tema="escuro"] .modal-caixa,
+  :root[data-tema="escuro"] .info-popover,
+  :root[data-tema="escuro"] .fsec-cab,
+  :root[data-tema="escuro"] .subcard-titulo + .celulas,
+  :root[data-tema="escuro"] .celulas,
+  :root[data-tema="escuro"] .celulas + .celulas,
+  :root[data-tema="escuro"] .potencial-quadro,
+  :root[data-tema="escuro"] .carregando-caixa,
+  :root[data-tema="escuro"] .fsec-estudo .estudo-corpo,
+  :root[data-tema="escuro"] .painel-altura .destaques-altura,
+  :root[data-tema="escuro"] .grupo-cel,
+  :root[data-tema="escuro"] .controle-h,
+  :root[data-tema="escuro"] .versus-lista,
+  :root[data-tema="escuro"] .reportar-popover,
+  :root[data-tema="escuro"] dialog.info-dialog,
+  :root[data-tema="escuro"] .info-dialog-cab { border-color: var(--borda-suave); }
+  :root[data-tema="escuro"] .busca-hero input[type="text"],
+  :root[data-tema="escuro"] .modo,
+  :root[data-tema="escuro"] .caixa-busca input[type="text"],
+  :root[data-tema="escuro"] .estudo-input input,
+  :root[data-tema="escuro"] .estudo-input .unidade,
+  :root[data-tema="escuro"] .hero-modos .hm,
+  :root[data-tema="escuro"] .chip,
+  :root[data-tema="escuro"] .dims-manuais input,
+  :root[data-tema="escuro"] .report-btn,
+  :root[data-tema="escuro"] #reportar-comentario,
+  :root[data-tema="escuro"] .chip-info { border-color: var(--borda-controle); }
+  :root[data-tema="escuro"] input[type="text"],
+  :root[data-tema="escuro"] textarea,
+  :root[data-tema="escuro"] select { background: var(--papel-vivo); color: var(--tinta); }
+  :root[data-tema="escuro"] ::placeholder { color: var(--grafite); opacity: 1; }
+  :root[data-tema="escuro"] .botao,
+  :root[data-tema="escuro"] nav .links a.destaque {
+    background: var(--acao); color: #FFF4EC; border-color: var(--acao); box-shadow: none;
+  }
+  :root[data-tema="escuro"] .botao:hover,
+  :root[data-tema="escuro"] nav .links a.destaque:hover {
+    background: #CF5A41; border-color: #CF5A41; box-shadow: none; transform: none;
+  }
+  :root[data-tema="escuro"] .botao-mini, :root[data-tema="escuro"] .botao-cel { box-shadow: none; }
+  :root[data-tema="escuro"] nav { box-shadow: none; }
+  /* botões nativos ganham borda "outset" branca no escuro: o desenho só usa as bordas direita e inferior */
+  :root[data-tema="escuro"] .fc-item { border-top: 0; border-left: 0; }
+  :root[data-tema="escuro"] .prancha-hero, :root[data-tema="escuro"] .caixa-busca,
+  :root[data-tema="escuro"] .ficha, :root[data-tema="escuro"] .mini-ficha { box-shadow: none; }
+  :root[data-tema="escuro"] .modal-caixa, :root[data-tema="escuro"] .info-popover,
+  :root[data-tema="escuro"] dialog.info-dialog, :root[data-tema="escuro"] .carregando-caixa,
+  :root[data-tema="escuro"] .estudo-veu-caixa { box-shadow: 0 16px 40px rgba(0, 0, 0, .55); background: var(--elevado); }
+  :root[data-tema="escuro"] .chip.sim {
+    background: rgba(134, 194, 158, .12); color: #A9D6BB; border-color: rgba(134, 194, 158, .4);
+  }
+  :root[data-tema="escuro"] .wordmark .bh { background: var(--acao); color: #FFF4EC; }
+  :root[data-tema="escuro"] .doacao-popup { background: var(--elevado); box-shadow: 0 16px 40px rgba(0, 0, 0, .55); }
+}
+
+/* ---- Modo escuro: linhas claras dos blocos escuros (filetes de 20-28 por cento de creme viram ~10-14 por cento de branco) ---- */
+@media screen {
+  :root[data-tema="escuro"] .mapa-lote::after { background:
+    linear-gradient(to bottom, var(--papel) 0, rgba(255,255,255,0.040) 24%),
+    linear-gradient(to top, var(--papel) 0, rgba(255,255,255,0.040) 36%),
+    linear-gradient(to right, var(--papel) 0, rgba(255,255,255,0.040) 16%),
+    linear-gradient(to left, var(--papel) 0, rgba(255,255,255,0.040) 16%); }
+  :root[data-tema="escuro"] .calc-controles { border: 1.5px solid rgba(255,255,255,0.140); }
+  :root[data-tema="escuro"] .calc-controles input[type="range"] { background: rgba(255,255,255,0.175); }
+  :root[data-tema="escuro"] .zona { background: rgba(255,255,255,0.040); border: 1.5px solid rgba(255,255,255,0.150); }
+  :root[data-tema="escuro"] .zona:hover { background: rgba(255,255,255,0.070); }
+  :root[data-tema="escuro"] .calc-saidas { background: rgba(255,255,255,0.100); border: 1.5px solid rgba(255,255,255,0.140); }
+  :root[data-tema="escuro"] .calc-saidas > div { background: rgba(255,255,255,0.040); }
+  :root[data-tema="escuro"] .calc-perfil { border: 1.5px solid rgba(255,255,255,0.140); }
+  :root[data-tema="escuro"] .calc-perfil .legenda { border-top: 1px solid rgba(255,255,255,0.100); }
+  :root[data-tema="escuro"] .fc-itens { background: rgba(255,255,255,0.100); border-top: 1px solid rgba(255,255,255,0.100); border-left: 1px solid rgba(255,255,255,0.100); }
+  :root[data-tema="escuro"] .fc-item { border-right: 1px solid rgba(255,255,255,0.100); border-bottom: 1px solid rgba(255,255,255,0.100); }
+  :root[data-tema="escuro"] .fc-item:hover { background: rgba(255,255,255,0.040); }
+  :root[data-tema="escuro"] .fc-item.ativo { background: rgba(255,255,255,0.050); }
+}
