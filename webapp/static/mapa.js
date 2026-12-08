@@ -95,16 +95,16 @@
       try {
         var id = camada.id, t = camada.type;
         if (noite) {
-          if (t === "background") pintar(map, id, "background-color", "#101A24");
-          else if (t === "fill" && /water/.test(id)) pintar(map, id, "fill-color", "#1B2A38");
-          else if (t === "fill" && /building/.test(id)) pintar(map, id, "fill-color", "#1B2733");
-          else if (t === "fill") pintar(map, id, "fill-color", "#16212C");
-          else if (t === "line" && /water/.test(id)) pintar(map, id, "line-color", "#1B2A38");
-          else if (t === "line" && /boundary/.test(id)) pintar(map, id, "line-color", "#3A4A59");
-          else if (t === "line") pintar(map, id, "line-color", "#3A4B5C");
+          if (t === "background") pintar(map, id, "background-color", "#141414");
+          else if (t === "fill" && /water/.test(id)) pintar(map, id, "fill-color", "#202325");
+          else if (t === "fill" && /building/.test(id)) pintar(map, id, "fill-color", "#1F1F1F");
+          else if (t === "fill") pintar(map, id, "fill-color", "#181818");
+          else if (t === "line" && /water/.test(id)) pintar(map, id, "line-color", "#202325");
+          else if (t === "line" && /boundary/.test(id)) pintar(map, id, "line-color", "#454545");
+          else if (t === "line") pintar(map, id, "line-color", "#3D3D3D");
           else if (t === "symbol") {
-            pintar(map, id, "text-color", "#A8B2BA");
-            pintar(map, id, "text-halo-color", "#101A24");
+            pintar(map, id, "text-color", "#A9A7A0");
+            pintar(map, id, "text-halo-color", "#141414");
           }
         } else if (t === "background") {
           pintar(map, id, "background-color", "#F2EDE0");

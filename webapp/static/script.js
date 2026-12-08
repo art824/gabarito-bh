@@ -133,7 +133,7 @@
     document.documentElement.setAttribute("data-tema", t);
     if (salvar) { try { localStorage.setItem("tema", t); } catch (e) {} }
     var m = document.querySelector('meta[name="theme-color"]');
-    if (m) m.setAttribute("content", t === "escuro" ? "#101A24" : "#F2EDE0");
+    if (m) m.setAttribute("content", t === "escuro" ? "#141414" : "#F2EDE0");
     if (temaBtn) temaBtn.setAttribute("aria-pressed", t === "escuro" ? "true" : "false");
     document.dispatchEvent(new CustomEvent("gabarito-tema", { detail: t }));
   }

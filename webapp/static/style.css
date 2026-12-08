@@ -1893,11 +1893,11 @@ nav .links .nav-apoio:hover { text-decoration: underline; text-underline-offset:
 @media screen {
   :root[data-tema="escuro"] {
     color-scheme: dark;
-    --papel: #101A24; --papel-vivo: #17232F;
-    --tinta: #EEE8D8; --tinta-2: #C3CAD0; --grafite: #98A1A8;
-    --terra: #E0684E; --terra-fundo: #3B2621; --ok: #78B893;
-    --linha: #2B3B4A; --linha-forte: #EEE8D8;
-    --grid: rgba(238, 232, 216, 0.06);
+    --papel: #141414; --papel-vivo: #1D1D1D;
+    --tinta: #ECE8DF; --tinta-2: #C6C3BB; --grafite: #9A978F;
+    --terra: #E0684E; --terra-fundo: #35231E; --ok: #78B893;
+    --linha: #313131; --linha-forte: #ECE8DF;
+    --grid: rgba(255, 255, 255, 0.045);
   }
   :root[data-tema="escuro"] .tema-toggle .ico-lua { display: none; }
   :root[data-tema="escuro"] .tema-toggle .ico-sol { display: inline; }
@@ -1905,7 +1905,7 @@ nav .links .nav-apoio:hover { text-decoration: underline; text-underline-offset:
   :root[data-tema="escuro"] .faixa-escura,
   :root[data-tema="escuro"] .mini-ficha,
   :root[data-tema="escuro"] .area-caixa {
-    --papel: #F2EDE0; --papel-vivo: #FBF8F0; --tinta: #1B2A3A;
+    --papel: #F2EDE0; --papel-vivo: #FBF8F0; --tinta: #262626;
     --terra: #B0402C; --linha: #D9D1BD;
   }
   /* cores fixas que não seguem as variáveis */
@@ -1914,18 +1914,18 @@ nav .links .nav-apoio:hover { text-decoration: underline; text-underline-offset:
   :root[data-tema="escuro"] .estudo-input input:focus { background: var(--papel-vivo); color: var(--tinta); }
   :root[data-tema="escuro"] .modo:not(.ativo):hover,
   :root[data-tema="escuro"] .hero-modos .hm:not(.ativo):hover { background: rgba(255, 255, 255, .06); }
-  :root[data-tema="escuro"] .tag-lei { background: #2F465B; }
+  :root[data-tema="escuro"] .tag-lei { background: #3C3C3C; }
   :root[data-tema="escuro"] .pot-svg-ca,
   :root[data-tema="escuro"] .pot-svg-m2 { fill: var(--tinta); }
   :root[data-tema="escuro"] .pot-card-destaque { background: var(--terra-fundo); }
   :root[data-tema="escuro"] .mapa-lote::after {
     background:
-      linear-gradient(to bottom, var(--papel) 0, rgba(16,26,36,0) 24%),
-      linear-gradient(to top, var(--papel) 0, rgba(16,26,36,0) 36%),
-      linear-gradient(to right, var(--papel) 0, rgba(16,26,36,0) 16%),
-      linear-gradient(to left, var(--papel) 0, rgba(16,26,36,0) 16%);
+      linear-gradient(to bottom, var(--papel) 0, rgba(20,20,20,0) 24%),
+      linear-gradient(to top, var(--papel) 0, rgba(20,20,20,0) 36%),
+      linear-gradient(to right, var(--papel) 0, rgba(20,20,20,0) 16%),
+      linear-gradient(to left, var(--papel) 0, rgba(20,20,20,0) 16%);
   }
-  :root[data-tema="escuro"] .sk { background-image: linear-gradient(90deg, #1B2835 25%, #223142 50%, #1B2835 75%); }
+  :root[data-tema="escuro"] .sk { background-image: linear-gradient(90deg, #232323 25%, #2C2C2C 50%, #232323 75%); }
 }
 
 /* ================= APOIO AO PROJETO (QR) ================= */
