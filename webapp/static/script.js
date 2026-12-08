@@ -195,6 +195,35 @@
     Array.prototype.forEach.call(document.querySelectorAll("[data-doacao='link']"), function (a) {
       a.addEventListener("click", function () { evento("doacao_link_clicado"); });
     });
+    /* festa de emojis ao copiar o Pix: sobem em leque a partir do botão e caem girando.
+       Decoração: com "reduzir movimento" ligado não toca. Some sozinha em ~3 s. */
+    function festaEmojis(origem) {
+      var reduz = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (reduz || !document.body.animate) return;
+      var r = origem.getBoundingClientRect(), x0 = r.left + r.width / 2, y0 = r.top + r.height / 2;
+      var emojis = ["🎉", "🎊", "🥳", "✨", "💛", "🙏", "🏗️", "📐", "🏠", "☕", "🇧🇷", "💚"];
+      var cx = document.createElement("div");
+      cx.setAttribute("aria-hidden", "true");
+      cx.style.cssText = "position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:1000";
+      document.body.appendChild(cx);
+      for (var i = 0; i < 36; i++) {
+        var el = document.createElement("span");
+        el.textContent = emojis[Math.floor(Math.random() * emojis.length)];
+        el.style.cssText = "position:absolute;left:" + x0 + "px;top:" + y0 + "px;line-height:1;will-change:transform,opacity;font-size:" + (20 + Math.random() * 22) + "px";
+        cx.appendChild(el);
+        var ang = -Math.PI / 2 + (Math.random() - 0.5) * Math.PI * 1.15;   // para cima, em leque
+        var vel = 170 + Math.random() * 330;
+        var dx = Math.cos(ang) * vel, sobe = Math.sin(ang) * vel;            // sobe < 0
+        var cai = innerHeight - y0 + 80, giro = (Math.random() - 0.5) * 720;
+        var base = "translate(-50%,-50%) ";
+        el.animate([
+          { transform: base + "translate(0,0) rotate(0deg) scale(.2)", opacity: 1, offset: 0, easing: "ease-out" },
+          { transform: base + "translate(" + dx * 0.6 + "px," + sobe + "px) rotate(" + giro * 0.5 + "deg) scale(1.25)", opacity: 1, offset: 0.35, easing: "ease-in" },
+          { transform: base + "translate(" + dx + "px," + (sobe * 0.2 + cai) + "px) rotate(" + giro + "deg) scale(1)", opacity: 0.9, offset: 1 }
+        ], { duration: 1400 + Math.random() * 900, delay: Math.random() * 150, fill: "forwards" });
+      }
+      setTimeout(function () { if (cx.parentNode) cx.parentNode.removeChild(cx); }, 3500);
+    }
     /* botão "Copiar código Pix": no celular a pessoa não lê o QR da própria tela */
     Array.prototype.forEach.call(document.querySelectorAll(".doacao-copiar"), function (b) {
       b.addEventListener("click", function () {
@@ -205,6 +234,7 @@
           b.textContent = "Copiado! Cole no app do seu banco";
           evento("doacao_pix_copiado", { onde: b.closest(".doacao-popup") ? "aviso" : (b.closest(".doacao-cartao") ? "cartao_ficha" : "pagina_apoiar") });
           dispensarMin(24 * 60); // já copiou o Pix: não insistir por 1 dia
+          festaEmojis(b);
           setTimeout(function () { b.textContent = antes; }, 3500);
         };
         if (navigator.clipboard && navigator.clipboard.writeText) {
