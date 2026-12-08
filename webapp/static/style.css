@@ -1983,9 +1983,17 @@ html.dialog-aberto { overflow: hidden; }
 .tema-toggle.pulo svg { animation: tema-pulo .5s cubic-bezier(.34, 1.56, .64, 1); }
 /* onda ao trocar o tema: o script anima o clip-path do "novo" a partir do botão; aqui só
    desligamos o fade padrão do navegador para o círculo aparecer por cima do tema antigo */
-::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
-::view-transition-old(root) { z-index: 1; }
-::view-transition-new(root) { z-index: 2; }
+:root.tema-onda::view-transition-old(root), :root.tema-onda::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+:root.tema-onda::view-transition-old(root) { z-index: 1; }
+:root.tema-onda::view-transition-new(root) { z-index: 2; }
+/* Troca de página (home -> ficha, etc.): a página nova se dissolve sobre a antiga em vez de cortar seco.
+   Navegador sem suporte (ex.: Firefox) ignora e troca direto, como antes. A classe .tema-onda (acima)
+   isola o efeito de onda do tema, que também usa View Transitions. */
+@view-transition { navigation: auto; }
+::view-transition-old(root) { animation: vt-sai .3s ease both; }
+::view-transition-new(root) { animation: vt-entra .4s ease both; }
+@keyframes vt-sai { to { opacity: 0; } }
+@keyframes vt-entra { from { opacity: 0; } }
 @media print { .tema-toggle { display: none; } }
 /* celular: o botão de tema precisa caber no menu, então o link "A ficha" sai e o espaçamento diminui */
 /* "Apoiar" no topo: cor de destaque para chamar atenção; no celular fica só no rodapé (falta espaço) */

@@ -158,7 +158,10 @@
       var r = temaBtn.getBoundingClientRect();
       var x = r.left + r.width / 2, y = r.top + r.height / 2;
       var raio = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+      var raiz = document.documentElement;
+      raiz.classList.add("tema-onda"); // liga o CSS da onda (o fade entre páginas usa as mesmas pseudo-regras)
       var vt = document.startViewTransition(function () { aplicarTema(novo, true); });
+      vt.finished.then(function () { raiz.classList.remove("tema-onda"); }, function () { raiz.classList.remove("tema-onda"); });
       vt.ready.then(function () {
         document.documentElement.animate(
           { clipPath: ["circle(0px at " + x + "px " + y + "px)", "circle(" + raio + "px at " + x + "px " + y + "px)"] },
