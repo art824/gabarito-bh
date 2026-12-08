@@ -151,20 +151,20 @@
 
   /* ---------- Aviso de apoio ao projeto (QR) ----------
      Aparece 30 s depois de a pessoa abrir QUALQUER página (só conta com a aba visível), até
-     ela fechar. Fechou uma vez (X, "Não, obrigado" ou Esc) ou copiou o Pix: não aparece mais
-     sozinho em nenhuma página por 90 dias (o estado fica no aparelho, então vale também ao
-     consultar um lote). Os links "Apoiar" do topo e do rodapé abrem o aviso quando a pessoa quiser. */
+     ela fechar. Fechou (X, "Não, obrigado" ou Esc): não volta sozinho em nenhuma página por
+     30 minutos (o estado fica no aparelho, então vale também ao consultar um lote). Copiou o
+     Pix: não volta por 90 dias. Os links "Apoiar" do topo e do rodapé abrem o aviso quando a pessoa quiser. */
   var doacao = document.getElementById("doacao-popup");
   var overlayEspera = document.getElementById("carregando-overlay");
   if (doacao) {
     var CHAVE = "doacao_dispensado_ate";
     var evento = ga;
-    var dispensarDias = function (dias) { try { localStorage.setItem(CHAVE, String(Date.now() + dias * 864e5)); } catch (e) {} };
+    var dispensarMin = function (min) { try { localStorage.setItem(CHAVE, String(Date.now() + min * 6e4)); } catch (e) {} };
     var dispensado = function () { try { return Date.now() < parseInt(localStorage.getItem(CHAVE) || "0", 10); } catch (e) { return false; } };
     // origem: "automatico" (30 s), "topo" ou "rodape" (a pessoa clicou em Apoiar)
     var abrirDoacao = function (origem) { doacao.hidden = false; evento("doacao_aviso_aberto", { origem: origem || "automatico" }); };
     // via: "x", "nao_obrigado" ou "esc"
-    var fecharDoacao = function (via) { doacao.hidden = true; dispensarDias(90); evento("doacao_aviso_fechado", { via: via || "x" }); };
+    var fecharDoacao = function (via) { doacao.hidden = true; dispensarMin(30); evento("doacao_aviso_fechado", { via: via || "x" }); };
     // ao enviar uma busca, o aviso sai da frente (sem contar como "fechou")
     Array.prototype.forEach.call(document.querySelectorAll('form[action="/consulta"]'), function (f) {
       f.addEventListener("submit", function () { doacao.hidden = true; });
@@ -184,7 +184,7 @@
           b.setAttribute("data-rotulo", antes);
           b.textContent = "Copiado! Cole no app do seu banco";
           evento("doacao_pix_copiado", { onde: b.closest(".doacao-popup") ? "aviso" : (b.closest(".doacao-cartao") ? "cartao_ficha" : "pagina_apoiar") });
-          dispensarDias(90); // já copiou: não insistir
+          dispensarMin(90 * 24 * 60); // já copiou o Pix: não insistir por 90 dias
           setTimeout(function () { b.textContent = antes; }, 3500);
         };
         if (navigator.clipboard && navigator.clipboard.writeText) {
