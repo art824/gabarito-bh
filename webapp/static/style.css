@@ -1889,6 +1889,11 @@ html.dialog-aberto { overflow: hidden; }
 }
 .tema-toggle:hover { border-color: var(--tinta); }
 .tema-toggle .ico-sol { display: none; }
+/* sol/lua crescem no lugar e voltam ao clicar (sem sair do botão) */
+@keyframes tema-pulo { 0% { scale: 1; } 40% { scale: 1.55; } 100% { scale: 1; } }
+@media (prefers-reduced-motion: no-preference) {
+  .tema-toggle.pulo svg { animation: tema-pulo .5s cubic-bezier(.34, 1.56, .64, 1); }
+}
 /* onda ao trocar o tema: o script anima o clip-path do "novo" a partir do botão; aqui só
    desligamos o fade padrão do navegador para o círculo aparecer por cima do tema antigo */
 ::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }

@@ -146,6 +146,12 @@
     aplicarTema(document.documentElement.getAttribute("data-tema") === "escuro" ? "escuro" : "claro", false);
     temaBtn.addEventListener("click", function () {
       var novo = document.documentElement.getAttribute("data-tema") === "escuro" ? "claro" : "escuro";
+      // o sol/lua "pula": cresce no lugar e volta (animação em CSS, classe .pulo)
+      temaBtn.classList.remove("pulo"); void temaBtn.offsetWidth; temaBtn.classList.add("pulo");
+      temaBtn.addEventListener("animationend", function fim(e) {
+        if (e.animationName !== "tema-pulo") return;
+        temaBtn.classList.remove("pulo"); temaBtn.removeEventListener("animationend", fim);
+      });
       // Efeito de onda: o tema novo se espalha em círculo a partir do botão (View Transitions API).
       // Sem suporte ou com "reduzir movimento" ligado, troca direto, sem animação.
       var reduz = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
