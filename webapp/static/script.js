@@ -164,8 +164,9 @@
     Array.prototype.forEach.call(document.querySelectorAll("[data-doacao='link']"), function (a) {
       a.addEventListener("click", function () { evento("doacao_link_clicado"); });
     });
-    var abrirRodape = document.getElementById("abrir-doacao");
-    if (abrirRodape) abrirRodape.addEventListener("click", abrirDoacao);
+    Array.prototype.forEach.call(document.querySelectorAll("#abrir-doacao, #abrir-doacao-topo"), function (b) {
+      b.addEventListener("click", abrirDoacao);
+    });
     var segundos = 0;
     try { segundos = parseInt(sessionStorage.getItem("tempo_no_site") || "0", 10) || 0; } catch (e) {}
     var relogio = setInterval(function () {

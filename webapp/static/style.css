@@ -1879,7 +1879,14 @@ html.dialog-aberto { overflow: hidden; }
 .tema-toggle .ico-sol { display: none; }
 @media print { .tema-toggle { display: none; } }
 /* celular: o botão de tema precisa caber no menu, então o link "A ficha" sai e o espaçamento diminui */
+/* "Apoiar" no topo: cor de destaque para chamar atenção; no celular fica só no rodapé (falta espaço) */
+nav .links .nav-apoio {
+  font: inherit; font-weight: 600; color: var(--terra); background: none; border: 0;
+  padding: 5px 0; cursor: pointer; white-space: nowrap;
+}
+nav .links .nav-apoio:hover { text-decoration: underline; text-underline-offset: 3px; }
 @media (max-width: 640px) {
+  nav .links .nav-apoio { display: none; }
   nav .links { gap: 12px; }
   nav .links a[href="/#a-ficha"] { display: none; }
 }
