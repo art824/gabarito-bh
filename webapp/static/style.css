@@ -498,6 +498,21 @@ footer /* assinatura do autor + contato — precisa ficar LEGÍVEL (antes o cont
 }
 .botao-texto:hover { color: var(--terra); }
 
+/* ---------- estudo interativo: só no computador ----------
+   No celular (tela estreita, ou toque em tela de até 950 px, como celular deitado) o estudo some
+   e entra o aviso. A MESMA condição está em script.js (estudoSoPC): mudar nos dois. */
+.estudo-so-pc { display: none; }
+@media (max-width: 760px), (hover: none) and (pointer: coarse) and (max-width: 950px) {
+  .fsec-estudo .estudo-envelope { display: none; }
+  .fsec-estudo .estudo-so-pc {
+    display: block; margin: 4px 0 8px; padding: 16px 18px;
+    background: var(--papel-vivo); border: 1.5px solid var(--linha-forte);
+    font-size: 14px; line-height: 1.55; color: var(--tinta-2);
+  }
+  .estudo-so-pc p { margin: 0; }
+  .estudo-so-pc .estudo-so-pc-titulo { font-weight: 700; font-size: 15px; color: var(--tinta); margin-bottom: 6px; }
+}
+
 /* ---------- véu do estudo interativo (BETA) ---------- */
 .estudo-envelope { position: relative; }
 .estudo-envelope .estudo-corpo {
@@ -1762,6 +1777,9 @@ summary.grupo-k:focus-visible { outline: 2px solid var(--terra); outline-offset:
 
 /* menu do topo: "Sobre" só em tela larga (no celular fica no rodapé); links não quebram linha */
 nav .links a { white-space: nowrap; }
+/* /consulta depois de rolar: some "A ficha", "Sobre" e "Consultar lote"; "Apoiar" e o tema vão para a esquerda */
+html.barra-compacta nav .links a { display: none; }
+html.barra-compacta nav .container { justify-content: flex-start; gap: 22px; }
 @media (max-width: 640px) { nav .links a.nav-sobre { display: none; } }
 
 /* Vitrine /exemplos: fichas reais em texto */

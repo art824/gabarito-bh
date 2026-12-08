@@ -168,6 +168,23 @@
     });
   }
 
+  /* ---------- Barra do topo compacta na página de consulta ----------
+     Depois de rolar, "A ficha", "Sobre" e "Consultar lote" saem e "Apoiar" + tema vão para a
+     esquerda, junto da marca (classe barra-compacta no <html>, estilo no CSS). Histerese
+     (entra em 60 px, sai em 20 px) para a barra não piscar perto do limite. */
+  if (location.pathname.replace(/\/+$/, "") === "/consulta") {
+    var htmlRaiz = document.documentElement, barraCompacta = false;
+    var atualizarBarra = function () {
+      var y = window.scrollY || htmlRaiz.scrollTop;
+      var novo = barraCompacta ? y >= 20 : y > 60;
+      if (novo === barraCompacta) return;
+      barraCompacta = novo;
+      htmlRaiz.classList.toggle("barra-compacta", novo);
+    };
+    window.addEventListener("scroll", atualizarBarra, { passive: true });
+    atualizarBarra();
+  }
+
   /* ---------- Aviso de apoio ao projeto (QR) ----------
      Aparece 30 s depois de a pessoa abrir QUALQUER página (só conta com a aba visível), até
      ela fechar. Fechou (X, "Não, obrigado" ou Esc): não volta sozinho em nenhuma página por
@@ -418,7 +435,11 @@
      debounce. Sem lote identificado, cai no modo manual (retângulo
      simples, calculado no cliente, sem rede). */
   var dadosEstudoEl = document.getElementById("dados-estudo");
-  if (dadosEstudoEl) {
+  /* O estudo só roda no computador. No celular o CSS esconde a seção e mostra um aviso; aqui o
+     script nem inicia o estudo. A MESMA condição está no style.css (bloco "estudo interativo: só no computador"). */
+  var estudoSoPC = window.matchMedia("(max-width: 760px), (hover: none) and (pointer: coarse) and (max-width: 950px)").matches;
+  if (dadosEstudoEl && estudoSoPC) ga("estudo_bloqueado_celular");
+  if (dadosEstudoEl && !estudoSoPC) {
     var est = JSON.parse(dadosEstudoEl.textContent);
     var $ = function (id) { return document.getElementById(id); };
     var svgNS = "http://www.w3.org/2000/svg";

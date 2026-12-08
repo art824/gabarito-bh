@@ -641,6 +641,12 @@
       <div class="cel cel-full cel-aviso anexo-aviso">⚠ {{ estudo.anexo_indisponivel }}</div>
       {% endif %}
 
+      <!-- só aparece no celular (CSS): o estudo interativo precisa de tela grande -->
+      <div class="estudo-so-pc" id="estudo-so-pc">
+        <p class="estudo-so-pc-titulo">Estudo interativo só no computador</p>
+        <p>O desenho do lote em escala e o controle de altura precisam de uma tela grande, e no celular ficam apertados demais para confiar. Os dados desta ficha continuam todos aqui. Para simular a altura do prédio, abra esta ficha em um computador{% if permalink %} (use o botão <b>Copiar link desta ficha</b>, no topo, para mandar o endereço para lá){% endif %}.</p>
+      </div>
+
       <div class="estudo-envelope" id="estudo-envelope">
 
       <!-- véu do BETA: cobre o estudo borrado até a pessoa optar por testar,
