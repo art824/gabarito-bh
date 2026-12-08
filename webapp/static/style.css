@@ -1974,4 +1974,11 @@ nav .links .nav-apoio:hover { text-decoration: underline; text-underline-offset:
   .doacao-qr { display: none; }
   .doacao-btn { display: block; width: 100%; margin: 0 0 8px; padding: 11px 14px; text-align: center; }
 }
+/* página /apoiar (destino do QR) */
+.apoiar-pagina { max-width: 560px; }
+.apoiar-pagina .apoiar-grande { display: block; width: 100%; margin: 22px 0 18px; padding: 14px 18px; font-size: 15px; }
+.apoiar-passos { margin: 0 0 26px; padding-left: 20px; font-size: 14px; line-height: 1.7; color: var(--tinta-2); }
+.apoiar-qr { display: flex; flex-direction: column; align-items: center; gap: 10px; margin: 8px 0 24px; }
+.apoiar-qr img { width: 168px; height: 168px; background: #fff; padding: 8px; }
+.apoiar-qr .mono { font-size: 10px; letter-spacing: .06em; color: var(--grafite); text-align: center; max-width: 280px; }
 @media print { .doacao-popup, .doacao-cartao { display: none !important; } }

@@ -195,7 +195,9 @@
     });
     var segundos = 0;
     try { segundos = parseInt(sessionStorage.getItem("tempo_no_site") || "0", 10) || 0; } catch (e) {}
-    var relogio = setInterval(function () {
+    // dentro da própria página de apoio o aviso não faz sentido
+    var naPaginaApoio = location.pathname.indexOf("/apoiar") === 0;
+    var relogio = naPaginaApoio ? 0 : setInterval(function () {
       if (document.visibilityState !== "visible" || !doacao.hidden) return;
       if (silenciado()) { clearInterval(relogio); return; }
       segundos++;

@@ -1364,6 +1364,17 @@ def como_consultar():
     return render_template("como_consultar.html")
 
 
+@app.route("/apoiar", methods=["GET"], strict_slashes=False)
+def apoiar():
+    """Destino do QR do aviso de apoio: a câmera do celular abre esta página, com o botão
+    de copiar o Pix e o passo a passo (a câmera sozinha só mostraria o texto do código).
+    Só existe se o apoio estiver ligado (static/doacao-qr.png); fora do sitemap e noindex."""
+    if not _DOACAO_ATIVA:
+        from flask import abort
+        abort(404)
+    return render_template("apoiar.html")
+
+
 @app.route("/sobre", methods=["GET"], strict_slashes=False)
 def sobre():
     return render_template("sobre.html")

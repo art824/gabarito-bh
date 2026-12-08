@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block titulo %}Apoie o Gabarito (voluntário){% endblock %}
+{% block descricao %}Apoio voluntário ao Gabarito por Pix. Totalmente opcional: o site continua gratuito para todos.{% endblock %}
+{% block jsonld %}<meta name="robots" content="noindex">{% endblock %}
+{% block conteudo %}
+<div class="consulta-topo" style="padding-bottom:72px">
+  <div class="container apoiar-pagina">
+    <p class="doacao-eyebrow mono">Apoio voluntário</p>
+    <h1>Gostou do Gabarito?</h1>
+    <p>O Gabarito já te fez ganhar tempo? Ele é o esforço de um único estudante. Se quiser ajudar a mantê-lo no ar, pode me pagar um cafezinho. É totalmente opcional, e o site continua gratuito para todo mundo.</p>
+    {% if doacao_pix %}<button type="button" class="doacao-btn doacao-copiar apoiar-grande" data-pix="{{ doacao_pix }}">Copiar código Pix</button>{% endif %}
+    <ol class="apoiar-passos">
+      <li>Toque em <b>Copiar código Pix</b>.</li>
+      <li>Abra o app do seu banco e escolha <b>Pix</b>.</li>
+      <li>Use <b>Pix Copia e Cola</b>, cole o código e escolha o valor que quiser.</li>
+    </ol>
+    <div class="apoiar-qr">
+      <img src="{{ asset('doacao-pix-qr.png') }}" alt="QR code Pix para apoiar o Gabarito" width="168" height="168" loading="lazy">
+      <span class="mono">No computador? Leia com o app do seu banco (Pix, Ler QR Code)</span>
+    </div>
+    <p class="sub">Favorecido: Arthur Cunha Ferreira. Chave Pix aleatória.</p>
+    <p><a href="/consulta">← Voltar para o Gabarito</a></p>
+  </div>
+</div>
+{% endblock %}
