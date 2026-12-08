@@ -106,6 +106,16 @@
        data-lat="{{ '%.6f'|format(resultado.entrada.lat) }}" data-lon="{{ '%.6f'|format(resultado.entrada.lon) }}"
        aria-label="Mapa do lote consultado e dos lotes vizinhos" role="img">
     <p class="mapa-nota mono">Contorno: Cadastro Técnico (PBH) · Fundo: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a></p>
+    {% if estudo and estudo.desenho_inicial %}
+    {# mesmo arquivo do botão do estudo, na altura inicial (o script acompanha o controle de altura) #}
+    <a id="baixar-dxf-mapa" class="mapa-dxf" download
+       href="/consulta/dxf?lat={{ resultado.entrada.lat }}&amp;lon={{ resultado.entrada.lon }}&amp;altura={{ estudo.desenho_inicial.altura_usada }}{% if identificacao and identificacao.indice_cadastral %}&amp;indice={{ identificacao.indice_cadastral|urlencode }}{% endif %}"
+       {% if identificacao and identificacao.indice_cadastral %}data-indice="{{ identificacao.indice_cadastral }}"{% endif %}
+       title="Contorno do lote, envelope e projeção, em UTM (SIRGAS 2000 / 23S)">
+      <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M12 3v11m0 0l-4-4m4 4l4-4M5 19h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Baixar CAD (.dxf)
+    </a>
+    {% endif %}
   </div>
   <script src="{{ asset('mapa.js') }}" defer></script>
   <article class="ficha">

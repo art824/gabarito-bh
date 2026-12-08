@@ -245,6 +245,16 @@ section.faixa { padding: 80px 0; }
 .mapa-nota a { color: var(--grafite); text-decoration: underline; text-underline-offset: 2px; }
 @media (max-width: 640px) { .mapa-nota { bottom: 96px; left: 14px; right: 14px; font-size: 9px; line-height: 1.4; } }
 .mapa-lote .maplibregl-canvas { outline: none; }
+/* botão "Baixar CAD" no canto inferior direito do mapa, acima da atribuição */
+.mapa-dxf {
+  position: absolute; z-index: 2; right: max(16px, calc(50vw - 560px)); bottom: 150px;
+  display: inline-flex; align-items: center; gap: 7px;
+  font-family: var(--sans); font-size: 12.5px; font-weight: 600; letter-spacing: .01em;
+  padding: 9px 14px; color: var(--papel); background: var(--tinta); border: 1.5px solid var(--tinta);
+  text-decoration: none; transition: background-color .2s ease, border-color .2s ease;
+}
+.mapa-dxf:hover { background: var(--terra); border-color: var(--terra); text-decoration: none; }
+@media (max-width: 640px) { .mapa-dxf { bottom: 128px; right: 14px; padding: 8px 12px; font-size: 12px; } }
 .mapa-credito { color: var(--grafite); pointer-events: auto; }
 .mapa-credito a { color: var(--grafite); text-decoration: underline; text-underline-offset: 2px; }
 .mapa-cor-lote { background: rgba(176, 64, 44, .55); border: 1.5px solid var(--terra); }
@@ -1170,6 +1180,28 @@ input[type="range"]::-moz-range-thumb {
   background: transparent;
   transition: background .15s, color .15s;
 }
+/* versão movida pelo JS: botão ⓘ ? no canto direito do título; o painel abre logo abaixo, sem linha pontilhada */
+.fsec-fontes-topo { margin: 12px 0 0; padding: 0; border-top: 0; }
+.fsec-fontes-topo > summary { display: none; }
+.fsec-fontes-topo .fontes-corpo {
+  padding: 8px 16px 14px; background: rgba(20, 32, 44, .035); border-left: 3px solid var(--terra);
+}
+.fontes-btn {
+  flex: none; align-self: center; margin-left: 4px; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 12px;
+  font-family: var(--mono); font-size: 13px; font-weight: 700; line-height: 1;
+  color: var(--terra); background: transparent; border: 1px solid var(--terra); border-radius: 999px;
+  transition: background-color .2s ease, color .2s ease;
+}
+.fontes-btn .fontes-i {
+  width: 16px; height: 16px; border: 1.5px solid currentColor; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-family: var(--serif); font-style: italic; font-size: 11px; font-weight: 700;
+}
+.fontes-btn:hover, .fontes-btn[aria-expanded="true"] { background: var(--terra); color: #fff; }
+.fontes-btn:focus-visible { outline: 2px solid var(--tinta); outline-offset: 2px; }
+@media print { .fontes-btn { display: none; } .fsec-fontes-topo { display: none; } }
+@media (max-width: 760px) { .fontes-btn { order: 2; margin-left: auto; } .fsec-cab .fonte { order: 3; } }
 .fsec-fontes-btn::before {
   content: "ⓘ"; font-size: 13px; line-height: 1;
 }

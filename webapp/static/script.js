@@ -744,17 +744,21 @@
          acompanhar o slider — senão a pessoa baixa um envelope diferente do
          que está vendo na tela. */
       var linkDxf = document.getElementById("baixar-dxf");
+      var linkDxfMapa = document.getElementById("baixar-dxf-mapa"); // botão no canto do mapa, mesmo arquivo
       function atualizarLinkDxf(H) {
-        if (!linkDxf) return;
-        var p = "lat=" + encodeURIComponent(est.lat) +
-                "&lon=" + encodeURIComponent(est.lon) +
-                "&altura=" + encodeURIComponent(H);
-        var ind = linkDxf.getAttribute("data-indice");
-        if (ind) p += "&indice=" + encodeURIComponent(ind);
-        linkDxf.href = "/consulta/dxf?" + p;
+        [linkDxf, linkDxfMapa].forEach(function (a) {
+          if (!a) return;
+          var p = "lat=" + encodeURIComponent(est.lat) +
+                  "&lon=" + encodeURIComponent(est.lon) +
+                  "&altura=" + encodeURIComponent(H);
+          var ind = a.getAttribute("data-indice");
+          if (ind) p += "&indice=" + encodeURIComponent(ind);
+          a.href = "/consulta/dxf?" + p;
+        });
       }
       atualizarLinkDxf(parseFloat(inH.value));
       if (linkDxf) linkDxf.addEventListener("click", function () { ga("baixou_dxf"); });
+      if (linkDxfMapa) linkDxfMapa.addEventListener("click", function () { ga("baixou_dxf", { onde: "mapa" }); });
 
       inH.addEventListener("input", function () {
         var H = parseFloat(inH.value);
@@ -1168,4 +1172,24 @@
       document.documentElement.classList.remove("dialog-aberto");
     }
   }, true);
+
+  // "De onde vêm estes dados?": o botão (ⓘ ?) sobe para a direita do título de cada seção e o painel
+  // abre logo abaixo do título. Sem JS, o <details> continua no fim da seção, como antes.
+  document.querySelectorAll(".fsec").forEach(function (sec) {
+    var cab = sec.querySelector(".fsec-cab"), det = sec.querySelector(":scope > details.fsec-fontes");
+    if (!cab || !det) return;
+    var btn = document.createElement("button");
+    btn.type = "button"; btn.className = "fontes-btn";
+    btn.setAttribute("aria-label", "De onde vêm estes dados?");
+    btn.title = "De onde vêm estes dados?";
+    btn.setAttribute("aria-expanded", det.open ? "true" : "false");
+    btn.innerHTML = '<span class="fontes-i" aria-hidden="true">i</span><span class="fontes-q" aria-hidden="true">?</span>';
+    btn.addEventListener("click", function () {
+      det.open = !det.open;
+      btn.setAttribute("aria-expanded", det.open ? "true" : "false");
+    });
+    cab.appendChild(btn);
+    det.classList.add("fsec-fontes-topo");
+    cab.insertAdjacentElement("afterend", det);
+  });
 })();
