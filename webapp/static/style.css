@@ -86,13 +86,10 @@ nav .links a { color: var(--tinta-2); font-weight: 500; padding: 5px 0; }
 nav .links a.destaque {
   color: var(--papel); background: var(--tinta);
   padding: 9px 18px; font-weight: 600;
-  box-shadow: 3px 3px 0 var(--terra);
-  transition: transform .12s, box-shadow .12s;
 }
 nav .links a.destaque:hover {
   text-decoration: none;
-  transform: translate(1px, 1px);
-  box-shadow: 2px 2px 0 var(--terra);
+  background: var(--terra);
 }
 
 /* ---------- Hero ---------- */
@@ -143,10 +140,9 @@ nav .links a.destaque:hover {
   background: var(--tinta); color: var(--papel);
   border: 2px solid var(--tinta); border-radius: 0;
   cursor: pointer;
-  box-shadow: 4px 4px 0 var(--terra);
-  transition: transform .12s, box-shadow .12s;
+  transition: background-color .2s ease, border-color .2s ease;
 }
-.botao:hover { transform: translate(2px, 2px); box-shadow: 2px 2px 0 var(--terra); }
+.botao:hover { background: var(--terra); border-color: var(--terra); }
 .hero .nota-lei { margin-top: 16px; color: var(--grafite); }
 
 /* Prancha do hero (SVG) */
@@ -889,7 +885,7 @@ input[type="range"]::-moz-range-thumb {
 
 /* geocodificado com botão de export */
 .geocodificado { display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap; }
-.botao-mini { padding: 9px 16px; font-size: 12.5px; box-shadow: 3px 3px 0 var(--terra); }
+.botao-mini { padding: 9px 16px; font-size: 12.5px; }
 
 /* ---------- estudo repaginado: bloco escuro, prancha clara dentro ---------- */
 
@@ -1379,7 +1375,6 @@ input[type="range"]::-moz-range-thumb {
 .botao-cel {
   display: inline-block; margin-top: 8px;
   padding: 6px 12px; font-size: 12px;
-  box-shadow: 2px 2px 0 var(--terra);
   text-decoration: none;
 }
 /* ---------- estudo interativo v3 (claro, integrado) ---------- */
@@ -1778,8 +1773,21 @@ summary.grupo-k:focus-visible { outline: 2px solid var(--terra); outline-offset:
 /* menu do topo: "Sobre" só em tela larga (no celular fica no rodapé); links não quebram linha */
 nav .links a { white-space: nowrap; }
 /* /consulta depois de rolar: some "A ficha", "Sobre" e "Consultar lote"; "Apoiar" e o tema vão para a esquerda */
-html.barra-compacta nav .links a { display: none; }
-html.barra-compacta nav .container { justify-content: flex-start; gap: 22px; }
+/* O tema fica parado no canto; os links somem com fade e encolhem (largura, margem e opacidade
+   animadas), então "Apoiar" desliza até ficar ao lado do tema. Sem gap: a margem faz o espaçamento. */
+nav .links { gap: 0; --gap-nav: 26px; }
+nav .links > * { margin-left: var(--gap-nav); }
+nav .links > :first-child { margin-left: 0; }
+nav .links a {
+  max-width: 220px; overflow: hidden;
+  transition: opacity .35s ease, max-width .5s cubic-bezier(.4, 0, .2, 1),
+              margin-left .5s cubic-bezier(.4, 0, .2, 1), padding .5s cubic-bezier(.4, 0, .2, 1),
+              background-color .2s ease, border-color .2s ease;
+}
+html.barra-compacta nav .links a {
+  opacity: 0; max-width: 0; margin-left: 0; padding-left: 0; padding-right: 0;
+  border-width: 0; pointer-events: none;
+}
 @media (max-width: 640px) { nav .links a.nav-sobre { display: none; } }
 
 /* Vitrine /exemplos: fichas reais em texto */
@@ -1926,7 +1934,7 @@ nav .links .nav-apoio {
 nav .links .nav-apoio:hover { text-decoration: underline; text-underline-offset: 3px; }
 @media (max-width: 640px) {
   nav .links .nav-apoio { display: none; }
-  nav .links { gap: 12px; }
+  nav .links { --gap-nav: 12px; }
   nav .links a[href="/#a-ficha"] { display: none; }
 }
 @media screen {
