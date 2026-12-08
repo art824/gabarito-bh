@@ -1324,6 +1324,12 @@ input[type="range"]::-moz-range-thumb {
   animation: carregando-girar .8s linear infinite;
 }
 @keyframes carregando-girar { to { transform: rotate(360deg); } }
+/* tela "Desenhando o mapa..." na ficha: o JS (mapa.js) a tira quando o mapa carrega;
+   se o JS falhar, esta animação a tira sozinha aos 6 s (a ficha nunca fica presa) */
+.overlay-mapa { animation: overlay-sair .35s ease 6s forwards; transition: opacity .35s ease; }
+.overlay-mapa.saindo { opacity: 0; pointer-events: none; }
+@keyframes overlay-sair { to { opacity: 0; visibility: hidden; pointer-events: none; } }
+@media print { .overlay-mapa { display: none !important; } }
 /* NÃO desligar em prefers-reduced-motion: o spinner comunica um estado real
    (a busca está processando), não é decoração — desligar deixaria a tela de
    carregamento parecendo travada pra quem tem essa preferência do sistema

@@ -125,6 +125,25 @@
     });
   }
 
+  /* ---------- 3a. Aquecer o mapa da ficha ----------
+     A ficha leva alguns segundos para chegar. Nesse tempo (e enquanto a pessoa digita),
+     baixamos a biblioteca do mapa e o estilo do fundo; quando a ficha chegar, já estão
+     no cache do navegador e o mapa monta na hora. Só baixa depois de a pessoa mostrar
+     intenção de buscar (foco no campo ou envio). */
+  var mapaAquecido = false;
+  function aquecerMapa() {
+    if (mapaAquecido) return;
+    mapaAquecido = true;
+    ["/static/vendor/maplibre-gl.js?v=4.7.1", "/static/vendor/maplibre-gl.css?v=4.7.1",
+     "https://tiles.openfreemap.org/styles/positron"].forEach(function (u) {
+      try { fetch(u, { mode: "cors", credentials: "same-origin" }).catch(function () {}); } catch (e) {}
+    });
+  }
+  Array.prototype.slice.call(document.querySelectorAll('form[action="/consulta"]')).forEach(function (f) {
+    f.addEventListener("focusin", aquecerMapa);
+    f.addEventListener("submit", aquecerMapa);
+  });
+
   /* ---------- 3b. Overlay de carregamento no envio do form da home ----------
      Igual ao esqueleto da página de consulta, mas em tela cheia: aqui a
      busca navega pra OUTRA página (/consulta), então não dá pra mostrar um

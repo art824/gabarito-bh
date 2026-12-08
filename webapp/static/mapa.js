@@ -19,12 +19,28 @@
 
   var lat = parseFloat(el.getAttribute("data-lat"));
   var lon = parseFloat(el.getAttribute("data-lon"));
-  if (!isFinite(lat) || !isFinite(lon)) return desistir("coordenadas ausentes");
 
   var tempoLimite = setTimeout(function () { desistir("tempo esgotado"); }, 15000);
   var desistiu = false;
 
+  /* Tela "Desenhando o mapa..." (overlay-mapa): fica por cima da ficha até o mapa
+     ter carregado de verdade (evento "idle"), para a pessoa não ver o mapa chegando
+     aos pedaços. Teto de 4 s; se o JS morrer, o CSS a tira sozinho aos 6 s. */
+  var overlay = document.getElementById("overlay-mapa");
+  var liberado = false;
+  function liberar() {
+    if (liberado) return;
+    liberado = true;
+    if (!overlay) return;
+    overlay.classList.add("saindo");
+    setTimeout(function () { if (overlay.parentNode) overlay.parentNode.removeChild(overlay); }, 400);
+  }
+  var tetoOverlay = setTimeout(liberar, 4000);
+
+  if (!isFinite(lat) || !isFinite(lon)) return desistir("coordenadas ausentes");
+
   function desistir(motivo) {
+    liberar();
     if (desistiu) return;
     desistiu = true;
     clearTimeout(tempoLimite);
@@ -111,7 +127,7 @@
     return svg;
   }
 
-  function montar(dados) {
+  function montar() {
     var toque = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
     var map;
     try {
@@ -141,7 +157,10 @@
     // "style.load" (e não "load"): "load" espera TODOS os ladrilhos do fundo, o
     // que levou >4 s no teste de celular. Aqui o lote aparece logo e as ruas
     // vão preenchendo por trás.
+    // o mapa (biblioteca + estilo + ladrilhos) começa a carregar já; o contorno do
+    // lote (rota /consulta/mapa) corre em paralelo e entra assim que chegar
     map.once("style.load", function () {
+      dadosPromessa.then(function (dados) {
       if (desistiu) return;
       montado = true;
       aquecerFundo(map);
@@ -186,6 +205,9 @@
       el.classList.add("mapa-pronto");
       var ph = el.querySelector(".mapa-placeholder");
       if (ph) ph.parentNode.removeChild(ph);
+      // só depois do enquadramento final: o primeiro "idle" costuma vir antes dele
+      map.once("idle", liberar);
+      }).catch(function (e) { desistir(e.message); });
     });
   }
 
@@ -193,9 +215,10 @@
   var dadosPromessa = fetch("/consulta/mapa?lat=" + lat.toFixed(6) + "&lon=" + lon.toFixed(6))
     .then(function (r) { if (!r.ok) throw new Error("rota do mapa: " + r.status); return r.json(); })
     .then(function (d) { if (!desistiu) placeholder(d); return d; });
+  dadosPromessa.catch(function (e) { desistir(e.message); });
 
   carregarJs(LIB_JS, function () {
     if (!window.maplibregl) return desistir("biblioteca não carregou");
-    dadosPromessa.then(montar).catch(function (e) { desistir(e.message); });
+    montar();
   }, function () { desistir("biblioteca não carregou"); });
 })();
