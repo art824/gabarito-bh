@@ -1,10 +1,11 @@
 <div class="doacao-texto">
+  <p class="doacao-eyebrow mono">Apoio voluntário</p>
   <p class="doacao-titulo">Gostou da experiência?</p>
-  <p>O Gabarito já te fez ganhar tempo? Ele é o esforço de um único estudante. Se quiser ajudar a mantê-lo no ar, me pague um cafezinho.</p>
-  {% if doacao_pix %}<button type="button" class="botao doacao-copiar" data-pix="{{ doacao_pix }}">Copiar código Pix</button>{% endif %}
-  {% if doacao_url %}<a class="botao doacao-link" href="{{ doacao_url }}" target="_blank" rel="noopener" data-doacao="link">Abrir no celular</a>{% endif %}
+  <p class="doacao-txt">O Gabarito já te fez ganhar tempo? Ele é o esforço de um único estudante. Se quiser ajudar a mantê-lo no ar, pode me pagar um cafezinho. É totalmente opcional, e o site continua gratuito para todo mundo.</p>
+  {% if doacao_pix %}<button type="button" class="doacao-btn doacao-copiar" data-pix="{{ doacao_pix }}">Copiar código Pix</button>{% endif %}
+  {% if doacao_url %}<a class="doacao-btn doacao-link" href="{{ doacao_url }}" target="_blank" rel="noopener" data-doacao="link">Abrir no celular</a>{% endif %}
 </div>
 <div class="doacao-qr">
-  <img src="{{ asset('doacao-qr.png') }}" alt="QR code para apoiar o Gabarito" width="176" height="176" loading="lazy">
-  <span class="mono">Aponte a câmera do celular</span>
+  <img src="{{ asset('doacao-qr.png') }}" alt="QR code Pix para apoiar o Gabarito" width="148" height="148" loading="lazy">
+  <span class="mono">Ou aponte a câmera</span>
 </div>
