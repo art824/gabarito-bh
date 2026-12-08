@@ -205,6 +205,18 @@
     Array.prototype.forEach.call(document.querySelectorAll('form[action="/consulta"]'), function (f) {
       f.addEventListener("submit", function () { doacao.hidden = true; });
     });
+    // "Quer entrar em contato?" troca o miolo do aviso pela mensagem de contato; a seta volta ao Pix
+    var vistaPix = doacao.querySelector('[data-vista="pix"]'), vistaContato = doacao.querySelector('[data-vista="contato"]');
+    var btnVoltar = doacao.querySelector(".doacao-voltar");
+    var mostrarVista = function (qual) {
+      var contato = qual === "contato";
+      vistaPix.hidden = contato; vistaContato.hidden = !contato; btnVoltar.hidden = !contato;
+      doacao.classList.toggle("doacao-em-contato", contato);
+    };
+    doacao.querySelector(".doacao-contato-btn").addEventListener("click", function () { mostrarVista("contato"); evento("doacao_contato_aberto"); });
+    btnVoltar.addEventListener("click", function () { mostrarVista("pix"); });
+    var abrirDoacaoBase = abrirDoacao;
+    abrirDoacao = function (origem) { mostrarVista("pix"); abrirDoacaoBase(origem); };
     doacao.querySelector(".doacao-fechar").addEventListener("click", function () { fecharDoacao("x"); });
     doacao.querySelector(".doacao-depois").addEventListener("click", function () { fecharDoacao("nao_obrigado"); });
     document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !doacao.hidden) fecharDoacao("esc"); });

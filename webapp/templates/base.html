@@ -86,8 +86,20 @@
 {% if doacao_ativa %}
 <aside class="doacao-popup" id="doacao-popup" role="dialog" aria-label="Apoie o Gabarito" hidden>
   <button type="button" class="doacao-fechar" aria-label="Fechar">×</button>
-  <div class="doacao-corpo">{% include "_doacao_miolo.html" %}</div>
-  <button type="button" class="doacao-depois link-btn">Não, obrigado</button>
+  <button type="button" class="doacao-voltar" aria-label="Voltar para o Pix" hidden>←</button>
+  <div class="doacao-vista" data-vista="pix">
+    <div class="doacao-corpo">{% include "_doacao_miolo.html" %}</div>
+    <div class="doacao-rodape">
+      <button type="button" class="doacao-contato-btn link-btn">Quer entrar em contato?</button>
+      <button type="button" class="doacao-depois link-btn">Não, obrigado</button>
+    </div>
+  </div>
+  <div class="doacao-vista doacao-vista-contato" data-vista="contato" hidden>
+    <p class="doacao-eyebrow mono">Contato</p>
+    <p class="doacao-titulo">Vamos conversar?</p>
+    <p class="doacao-txt">Estou aberto a contato: pode me escrever para tirar dúvidas sobre o Gabarito, sugerir melhorias, avisar de algum erro ou falar sobre qualquer outra coisa. Respondo pessoalmente.</p>
+    <a class="doacao-email" href="mailto:arthurcunhaf@gmail.com" data-ga="contato_email_clicado">arthurcunhaf@gmail.com</a>
+  </div>
 </aside>
 {% endif %}
 
