@@ -319,7 +319,7 @@
       if (dispensado()) { clearInterval(relogio); return; }
       if (document.visibilityState !== "visible" || !doacao.hidden) return;
       segundos++;
-      var ocupado = document.getElementById("overlay-mapa") || (overlayEspera && !overlayEspera.hidden);
+      var ocupado = overlayEspera && !overlayEspera.hidden;
       if (segundos >= 30 && !ocupado) { clearInterval(relogio); abrirDoacao(); }
     }, 1000);
   }
@@ -373,6 +373,11 @@
       overlayCarregando.setAttribute("aria-hidden", "false");
       var btn = buscaHero.querySelector('button[type="submit"]');
       if (btn) { btn.disabled = true; btn.textContent = "Consultando…"; }
+      // passou de 8 s: provavelmente o servidor grátis estava dormindo; diz a verdade em vez de girar mudo
+      var msg = overlayCarregando.querySelector("p");
+      if (msg) setTimeout(function () {
+        if (!overlayCarregando.hidden) msg.textContent = "O servidor estava dormindo e está acordando. A primeira busca do dia pode levar até 1 minuto.";
+      }, 8000);
     });
   }
 
@@ -1003,6 +1008,10 @@
       skeleton.scrollIntoView({ behavior: "smooth", block: "nearest" });
       var btn = formBusca.querySelector('button[type="submit"]');
       if (btn) { btn.disabled = true; btn.textContent = "Consultando…"; }
+      var skMsg = skeleton.querySelector(".skeleton-msg");
+      if (skMsg) setTimeout(function () {
+        if (!skeleton.hidden) skMsg.textContent = "O servidor estava dormindo e está acordando. A primeira busca do dia pode levar até 1 minuto.";
+      }, 8000);
     });
   }
 

@@ -99,9 +99,6 @@
   {% set ns = namespace(sec=0) %}
   {# Fase 1: mapa do lote e dos vizinhos. Começa vazio e o script preenche
      (rota /consulta/mapa). Se o mapa falhar, ele some e a ficha não muda. #}
-  <div class="carregando-overlay overlay-mapa" id="overlay-mapa" role="status">
-    <div class="carregando-caixa"><span class="carregando-spinner"></span><p>Desenhando o mapa do lote…</p></div>
-  </div>
   <div class="mapa-lote" id="mapa-lote"
        data-lat="{{ '%.6f'|format(resultado.entrada.lat) }}" data-lon="{{ '%.6f'|format(resultado.entrada.lon) }}"
        aria-label="Mapa do lote consultado e dos lotes vizinhos" role="img">

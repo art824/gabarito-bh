@@ -1346,8 +1346,10 @@ input[type="range"]::-moz-range-thumb {
 .carregando-overlay {
   position: fixed; inset: 0; z-index: 999;
   display: flex; align-items: center; justify-content: center;
-  background: rgba(20, 32, 44, .55);
-  backdrop-filter: blur(3px);
+  background: rgba(242, 237, 224, .78);
+  background: color-mix(in srgb, var(--papel) 78%, transparent); /* véu da cor do papel (claro ou escuro) */
+  backdrop-filter: blur(2px);
+  animation: veu-entra .3s ease both;
 }
 .carregando-caixa {
   background: var(--papel, #FBF8F0);
@@ -1355,7 +1357,11 @@ input[type="range"]::-moz-range-thumb {
   padding: 28px 34px;
   display: flex; flex-direction: column; align-items: center; gap: 14px;
   box-shadow: 6px 6px 0 rgba(0,0,0,.25);
+  animation: caixa-sobe .36s cubic-bezier(.2, .7, .2, 1) .06s both; /* sobe 12 px, igual ao aviso de Apoiar */
+  max-width: min(420px, calc(100vw - 48px)); text-align: center;
 }
+@keyframes veu-entra { from { opacity: 0; } to { opacity: 1; } }
+@keyframes caixa-sobe { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 .carregando-caixa p {
   font-family: var(--mono); font-size: 12.5px; letter-spacing: .04em;
   color: var(--tinta); margin: 0;
@@ -1368,12 +1374,27 @@ input[type="range"]::-moz-range-thumb {
   animation: carregando-girar .8s linear infinite;
 }
 @keyframes carregando-girar { to { transform: rotate(360deg); } }
-/* tela "Desenhando o mapa..." na ficha: o JS (mapa.js) a tira quando o mapa carrega;
-   se o JS falhar, esta animação a tira sozinha aos 6 s (a ficha nunca fica presa) */
-.overlay-mapa { animation: overlay-sair .35s ease 6s forwards; transition: opacity .35s ease; }
-.overlay-mapa.saindo { opacity: 0; pointer-events: none; }
-@keyframes overlay-sair { to { opacity: 0; visibility: hidden; pointer-events: none; } }
-@media print { .overlay-mapa { display: none !important; } }
+/* Ficha chegando (sem popup em cima): o mapa mostra primeiro o desenho do lote (SVG) e o fundo real
+   entra por fade quando termina de carregar (mapa.js põe .mapa-real). Se o JS falhar, a animação
+   libera o fundo sozinha aos 6 s (nada fica escondido para sempre). */
+.mapa-lote .maplibregl-canvas-container, .mapa-lote .maplibregl-control-container {
+  opacity: 0; transition: opacity .7s ease; animation: mapa-aparece .7s ease 6s forwards;
+}
+.mapa-lote.mapa-real .maplibregl-canvas-container, .mapa-lote.mapa-real .maplibregl-control-container { opacity: 1; }
+@keyframes mapa-aparece { to { opacity: 1; } }
+.mapa-placeholder { transition: opacity .7s ease; }
+.mapa-placeholder.saindo { opacity: 0; }
+/* as seções da ficha sobem de leve, em sequência (só CSS, sem esconder conteúdo atrás de script) */
+@keyframes ficha-entra { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+.ficha > .carimbo, .ficha > section.fsec { animation: ficha-entra .55s cubic-bezier(.2, .7, .2, 1) backwards; }
+.ficha > section.fsec:nth-of-type(1) { animation-delay: .06s; }
+.ficha > section.fsec:nth-of-type(2) { animation-delay: .12s; }
+.ficha > section.fsec:nth-of-type(3) { animation-delay: .18s; }
+.ficha > section.fsec:nth-of-type(4) { animation-delay: .24s; }
+.ficha > section.fsec:nth-of-type(n+5) { animation-delay: .3s; }
+@media print { .ficha > .carimbo, .ficha > section.fsec { animation: none; } }
+/* esqueleto de uma nova busca feita dentro da ficha: entra por fade, não de uma vez */
+.skeleton-ficha:not([hidden]) { animation: veu-entra .3s ease both; }
 /* NÃO desligar em prefers-reduced-motion: o spinner comunica um estado real
    (a busca está processando), não é decoração — desligar deixaria a tela de
    carregamento parecendo travada pra quem tem essa preferência do sistema

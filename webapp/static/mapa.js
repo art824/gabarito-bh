@@ -23,11 +23,22 @@
   var tempoLimite = setTimeout(function () { desistir("tempo esgotado"); }, 15000);
   var desistiu = false;
 
-  /* Tela "Desenhando o mapa..." (overlay-mapa): fica por cima da ficha até o mapa
-     ter carregado de verdade (evento "idle"), para a pessoa não ver o mapa chegando
-     aos pedaços. Teto de 4 s; se o JS morrer, o CSS a tira sozinho aos 6 s. */
-  var overlay = document.getElementById("overlay-mapa");
+  /* Sem popup por cima da ficha: o desenho do lote (SVG) fica na tela e o fundo real do mapa
+     só entra, por fade (.mapa-real), quando terminou de carregar (evento "idle", teto de 3 s
+     depois de montado), para a pessoa não ver o mapa chegando aos pedaços. Se este script
+     morrer, o CSS libera o fundo sozinho aos 6 s. */
   var liberado = false;
+  var revelado = false;
+  function revelar() {
+    if (revelado) return;
+    revelado = true;
+    el.classList.add("mapa-real");
+    var ph = el.querySelector(".mapa-placeholder");
+    if (ph) {
+      ph.classList.add("saindo");
+      setTimeout(function () { if (ph.parentNode) ph.parentNode.removeChild(ph); }, 800);
+    }
+  }
   var t0 = performance.now();
   /* Google Analytics: quanto o mapa levou para ficar pronto (via: idle = carregou completo,
      teto = passou de 4 s e a tela foi liberada mesmo assim, falha = o mapa não abriu) */
@@ -39,10 +50,8 @@
         window.gtag("event", "mapa_pronto", { via: typeof via === "string" ? via : "idle", ms: Math.round(performance.now() - t0) });
       }
     } catch (e) { /* analytics é opcional */ }
-    if (!overlay) return;
-    overlay.classList.add("saindo");
-    setTimeout(function () { if (overlay.parentNode) overlay.parentNode.removeChild(overlay); }, 400);
   }
+  /* "teto": a medição de analytics continua marcando o que passou de 4 s, como antes */
   var tetoOverlay = setTimeout(function () { liberar("teto"); }, 4000);
 
   if (!isFinite(lat) || !isFinite(lon)) return desistir("coordenadas ausentes");
@@ -288,12 +297,12 @@
       // desenhado. (Esperar o "idle" levava vários segundos no celular.)
       clearTimeout(tempoLimite);
       el.classList.add("mapa-pronto");
-      var ph = el.querySelector(".mapa-placeholder");
-      if (ph) ph.parentNode.removeChild(ph);
+      // o desenho SVG continua visível; o fundo real (ainda a 0 de opacidade) entra em revelar()
       // trocar o tema com a ficha aberta: recolore o mapa na hora
       document.addEventListener("gabarito-tema", function () { if (!desistiu) aquecerFundo(map); });
       // só depois do enquadramento final: o primeiro "idle" costuma vir antes dele
-      map.once("idle", function () { liberar("idle"); });
+      map.once("idle", function () { liberar("idle"); revelar(); });
+      setTimeout(revelar, 3000); // teto: mesmo que o "idle" demore, o fundo entra após 3 s
       }).catch(function (e) { desistir(e.message); });
     });
   }
