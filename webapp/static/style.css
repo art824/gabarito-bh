@@ -1991,6 +1991,9 @@ nav .links .nav-apoio:hover { text-decoration: underline; text-underline-offset:
   :root[data-tema="escuro"] .tag-lei { background: #3C3C3C; }
   :root[data-tema="escuro"] .pot-svg-ca,
   :root[data-tema="escuro"] .pot-svg-m2 { fill: var(--tinta); }
+  /* gráficos SVG com traço azul-tinta fixo no atributo: no escuro viram a cor de tinta clara (senão somem no fundo) */
+  :root[data-tema="escuro"] .pot-grafico svg [stroke="#14202C"],
+  :root[data-tema="escuro"] #est-svg > line[stroke="#14202C"] { stroke: var(--tinta); }
   :root[data-tema="escuro"] .pot-card-destaque { background: var(--terra-fundo); }
   :root[data-tema="escuro"] .mapa-lote::after {
     background:
