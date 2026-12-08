@@ -29,14 +29,24 @@
      morrer, o CSS libera o fundo sozinho aos 6 s. */
   var liberado = false;
   var revelado = false;
+  /* véu "Desenhando o mapa": some devagar (CSS .saindo) junto com a entrada do mapa real */
+  var veu = document.getElementById("overlay-mapa");
+  function soltarVeu() {
+    if (!veu) return;
+    var v = veu; veu = null;
+    v.classList.add("saindo");
+    setTimeout(function () { if (v.parentNode) v.parentNode.removeChild(v); }, 1500);
+  }
+  setTimeout(soltarVeu, 5000); // teto: o véu nunca fica mais que 5 s
   function revelar() {
+    soltarVeu();
     if (revelado) return;
     revelado = true;
     el.classList.add("mapa-real");
     var ph = el.querySelector(".mapa-placeholder");
     if (ph) {
       ph.classList.add("saindo");
-      setTimeout(function () { if (ph.parentNode) ph.parentNode.removeChild(ph); }, 800);
+      setTimeout(function () { if (ph.parentNode) ph.parentNode.removeChild(ph); }, 1600);
     }
   }
   var t0 = performance.now();
@@ -57,6 +67,7 @@
   if (!isFinite(lat) || !isFinite(lon)) return desistir("coordenadas ausentes");
 
   function desistir(motivo) {
+    soltarVeu();
     liberar("falha");
     if (desistiu) return;
     desistiu = true;

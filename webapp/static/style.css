@@ -1378,12 +1378,23 @@ input[type="range"]::-moz-range-thumb {
    entra por fade quando termina de carregar (mapa.js põe .mapa-real). Se o JS falhar, a animação
    libera o fundo sozinha aos 6 s (nada fica escondido para sempre). */
 .mapa-lote .maplibregl-canvas-container, .mapa-lote .maplibregl-control-container {
-  opacity: 0; transition: opacity .7s ease; animation: mapa-aparece .7s ease 6s forwards;
+  opacity: 0; transition: opacity 1.5s ease; animation: mapa-aparece 1.5s ease 6s forwards;
 }
 .mapa-lote.mapa-real .maplibregl-canvas-container, .mapa-lote.mapa-real .maplibregl-control-container { opacity: 1; }
 @keyframes mapa-aparece { to { opacity: 1; } }
-.mapa-placeholder { transition: opacity .7s ease; }
+.mapa-placeholder { transition: opacity 1.5s ease; }
 .mapa-placeholder.saindo { opacity: 0; }
+/* Véu da ficha: nasce já ligado, igual ao da home (sem animação de entrada), para não haver emenda
+   entre uma tela e outra. Quando o mapa está pronto, mapa.js põe .saindo: o véu se dissolve devagar
+   e o desfoque se desfaz enquanto o mapa real entra. Sem JS, o CSS solta o véu sozinho aos 6 s. */
+.overlay-mapa {
+  backdrop-filter: blur(6px);
+  transition: opacity 1.3s ease, backdrop-filter 1.3s ease;
+  animation: veu-solta .6s ease 6s forwards;
+}
+.overlay-mapa .carregando-caixa { animation: none; }
+.overlay-mapa.saindo { opacity: 0; backdrop-filter: blur(0); pointer-events: none; }
+@keyframes veu-solta { to { opacity: 0; visibility: hidden; pointer-events: none; } }
 /* as seções da ficha sobem de leve, em sequência (só CSS, sem esconder conteúdo atrás de script) */
 @keyframes ficha-entra { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 .ficha > .carimbo, .ficha > section.fsec { animation: ficha-entra .55s cubic-bezier(.2, .7, .2, 1) backwards; }
@@ -1986,14 +1997,6 @@ html.dialog-aberto { overflow: hidden; }
 :root.tema-onda::view-transition-old(root), :root.tema-onda::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
 :root.tema-onda::view-transition-old(root) { z-index: 1; }
 :root.tema-onda::view-transition-new(root) { z-index: 2; }
-/* Troca de página (home -> ficha, etc.): a página nova se dissolve sobre a antiga em vez de cortar seco.
-   Navegador sem suporte (ex.: Firefox) ignora e troca direto, como antes. A classe .tema-onda (acima)
-   isola o efeito de onda do tema, que também usa View Transitions. */
-@view-transition { navigation: auto; }
-::view-transition-old(root) { animation: vt-sai .3s ease both; }
-::view-transition-new(root) { animation: vt-entra .4s ease both; }
-@keyframes vt-sai { to { opacity: 0; } }
-@keyframes vt-entra { from { opacity: 0; } }
 @media print { .tema-toggle { display: none; } }
 /* celular: o botão de tema precisa caber no menu, então o link "A ficha" sai e o espaçamento diminui */
 /* "Apoiar" no topo: cor de destaque para chamar atenção; no celular fica só no rodapé (falta espaço) */
