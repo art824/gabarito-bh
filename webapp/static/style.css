@@ -25,11 +25,11 @@
 
 ::selection { background: var(--terra); color: var(--papel); }
 
-html { scroll-behavior: smooth; overflow-x: hidden; }
+html { scroll-behavior: smooth; overflow-x: hidden; scroll-padding-top: 76px; } /* âncoras (#perguntas…) não ficam sob a barra fixa */
 
 body {
   margin: 0;
-  overflow-x: hidden; /* blocos full-bleed (100vw) não devem gerar scroll horizontal */
+  overflow-x: clip; /* blocos full-bleed (100vw) não geram scroll horizontal. "clip", não "hidden": hidden faz do body uma caixa de rolagem e quebra o position: sticky da barra (o html já tem hidden) */
   color: var(--tinta);
   font-family: var(--sans);
   font-size: 16px;
@@ -62,7 +62,7 @@ nav {
   border-bottom: 2px solid var(--tinta);
   box-shadow: 0 3px 0 -1px var(--tinta); /* régua dupla de prancha */
   background: var(--papel);
-  position: relative; z-index: 10;
+  position: sticky; top: 0; z-index: 50; /* barra fixa no topo ao rolar (abaixo dos diálogos, z 100+) */
 }
 nav .container {
   display: flex; align-items: center; justify-content: space-between;
