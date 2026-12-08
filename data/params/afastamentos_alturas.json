@@ -1,7 +1,7 @@
 {
   "_meta": {
     "fonte": "Lei 11.181/2019, Anexo XII, tabelas 3 (AF), 4 (afastamentos laterais/fundos), 5 (AMD), 11 (TO/TP), 12 (altimetria)",
-    "status_revisao": "PENDENTE — conferir linha a linha contra o documento oficial"
+    "status_revisao": "Conferido em 08/12/2026 contra o .doc do Anexo XII (tabelas 3.1, 4, 5, 11 e 12), linha a linha, por leitura (não por programa); nenhum valor divergente. EM ABERTO: ADE Barragem Santa Lúcia na tabela 4 tem um único valor (3,0 m) que parece valer para laterais e fundos; aqui só consta laterais. Confirmar no texto oficial da Câmara. Revisão do Arthur ainda recomendada."
   },
   "afastamento_frontal": {
     "regra_geral_por_via": {

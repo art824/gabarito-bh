@@ -2,7 +2,7 @@
   "_meta": {
     "fonte": "Lei 11.181/2019, Anexo XII, tabela 10 — Coeficiente de aproveitamento e quota de terreno por unidade habitacional",
     "extraido_de": "docs/anexo12.txt (convertido do .doc oficial enviado pelo usuário, versão consolidada até Lei 11.792/2024)",
-    "status_revisao": "Tabela 10 completa. Valores AGEE/AGEUC confirmados por dupla fonte (texto + print do doc oficial em 02/07/2026). Revisão final do Arthur ainda recomendada.",
+    "status_revisao": "Tabela 10 completa. Valores AGEE/AGEUC confirmados por dupla fonte (texto + print do doc oficial em 02/07/2026). Reconferida em 08/12/2026 por programa (scripts/auditar_anexo12.py): 102 células contra o .doc, 0 divergências. Revisão final do Arthur ainda recomendada.",
     "convencoes": {
       "null": "'Não se aplica' no texto legal",
       "sem_limite": "string 'sem_limite' quando a lei diz 'Sem limite'"
