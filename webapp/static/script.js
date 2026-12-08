@@ -153,7 +153,7 @@
      Aparece 30 s depois de a pessoa abrir QUALQUER página (só conta com a aba visível), até
      ela fechar. Fechou (X, "Não, obrigado" ou Esc): não volta sozinho em nenhuma página por
      30 minutos (o estado fica no aparelho, então vale também ao consultar um lote). Copiou o
-     Pix: não volta por 90 dias. Os links "Apoiar" do topo e do rodapé abrem o aviso quando a pessoa quiser. */
+     Pix: não volta por 1 dia. Os links "Apoiar" do topo e do rodapé abrem o aviso quando a pessoa quiser. */
   var doacao = document.getElementById("doacao-popup");
   var overlayEspera = document.getElementById("carregando-overlay");
   if (doacao) {
@@ -184,7 +184,7 @@
           b.setAttribute("data-rotulo", antes);
           b.textContent = "Copiado! Cole no app do seu banco";
           evento("doacao_pix_copiado", { onde: b.closest(".doacao-popup") ? "aviso" : (b.closest(".doacao-cartao") ? "cartao_ficha" : "pagina_apoiar") });
-          dispensarMin(90 * 24 * 60); // já copiou o Pix: não insistir por 90 dias
+          dispensarMin(24 * 60); // já copiou o Pix: não insistir por 1 dia
           setTimeout(function () { b.textContent = antes; }, 3500);
         };
         if (navigator.clipboard && navigator.clipboard.writeText) {
