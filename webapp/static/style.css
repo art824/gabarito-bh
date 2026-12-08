@@ -1131,6 +1131,12 @@ input[type="range"]::-moz-range-thumb {
 .cel-1 { grid-column: span 1; }
 .cel-2 { grid-column: span 2; }
 .cel-3 { grid-column: span 3; }
+.cel-4 { grid-column: span 4; }
+/* "valor anterior" do CINDACTA: apoio, menor que o valor vigente e ao lado dele */
+.cel-ant { grid-column: span 2; padding: 11px 13px; }
+.cel.cel-ant .k { font-size: 8.5px; }
+.cel.cel-ant .v.vnum { font-size: 15px; color: var(--tinta-2); }
+.cel.cel-ant .sub { font-size: 11px; line-height: 1.45; }
 .cel-full { grid-column: 1 / -1; }
 
 /* quando uma seção tem mais de um grupo de campos de natureza diferente
@@ -1527,7 +1533,7 @@ summary.grupo-k:focus-visible { outline: 2px solid var(--terra); outline-offset:
 @media (max-width: 760px) {
   .fsec { margin: 24px 14px; }
   .celulas { grid-template-columns: repeat(2, 1fr); }
-  .cel, .cel-2, .cel-3{ grid-column: span 2; }
+  .cel, .cel-2, .cel-3, .cel-4, .cel-ant { grid-column: span 2; }
   .cel-ca { grid-column: span 1; }
   .fsec-cab { flex-wrap: wrap; }
   .fsec-cab .fonte { margin-left: 0; width: 100%; }
@@ -1922,7 +1928,7 @@ html.dialog-aberto { overflow: hidden; }
   /* campos curtos em duas colunas (antes: um por linha, a ficha ficava com ~9.000 px) */
   .cel { grid-column: span 1; padding: 11px 12px; }
   .cel-1, .cel-2, .cel-ca { grid-column: span 1; }
-  .cel-3, .cel-full { grid-column: 1 / -1; }
+  .cel-3, .cel-4, .cel-ant, .cel-full { grid-column: 1 / -1; }
   .cel .v { overflow-wrap: anywhere; }
   .cel .v.vnum { font-size: 19px; }
   .cel .k { font-size: 9px; }

@@ -391,13 +391,13 @@
       </header>
       <div class="celulas">
         {% if cindacta.disponivel %}
-        <div class="cel cel-3">
+        <div class="cel {{ 'cel-4' if cindacta.desatualizado else 'cel-3' }}">
           <span class="k">Altura máxima liberada</span>
           <span class="v vnum">{{ '%g'|format(cindacta.atual_m) }} <i>m</i></span>
           <span class="sub">vigente desde {{ cindacta.atual_desde }}</span>
         </div>
         {% if cindacta.desatualizado %}
-        <div class="cel cel-3">
+        <div class="cel cel-ant">
           <span class="k">Valor anterior</span>
           <span class="v vnum">{{ '%g'|format(cindacta.anterior_m) }} <i>m</i></span>
           <span class="sub">{{ cindacta.anterior_periodo }} — se a Informação Básica (IBED) da PBH mostra esse número, ela ainda não foi atualizada com a mudança mais recente do CINDACTA.</span>
