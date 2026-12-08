@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block titulo %}Como consultar o zoneamento e os parâmetros de um lote em BH{% endblock %}
+{% block descricao %}Os caminhos para saber o zoneamento, o coeficiente de aproveitamento e os afastamentos de um lote em Belo Horizonte: SIURBE, GeoSiurbe, BHMAP, a lei e o Gabarito. O que cada um pede e quando usar.{% endblock %}
+{% block og_titulo %}Como consultar o zoneamento de um lote em BH | Gabarito{% endblock %}
+{% block og_descricao %}SIURBE, GeoSiurbe, BHMAP, a lei ou o Gabarito: o que cada caminho pede e quando usar cada um.{% endblock %}
+{% block jsonld %}<script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","@id":"https://gabaritoarq.com.br/como-consultar-zoneamento-bh","url":"https://gabaritoarq.com.br/como-consultar-zoneamento-bh","headline":"Como consultar o zoneamento e os parâmetros de um lote em Belo Horizonte","inLanguage":"pt-BR","datePublished":"2026-12-08","dateModified":"2026-12-08","author":{"@id":"https://gabaritoarq.com.br/sobre#arthur"},"isPartOf":{"@id":"https://gabaritoarq.com.br/#site"}}</script>{% endblock %}
+{% block conteudo %}
+<div class="consulta-topo" style="padding-bottom:72px">
+  <div class="container" style="max-width:760px">
+    <p class="mono" style="letter-spacing:.16em; font-size:12px; text-transform:uppercase; margin:0 0 12px">Guia</p>
+    <h1>Como consultar o zoneamento e os parâmetros de um lote em Belo Horizonte</h1>
+    <p>Antes de qualquer estudo preliminar, você precisa saber em que zona o lote está, quanto dá para construir (coeficiente de aproveitamento), a que distância da rua e dos vizinhos a obra precisa ficar (afastamentos), quanto do terreno precisa ficar livre (permeabilidade) e se há alguma regra especial por cima (as ADEs). Tudo isso vem do Plano Diretor, a Lei 11.181/19, e dos mapas da Prefeitura. Hoje há mais de um caminho para chegar lá.</p>
+
+    <h3>Os caminhos que existem</h3>
+    <ul>
+      <li><b>SIURBE / Ibed.</b> É o cadastro da Prefeitura. Pede o índice cadastral do lote, CPF e um cadastro. Serve para os dados do imóvel, mas o croqui que ele mostra não é a planta aprovada.</li>
+      <li><b>GeoSiurbe.</b> Os parâmetros urbanísticos ficam neste serviço à parte, separado do cadastro do imóvel.</li>
+      <li><b>BHMAP.</b> O mapa da Prefeitura, em bhmap.pbh.gov.br. Tem cerca de 200 camadas: tudo está lá, mas saber qual ligar e como cruzar com a lei fica por sua conta.</li>
+      <li><b>A lei na mão.</b> O Anexo XII da Lei 11.181/19 traz os parâmetros por zona, com fórmulas condicionais e dezenas de exceções por ADE.</li>
+      <li><b>Plantão on-line de regulação urbana.</b> Atendimento gratuito da Prefeitura. Distribuiu mais de 3,3 mil senhas em 2025, segundo a própria <a href="https://prefeitura.pbh.gov.br/politica-urbana/informes-tecnicos/plantao-line-de-regulacao-urbana-oferece-orientacao-gratuita-populacao" rel="noopener">Prefeitura de BH</a> (26/03/2026).</li>
+      <li><b>Gabarito.</b> Você digita o endereço ou o índice cadastral, sem CPF e sem cadastro, e recebe numa tela só o zoneamento, as ADEs, os coeficientes, os afastamentos, as taxas de ocupação e permeabilidade e a altura liberada pelo CINDACTA, já com as exceções aplicadas e um desenho do lote em escala.</li>
+    </ul>
+
+    <h3>Quando usar cada um</h3>
+    <p>Para o estudo preliminar, quando você só precisa saber rápido o que o terreno permite, o Gabarito encurta o caminho. Para um documento oficial, para o projeto que vai ser aprovado ou quando a ficha do Gabarito disser que algo não foi verificado, vale a consulta oficial na Prefeitura e o responsável técnico.</p>
+
+    <h3>O que o Gabarito não é</h3>
+    <p>Não é um serviço oficial da Prefeitura e não substitui a consulta oficial nem o responsável técnico. Os cadastros que ele usa são uma cópia atualizada manualmente (a altura do CINDACTA é consultada ao vivo a cada busca), e o Plano Diretor está em revisão, então a lei pode mudar. Toda ficha lista o que ela não verifica. Mais em <a href="/sobre">Sobre o Gabarito</a>.</p>
+
+    <p style="margin-top:28px"><a class="botao" href="/consulta">Consultar um lote →</a> &nbsp; <a class="link-exemplos" href="/exemplos">ou veja fichas de exemplo</a></p>
+    <p class="sub" style="margin-top:28px">Última atualização desta página: 08/12/2026.</p>
+  </div>
+</div>
+{% endblock %}

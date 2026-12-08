@@ -1345,6 +1345,13 @@ def exemplos():
     return render_template("exemplos.html")
 
 
+@app.route("/como-consultar-zoneamento-bh", methods=["GET"], strict_slashes=False)
+def como_consultar():
+    """Guia estático: os caminhos para saber o zoneamento de um lote de BH (SIURBE,
+    GeoSiurbe, BHMAP, lei) e onde o Gabarito entra. Atende quem busca por esses nomes."""
+    return render_template("como_consultar.html")
+
+
 @app.route("/sobre", methods=["GET"], strict_slashes=False)
 def sobre():
     return render_template("sobre.html")
@@ -1410,6 +1417,7 @@ def sitemap_xml():
         "<url><loc>https://gabaritoarq.com.br/</loc></url>"
         "<url><loc>https://gabaritoarq.com.br/consulta</loc></url>"
         "<url><loc>https://gabaritoarq.com.br/exemplos</loc></url>"
+        "<url><loc>https://gabaritoarq.com.br/como-consultar-zoneamento-bh</loc></url>"
         "<url><loc>https://gabaritoarq.com.br/sobre</loc></url>"
         "<url><loc>https://gabaritoarq.com.br/privacidade</loc></url></urlset>\n",
         mimetype="application/xml",
@@ -1431,6 +1439,7 @@ Feito por Arthur Cunha Ferreira, graduando em Arquitetura e Urbanismo pela UFMG.
 ## Páginas
 - [Página inicial](https://gabaritoarq.com.br/): o que é e perguntas frequentes
 - [Exemplos de ficha](https://gabaritoarq.com.br/exemplos): três fichas completas de lotes reais (Savassi, Pampulha, Horto), com todas as seções
+- [Como consultar o zoneamento de um lote em BH](https://gabaritoarq.com.br/como-consultar-zoneamento-bh): os caminhos (SIURBE, GeoSiurbe, BHMAP, lei) e onde o Gabarito entra
 - [Sobre](https://gabaritoarq.com.br/sobre): autoria, fontes e limites
 - [Consultar lote](https://gabaritoarq.com.br/consulta): busca por endereço ou índice cadastral
 - [Privacidade](https://gabaritoarq.com.br/privacidade)
