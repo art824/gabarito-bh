@@ -144,6 +144,40 @@
     });
   }
 
+  /* ---------- Aviso de apoio ao projeto (QR) ----------
+     Aparece depois de ~45 s de tempo real no site (só conta com a aba visível, somando
+     as páginas da mesma visita). Ao aparecer, volta no máximo uma vez por semana;
+     se a pessoa fechar, só depois de 30 dias. O link "Apoiar o projeto" do rodapé abre
+     o aviso a qualquer momento. */
+  var doacao = document.getElementById("doacao-popup");
+  var overlayEspera = document.getElementById("carregando-overlay");
+  if (doacao) {
+    var CHAVE = "doacao_ate";
+    var evento = function (nome) { try { if (window.gtag) window.gtag("event", nome); } catch (e) {} };
+    var silenciarDias = function (dias) { try { localStorage.setItem(CHAVE, String(Date.now() + dias * 864e5)); } catch (e) {} };
+    var silenciado = function () { try { return Date.now() < parseInt(localStorage.getItem(CHAVE) || "0", 10); } catch (e) { return false; } };
+    var abrirDoacao = function () { doacao.hidden = false; evento("doacao_aviso_aberto"); };
+    var fecharDoacao = function () { doacao.hidden = true; silenciarDias(30); evento("doacao_aviso_fechado"); };
+    doacao.querySelector(".doacao-fechar").addEventListener("click", fecharDoacao);
+    doacao.querySelector(".doacao-depois").addEventListener("click", fecharDoacao);
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !doacao.hidden) fecharDoacao(); });
+    Array.prototype.forEach.call(document.querySelectorAll("[data-doacao='link']"), function (a) {
+      a.addEventListener("click", function () { evento("doacao_link_clicado"); });
+    });
+    var abrirRodape = document.getElementById("abrir-doacao");
+    if (abrirRodape) abrirRodape.addEventListener("click", abrirDoacao);
+    var segundos = 0;
+    try { segundos = parseInt(sessionStorage.getItem("tempo_no_site") || "0", 10) || 0; } catch (e) {}
+    var relogio = setInterval(function () {
+      if (document.visibilityState !== "visible" || !doacao.hidden) return;
+      if (silenciado()) { clearInterval(relogio); return; }
+      segundos++;
+      try { sessionStorage.setItem("tempo_no_site", String(segundos)); } catch (e) {}
+      var ocupado = document.getElementById("overlay-mapa") || (overlayEspera && !overlayEspera.hidden);
+      if (segundos >= 45 && !ocupado) { clearInterval(relogio); silenciarDias(7); abrirDoacao(); }
+    }, 1000);
+  }
+
   /* ---------- 3a. Aquecer o mapa da ficha ----------
      A ficha leva alguns segundos para chegar. Nesse tempo (e enquanto a pessoa digita),
      baixamos a biblioteca do mapa e o estilo do fundo; quando a ficha chegar, já estão

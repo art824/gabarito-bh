@@ -1,0 +1,9 @@
+<div class="doacao-texto">
+  <p class="doacao-titulo">Gostou da experiência?</p>
+  <p>O Gabarito já te fez ganhar tempo? Ele é o esforço de um único estudante. Se quiser ajudar a mantê-lo no ar, me pague um cafezinho.</p>
+  {% if doacao_url %}<a class="botao doacao-link" href="{{ doacao_url }}" target="_blank" rel="noopener" data-doacao="link">Abrir no celular</a>{% endif %}
+</div>
+<div class="doacao-qr">
+  <img src="{{ asset('doacao-qr.png') }}" alt="QR code para apoiar o Gabarito" width="132" height="132" loading="lazy">
+  <span class="mono">Aponte a câmera do celular</span>
+</div>

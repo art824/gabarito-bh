@@ -79,9 +79,16 @@
         Contato: <span class="email-destaque">arthurcunhaf@gmail.com</span>
       </p>
     </div>
-    <p class="legal">Gabarito · Belo Horizonte, MG · <a href="/exemplos">Exemplos</a> · <a href="/como-consultar-zoneamento-bh">Como consultar o zoneamento</a> · <a href="/sobre">Sobre</a> · <a href="/privacidade">Privacidade</a> · <button type="button" class="link-btn" id="abrir-relato">Reportar um erro</button></p>
+    <p class="legal">Gabarito · Belo Horizonte, MG · <a href="/exemplos">Exemplos</a> · <a href="/como-consultar-zoneamento-bh">Como consultar o zoneamento</a> · <a href="/sobre">Sobre</a> · <a href="/privacidade">Privacidade</a> · {% if doacao_ativa %}<button type="button" class="link-btn" id="abrir-doacao">Apoiar o projeto</button> · {% endif %}<button type="button" class="link-btn" id="abrir-relato">Reportar um erro</button></p>
   </div>
 </footer>
+{% if doacao_ativa %}
+<aside class="doacao-popup" id="doacao-popup" role="dialog" aria-label="Apoie o Gabarito" hidden>
+  <button type="button" class="doacao-fechar" aria-label="Fechar">×</button>
+  <div class="doacao-corpo">{% include "_doacao_miolo.html" %}</div>
+  <button type="button" class="doacao-depois link-btn">Agora não</button>
+</aside>
+{% endif %}
 
 <!-- Formulário de relato: enviado pro servidor (não usa mailto:, que no
      Windows abre o diálogo de "escolher app de e-mail" e falha sem cliente

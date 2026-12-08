@@ -69,9 +69,16 @@ def _carregar_base_legal():
 BASE_LEGAL = _carregar_base_legal()
 
 
+# Apoio ao projeto (QR Pix / "me pague um café"): o bloco só aparece se existir o arquivo
+# static/doacao-qr.png (o QR é do dono, gerado no app do banco ou do serviço de apoio).
+# DOACAO_URL (opcional, variável de ambiente) vira um botão "Abrir no celular".
+_DOACAO_ATIVA = (Path(__file__).parent / "static" / "doacao-qr.png").exists()
+_DOACAO_URL = os.environ.get("DOACAO_URL", "").strip()
+
+
 @app.context_processor
 def _injetar_base_legal():
-    return {"base_legal": BASE_LEGAL}
+    return {"base_legal": BASE_LEGAL, "doacao_ativa": _DOACAO_ATIVA, "doacao_url": _DOACAO_URL}
 
 
 # ---------------------------------------------------------------------------
