@@ -1248,8 +1248,6 @@ def consulta_dxf():
         return "parâmetros fora do intervalo aceito", 400
 
     desenho = _calcular_desenho(lat, lon, altura, com_existente=True)
-    if desenho is None:
-        return "lote não identificado — não há desenho para exportar", 422
 
     # o polígono ORIGINAL (não girado) é o que permite devolver o desenho
     # ao UTM de verdade; relocalizar é barato (consulta indexada)
@@ -1257,6 +1255,14 @@ def consulta_dxf():
     achado = localizar_lote(ponto, EXTRAS.get("lote_ctm"))
     if achado is None:
         return "lote não identificado — não há desenho para exportar", 422
+    if desenho is None:
+        # o estudo não conseguiu calcular o envelope deste lote (formato complexo): exporta só o
+        # contorno oficial do CTM, em UTM, que continua sendo útil no CAD. O arquivo diz isso no INFO.
+        poly = achado["poly"]
+        if getattr(poly, "geom_type", "") != "Polygon":
+            return "lote não identificado — não há desenho para exportar", 422
+        desenho = {"contorno": [[float(x), float(y)] for x, y in poly.exterior.coords],
+                   "area_total": round(float(poly.area), 1), "so_contorno": True}
 
     indice = (request.args.get("indice") or "").strip()
     nulot = str(achado.get("row", {}).get("NULOTCTM") or "").strip()
@@ -1267,7 +1273,8 @@ def consulta_dxf():
     })
 
     rotulo = re.sub(r"[^0-9A-Za-z]+", "", indice or nulot) or "lote"
-    nome = f"gabarito_{rotulo}_{int(round(desenho.get('altura_usada') or altura))}m.dxf"
+    nome = (f"gabarito_{rotulo}_contorno.dxf" if desenho.get("so_contorno")
+            else f"gabarito_{rotulo}_{int(round(desenho.get('altura_usada') or altura))}m.dxf")
     return Response(
         conteudo,
         mimetype="image/vnd.dxf",

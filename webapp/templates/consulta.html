@@ -106,11 +106,13 @@
        data-lat="{{ '%.6f'|format(resultado.entrada.lat) }}" data-lon="{{ '%.6f'|format(resultado.entrada.lon) }}"
        aria-label="Mapa do lote consultado e dos lotes vizinhos" role="img">
     <p class="mapa-nota mono">Contorno: Cadastro Técnico (PBH) · Fundo: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a></p>
-    {% if estudo and estudo.desenho_inicial %}
-    {# mesmo arquivo do botão do estudo, na altura inicial (o script acompanha o controle de altura) #}
+    {% if resultado.lote_real %}
+    {# mesmo arquivo do botão do estudo, na altura inicial (o script acompanha o controle de altura). Sem desenho calculado
+       (lote complexo), o arquivo leva só o contorno oficial do lote. #}
     <a id="baixar-dxf-mapa" class="mapa-dxf" download
-       href="/consulta/dxf?lat={{ resultado.entrada.lat }}&amp;lon={{ resultado.entrada.lon }}&amp;altura={{ estudo.desenho_inicial.altura_usada }}{% if identificacao and identificacao.indice_cadastral %}&amp;indice={{ identificacao.indice_cadastral|urlencode }}{% endif %}"
+       href="/consulta/dxf?lat={{ resultado.entrada.lat }}&amp;lon={{ resultado.entrada.lon }}{% if estudo and estudo.desenho_inicial %}&amp;altura={{ estudo.desenho_inicial.altura_usada }}{% endif %}{% if identificacao and identificacao.indice_cadastral %}&amp;indice={{ identificacao.indice_cadastral|urlencode }}{% endif %}"
        {% if identificacao and identificacao.indice_cadastral %}data-indice="{{ identificacao.indice_cadastral }}"{% endif %}
+       {% if not (estudo and estudo.desenho_inicial) %}data-so-contorno="1"{% endif %}
        title="Contorno do lote, envelope e projeção, em UTM (SIRGAS 2000 / 23S)">
       <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M12 3v11m0 0l-4-4m4 4l4-4M5 19h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
       Baixar CAD (.dxf)
@@ -209,10 +211,10 @@
           <span class="k">Infraestrutura do logradouro</span>
           <div class="chips">
             {% for nome, valor in identificacao.infra.items() %}
-            <span class="chip {{ 'sim' if valor == 'Sim' else 'nao' }}">{{ nome }}</span>
+            <span class="chip {{ 'sim' if valor == 'Sim' else 'nao' }}"><span class="chip-ico" aria-hidden="true">{{ '✓' if valor == 'Sim' else '✕' }}</span> {{ nome }}<span class="so-leitor"> ({{ 'consta' if valor == 'Sim' else 'não consta' }})</span></span>
             {% endfor %}
           </div>
-          <span class="sub">Preenchido em preto = presente no logradouro; cinza vazado = não consta. Segundo o cadastro do IPTU.</span>
+          <span class="sub">Segundo o cadastro do IPTU.</span>
         </div>
       </div>
 
@@ -647,10 +649,6 @@
         </div>
       </header>
 
-      {% if estudo.anexo_indisponivel %}
-      <div class="cel cel-full cel-aviso anexo-aviso">⚠ {{ estudo.anexo_indisponivel }}</div>
-      {% endif %}
-
       <!-- só aparece no celular (CSS): o estudo interativo precisa de tela grande -->
       <div class="estudo-so-pc" id="estudo-so-pc">
         <p class="estudo-so-pc-titulo">Estudo interativo só no computador</p>
@@ -672,6 +670,10 @@
       </div>
 
       <div class="estudo-corpo">
+        {% if estudo.anexo_indisponivel %}
+        {# dentro da caixa borrada (junto do estudo genérico que ele explica), não solto acima dela #}
+        <div class="cel cel-full cel-aviso anexo-aviso">⚠ {{ estudo.anexo_indisponivel }}</div>
+        {% endif %}
 
         {# coluna da esquerda: desenho + o controle de altura logo abaixo dele
            (Fase 0 do plano); os números que o controle gera ficam à direita #}
@@ -847,11 +849,12 @@
       </div>
     </section>
 
-    {% if estudo.desenho_inicial %}
+    {% if resultado.lote_real %}
     <div class="estudo-dxf estudo-dxf-fora">
-      <a id="baixar-dxf" class="botao botao-mini" href="#" download
-         {% if identificacao and identificacao.indice_cadastral %}data-indice="{{ identificacao.indice_cadastral }}"{% endif %}>Baixar para CAD (.dxf)</a>
-      <span class="mono">contorno do lote, envelope e projeção, em UTM (SIRGAS 2000 / 23S)</span>
+      <a id="baixar-dxf" class="botao botao-mini" href="/consulta/dxf?lat={{ resultado.entrada.lat }}&amp;lon={{ resultado.entrada.lon }}{% if identificacao and identificacao.indice_cadastral %}&amp;indice={{ identificacao.indice_cadastral|urlencode }}{% endif %}" download
+         {% if identificacao and identificacao.indice_cadastral %}data-indice="{{ identificacao.indice_cadastral }}"{% endif %}
+         {% if not (estudo and estudo.desenho_inicial) %}data-so-contorno="1"{% endif %}>Baixar para CAD (.dxf)</a>
+      <span class="mono">{% if estudo and estudo.desenho_inicial %}contorno do lote, envelope e projeção{% else %}contorno do lote (o envelope não pôde ser calculado){% endif %}, em UTM (SIRGAS 2000 / 23S)</span>
     </div>
     {% endif %}
 
@@ -904,7 +907,7 @@
     </dialog>
     {% endif %}
 
-    {% if estudo and estudo.desenho_inicial %}
+    {% if resultado.lote_real %}
     <dialog class="info-dialog" id="dlg-dxf" aria-labelledby="dlg-dxf-t">
       <div class="info-dialog-caixa">
         <div class="info-dialog-cab"><h4 id="dlg-dxf-t">Baixar para o CAD (.dxf)</h4><button type="button" class="info-dialog-x" data-fechar-dialog aria-label="Fechar">×</button></div>
@@ -915,8 +918,10 @@
             <li><b>ENVELOPE</b>: a área onde dá para construir depois dos afastamentos, para a altura escolhida no estudo (<span id="dxf-altura">a altura do controle</span>).</li>
             <li><b>PROJECAO_MAXIMA</b>: a projeção máxima da edificação, já limitada pela taxa de ocupação e pela taxa de permeabilidade.</li>
             <li><b>TAXA_PERMEAVEL</b>: a faixa que precisa ficar permeável, quando a ficha a calcula.</li>
-            <li><b>INFO</b>: textos de referência (zona, altura, áreas).</li>
+            <li><b>EDIFICACAO_2015</b>: o contorno das construções existentes, do levantamento aéreo da Prefeitura de 2015, quando há.</li>
+            <li><b>INFO</b>: textos de referência (lote, áreas, data e avisos).</li>
           </ul>
+          <p class="sub" id="dxf-aviso-contorno" hidden>Para este lote não foi possível calcular o envelope construtivo com segurança, então o arquivo leva só o contorno oficial do lote (e as construções existentes, quando houver).</p>
           <p>As coordenadas estão em UTM real (SIRGAS 2000 / 23S), o mesmo sistema das plantas da Prefeitura. O desenho entra na posição certa sobre um levantamento topográfico, sem precisar girar nada.</p>
           <p class="sub">É um estudo preliminar: não substitui o projeto nem a consulta oficial à Prefeitura.</p>
           <div class="info-dialog-acao dxf-acoes">

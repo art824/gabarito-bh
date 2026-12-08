@@ -194,4 +194,10 @@
   </div>
 </section>
 
+{% if doacao_ativa %}
+<div class="container apoio-home">
+  <aside class="doacao-cartao" aria-label="Apoie o Gabarito">{% include "_doacao_miolo.html" %}</aside>
+</div>
+{% endif %}
+
 {% endblock %}

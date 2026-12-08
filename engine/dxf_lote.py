@@ -125,14 +125,22 @@ def gerar_dxf(desenho: dict, poly_original, meta: dict | None = None) -> bytes:
 
     # bloco de texto com a procedência — o arquivo circula solto, longe do
     # site, então ele precisa dizer sozinho de onde veio e o que não é
+    so_contorno = bool(desenho.get("so_contorno"))
     linhas = [
         "GABARITO - gabaritoarq.com.br",
         f"Lote: {meta.get('indice') or meta.get('endereco') or '-'}",
         f"Area do lote (CTM): {desenho.get('area_total')} m2",
-        f"Altura considerada: {desenho.get('altura_usada')} m",
-        f"Afastamento lateral: {desenho.get('lateral_m')} m",
-        f"Area do envelope: {desenho.get('envelope_area')} m2",
-        f"Projecao maxima: {desenho.get('mancha_area')} m2",
+    ]
+    if so_contorno:
+        linhas.append("Somente o contorno do lote: o envelope construtivo nao pode ser calculado com seguranca.")
+    else:
+        linhas += [
+            f"Altura considerada: {desenho.get('altura_usada')} m",
+            f"Afastamento lateral: {desenho.get('lateral_m')} m",
+            f"Area do envelope: {desenho.get('envelope_area')} m2",
+            f"Projecao maxima: {desenho.get('mancha_area')} m2",
+        ]
+    linhas += [
         f"Emitido em: {meta.get('data') or '-'}",
         ("Coordenadas: SIRGAS 2000 / UTM 23S (EPSG:31983)"
          if georreferenciado else

@@ -419,8 +419,6 @@ section.faixa { padding: 80px 0; }
 .base-legal-texto p { margin: 0 0 6px; font-size: 12.5px; line-height: 1.55; color: var(--tinta-2); }
 .base-legal-texto .base-legal-rodape { margin-top: 10px; font-size: 10px; color: var(--grafite); }
 
-/* na tela o aviso legal já está no rodapé do site; o rodapé da ficha só existe na impressão (PDF) */
-@media screen { .ficha-rodape { display: none; } }
 .ficha-rodape {
   border-top: 2px solid var(--tinta);
   padding: 12px 22px;
@@ -1022,6 +1020,9 @@ input[type="range"]::-moz-range-thumb {
   }
 }
 
+/* na tela o aviso legal já está no rodapé do site; o rodapé da ficha (linha + textos) só existe na impressão (PDF) */
+@media screen { .ficha .ficha-rodape { display: none; } }
+
 /* botão de exportar duplicado no fim da ficha */
 
 /* ---------- v2.7: info popover, badges dinâmico/estático ---------- */
@@ -1156,6 +1157,7 @@ input[type="range"]::-moz-range-thumb {
 .sub-inline { font-size: 12px; color: var(--grafite); }
 
 .anexo-aviso { margin-bottom: 16px; padding: 12px 14px; }
+.estudo-corpo > .anexo-aviso { grid-column: 1 / -1; margin: 0; }
 
 /* fontes agrupadas por bloco — transparência sem poluir as células (K2).
    Colapsável: fica discreto, mas rastreável por quem quer conferir. */
@@ -1393,6 +1395,9 @@ input[type="range"]::-moz-range-thumb {
   background: var(--papel);
   color: var(--grafite);
 }
+/* ícone no chip: ✓ presente, ✕ não consta (entende-se sem ler a legenda) */
+.chip-ico { display: inline-block; width: 1.1em; font-weight: 700; }
+.chip.nao .chip-ico { opacity: .7; }
 /* presente = preenchido em tinta (preto no claro); ausente = vazado e cinza. Sem verde: o site só usa tinta, cinzas e terra. */
 .chip { border-color: var(--linha); background: transparent; color: var(--grafite); }
 .chip.sim {
@@ -2048,6 +2053,21 @@ nav .links .nav-apoio:hover { text-decoration: underline; text-underline-offset:
 .doacao-qr { display: flex; flex-direction: column; align-items: center; gap: 8px; flex: none; }
 .doacao-qr img { display: block; width: 148px; height: 148px; background: #fff; padding: 8px; }
 .doacao-qr .mono { font-size: 9.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--grafite); }
+/* transições do aviso (nada de mudança brusca): sai em fade, troca de vista em fade + altura animada */
+.doacao-popup.doacao-saindo { animation: doacao-descer .28s ease both; }
+@keyframes doacao-descer { from { transform: none; opacity: 1; } to { transform: translateY(12px); opacity: 0; } }
+.doacao-popup.doacao-trocando { overflow: hidden; transition: height .32s cubic-bezier(.4, 0, .2, 1); }
+.doacao-vista { transition: opacity .22s ease; }
+.doacao-vista.vista-some { opacity: 0; }
+/* janelas (dialog): entram e saem em fade com leve subida; o fundo escurece e clareia suave */
+dialog.info-dialog[open] { animation: dialogo-entra .26s ease both; }
+dialog.info-dialog[open]::backdrop { animation: dialogo-fundo-entra .26s ease both; }
+dialog.info-dialog.fechando { animation: dialogo-sai .2s ease both; }
+dialog.info-dialog.fechando::backdrop { animation: dialogo-fundo-sai .2s ease both; }
+@keyframes dialogo-entra { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes dialogo-sai { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(10px); } }
+@keyframes dialogo-fundo-entra { from { opacity: 0; } to { opacity: 1; } }
+@keyframes dialogo-fundo-sai { from { opacity: 1; } to { opacity: 0; } }
 /* rodapé do aviso: "Quer entrar em contato?" à esquerda, "Não, obrigado" à direita */
 .doacao-rodape { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 10px; }
 .doacao-rodape .link-btn { font-size: 12px; color: var(--grafite); }
@@ -2063,6 +2083,8 @@ nav .links .nav-apoio:hover { text-decoration: underline; text-underline-offset:
 .doacao-email { display: inline-block; font-family: var(--mono); font-size: 14px; font-weight: 600; color: var(--terra); margin: 0 0 14px; text-decoration: underline; text-underline-offset: 3px; }
 .doacao-vista-contato .doacao-txt { margin-bottom: 14px; }
 .doacao-cartao { max-width: 820px; margin: 40px auto 0; padding: 24px 28px; }
+.apoio-home { padding-top: 8px; padding-bottom: 72px; }
+.apoio-home .doacao-cartao { margin-top: 0; }
 @media (max-width: 560px) {
   .doacao-popup { right: 12px; left: 12px; bottom: 12px; width: auto; padding: 20px 18px 10px; }
   .doacao-corpo, .doacao-cartao { flex-direction: column; align-items: stretch; }
@@ -2150,9 +2172,7 @@ nav .links .nav-apoio:hover { text-decoration: underline; text-underline-offset:
   :root[data-tema="escuro"] .modal-caixa, :root[data-tema="escuro"] .info-popover,
   :root[data-tema="escuro"] dialog.info-dialog, :root[data-tema="escuro"] .carregando-caixa,
   :root[data-tema="escuro"] .estudo-veu-caixa { box-shadow: 0 16px 40px rgba(0, 0, 0, .55); background: var(--elevado); }
-  :root[data-tema="escuro"] .chip.sim {
-    background: rgba(134, 194, 158, .12); color: #A9D6BB; border-color: rgba(134, 194, 158, .4);
-  }
+  :root[data-tema="escuro"] .chip.sim { background: var(--tinta); color: var(--papel); border-color: var(--tinta); }
   :root[data-tema="escuro"] .wordmark .bh { background: var(--acao); color: #FFF4EC; }
   :root[data-tema="escuro"] .doacao-popup { background: var(--elevado); box-shadow: 0 16px 40px rgba(0, 0, 0, .55); }
 }

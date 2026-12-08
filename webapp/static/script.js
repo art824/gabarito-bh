@@ -200,7 +200,13 @@
     // origem: "automatico" (30 s), "topo" ou "rodape" (a pessoa clicou em Apoiar)
     var abrirDoacao = function (origem) { doacao.hidden = false; evento("doacao_aviso_aberto", { origem: origem || "automatico" }); };
     // via: "x", "nao_obrigado" ou "esc"
-    var fecharDoacao = function (via) { doacao.hidden = true; dispensarMin(30); evento("doacao_aviso_fechado", { via: via || "x" }); };
+    // sai com fade (o mesmo tempo da entrada), em vez de sumir de uma vez
+    var fecharDoacao = function (via) {
+      if (doacao.hidden || doacao.classList.contains("doacao-saindo")) return;
+      dispensarMin(30); evento("doacao_aviso_fechado", { via: via || "x" });
+      doacao.classList.add("doacao-saindo");
+      setTimeout(function () { doacao.hidden = true; doacao.classList.remove("doacao-saindo"); }, 280);
+    };
     // ao enviar uma busca, o aviso sai da frente (sem contar como "fechou")
     Array.prototype.forEach.call(document.querySelectorAll('form[action="/consulta"]'), function (f) {
       f.addEventListener("submit", function () { doacao.hidden = true; });
@@ -208,15 +214,35 @@
     // "Quer entrar em contato?" troca o miolo do aviso pela mensagem de contato; a seta volta ao Pix
     var vistaPix = doacao.querySelector('[data-vista="pix"]'), vistaContato = doacao.querySelector('[data-vista="contato"]');
     var btnVoltar = doacao.querySelector(".doacao-voltar");
-    var mostrarVista = function (qual) {
-      var contato = qual === "contato";
-      vistaPix.hidden = contato; vistaContato.hidden = !contato; btnVoltar.hidden = !contato;
-      doacao.classList.toggle("doacao-em-contato", contato);
+    var trocando = false;
+    // troca Pix <-> contato com transição: a vista antiga some em fade, a altura do aviso anima até a
+    // da nova e a nova aparece em fade. Sem animar (abertura do aviso), troca direto.
+    var mostrarVista = function (qual, animar) {
+      var contato = qual === "contato", entra = contato ? vistaContato : vistaPix, sai = contato ? vistaPix : vistaContato;
+      var aplicar = function () {
+        sai.hidden = true; entra.hidden = false; btnVoltar.hidden = !contato;
+        doacao.classList.toggle("doacao-em-contato", contato);
+      };
+      if (!animar || doacao.hidden || !entra.hidden) { if (!animar || doacao.hidden) { aplicar(); } return; }
+      if (trocando) return;
+      trocando = true;
+      var h0 = doacao.offsetHeight;
+      doacao.style.height = h0 + "px"; doacao.classList.add("doacao-trocando");
+      sai.classList.add("vista-some");
+      setTimeout(function () {
+        aplicar(); sai.classList.remove("vista-some");
+        entra.classList.add("vista-some");
+        doacao.style.height = "auto"; var h1 = doacao.offsetHeight;
+        doacao.style.height = h0 + "px"; void doacao.offsetHeight;
+        doacao.style.height = h1 + "px";
+        requestAnimationFrame(function () { entra.classList.remove("vista-some"); });
+        setTimeout(function () { doacao.style.height = ""; doacao.classList.remove("doacao-trocando"); trocando = false; }, 340);
+      }, 220);
     };
-    doacao.querySelector(".doacao-contato-btn").addEventListener("click", function () { mostrarVista("contato"); evento("doacao_contato_aberto"); });
-    btnVoltar.addEventListener("click", function () { mostrarVista("pix"); });
+    doacao.querySelector(".doacao-contato-btn").addEventListener("click", function () { mostrarVista("contato", true); evento("doacao_contato_aberto"); });
+    btnVoltar.addEventListener("click", function () { mostrarVista("pix", true); });
     var abrirDoacaoBase = abrirDoacao;
-    abrirDoacao = function (origem) { mostrarVista("pix"); abrirDoacaoBase(origem); };
+    abrirDoacao = function (origem) { doacao.classList.remove("doacao-saindo"); mostrarVista("pix", false); abrirDoacaoBase(origem); };
     doacao.querySelector(".doacao-fechar").addEventListener("click", function () { fecharDoacao("x"); });
     doacao.querySelector(".doacao-depois").addEventListener("click", function () { fecharDoacao("nao_obrigado"); });
     document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !doacao.hidden) fecharDoacao("esc"); });
@@ -1146,6 +1172,21 @@
      O texto longo do fim da ficha (o que não verifica, fontes, base legal, aviso e
      contato) fica em janelas abertas por botões [data-dialog="id"]. Fecha com o X,
      com Esc ou tocando fora. Sem showModal (navegador muito antigo), abre simples. */
+  /* fecha com fade (e não de uma vez); Esc e toque no fundo também */
+  function fecharSuave(d) {
+    if (!d || !d.open && !d.hasAttribute("open")) return;
+    if (d.classList.contains("fechando")) return;
+    d.classList.add("fechando");
+    setTimeout(function () {
+      d.classList.remove("fechando");
+      if (d.close) d.close(); else d.removeAttribute("open");
+    }, 200);
+  }
+  document.addEventListener("cancel", function (e) {
+    if (e.target && e.target.tagName === "DIALOG" && e.target.classList.contains("info-dialog")) {
+      e.preventDefault(); fecharSuave(e.target);
+    }
+  }, true);
   function abrirDialog(id) {
     var d = document.getElementById(id);
     if (!d) return;
@@ -1163,7 +1204,7 @@
     var fecha = e.target.closest ? e.target.closest("[data-fechar-dialog]") : null;
     if (fecha) {
       var d = fecha.closest("dialog");
-      if (d) { if (d.close) d.close(); else d.removeAttribute("open"); }
+      if (d) fecharSuave(d);
       if (fecha.hasAttribute("data-abrir-relato")) {
         var r = document.getElementById("abrir-relato");
         if (r) r.click();
@@ -1172,7 +1213,7 @@
     }
     // toque no fundo escurecido: o alvo é o próprio <dialog> (a caixa interna cobre todo o conteúdo)
     if (e.target.tagName === "DIALOG" && e.target.classList.contains("info-dialog")) {
-      if (e.target.close) e.target.close(); else e.target.removeAttribute("open");
+      fecharSuave(e.target);
     }
   });
   // destrava a rolagem da página quando a última janela fecha (por X, Esc ou fundo)
@@ -1193,13 +1234,15 @@
       go.href = a.href; go.setAttribute("data-onde", a.id === "baixar-dxf-mapa" ? "mapa" : "estudo");
       var m = /[?&]altura=([0-9.]+)/.exec(a.href), el = document.getElementById("dxf-altura");
       if (el && m) el.textContent = String(parseFloat(m[1])).replace(".", ",") + " m";
+      var av = document.getElementById("dxf-aviso-contorno");
+      if (av) av.hidden = !a.hasAttribute("data-so-contorno");
       abrirDialog("dlg-dxf");
       return;
     }
     if (e.target.closest && e.target.closest("#dxf-confirmar")) {
       var d = document.getElementById("dlg-dxf");
       ga("baixou_dxf", { onde: document.getElementById("dxf-confirmar").getAttribute("data-onde") || "estudo" });
-      setTimeout(function () { if (d && d.close) d.close(); }, 250);
+      setTimeout(function () { fecharSuave(d); }, 250);
     }
   });
 
