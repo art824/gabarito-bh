@@ -797,6 +797,25 @@ input[type="range"]::-moz-range-thumb {
 .calc-perfil rect.volume { transition: y .45s cubic-bezier(.2,.8,.2,1), height .45s cubic-bezier(.2,.8,.2,1); }
 .calc-perfil text.cota-topo { transition: y .45s cubic-bezier(.2,.8,.2,1); }
 
+/* Demonstracao em faixa clara (tema claro): cartoes no papel, desenho em tinta. No tema escuro os cartoes seguem escuros. */
+:root:not([data-tema="escuro"]) #potencial .calc-controles, :root:not([data-tema="escuro"]) #potencial .calc-perfil { background: var(--papel-vivo); color: var(--tinta); border: 1px solid var(--linha); }
+:root:not([data-tema="escuro"]) #potencial .calc-controles input[type="range"] { background: var(--linha-forte); }
+:root:not([data-tema="escuro"]) #potencial .zona { background: transparent; color: var(--tinta); border-color: var(--linha); }
+:root:not([data-tema="escuro"]) #potencial .zona:hover { background: rgba(0,0,0,.04); }
+:root:not([data-tema="escuro"]) #potencial .zona.ativo { background: var(--terra); color: var(--papel); border-color: var(--terra); }
+:root:not([data-tema="escuro"]) #potencial .calc-saidas { background: var(--linha); border: 1px solid var(--linha); }
+:root:not([data-tema="escuro"]) #potencial .calc-saidas > div { background: var(--papel-vivo); }
+:root:not([data-tema="escuro"]) #potencial .calc-saidas .k, :root:not([data-tema="escuro"]) #potencial .calc-saidas .un, :root:not([data-tema="escuro"]) #potencial .calc-controles .nota, :root:not([data-tema="escuro"]) #potencial .calc-perfil .legenda { color: var(--grafite); }
+:root:not([data-tema="escuro"]) #potencial .calc-saidas b { color: var(--tinta); }
+:root:not([data-tema="escuro"]) #potencial .calc-saidas > div:last-child b, :root:not([data-tema="escuro"]) #potencial .calc-controles label output { color: var(--terra); }
+:root:not([data-tema="escuro"]) #potencial .calc-perfil .legenda { border-top-color: var(--linha); }
+:root:not([data-tema="escuro"]) #potencial .calc-perfil [stroke="#F2EDE0"] { stroke: var(--tinta); }
+:root:not([data-tema="escuro"]) #potencial .calc-perfil [fill="#F2EDE0"] { fill: var(--tinta); }
+:root:not([data-tema="escuro"]) #potencial .calc-perfil [stroke="#E08D74"] { stroke: var(--terra); }
+:root:not([data-tema="escuro"]) #potencial .calc-perfil [fill="#E08D74"] { fill: var(--terra); }
+:root:not([data-tema="escuro"]) #potencial .calc-perfil [fill="rgba(242,237,224,.55)"] { fill: var(--grafite); }
+
+
 /* ---------- reveals no scroll ---------- */
 .reveal { opacity: 0; transform: translateY(22px); transition: opacity .65s ease, transform .65s ease; }
 .reveal.visivel { opacity: 1; transform: none; }
