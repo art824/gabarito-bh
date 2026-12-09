@@ -1402,6 +1402,14 @@ def como_consultar():
     return render_template("como_consultar.html")
 
 
+@app.route("/baixar-lote-dxf-bh", methods=["GET"], strict_slashes=False)
+def baixar_lote_dxf():
+    """Página estática (SEO) para quem busca o lote de BH em DXF/CAD: o que vem no arquivo,
+    como baixar, limites. Não consulta nada; o botão leva à busca. Documentado em
+    docs/historico_decisoes.md (09/12/2026)."""
+    return render_template("baixar_dxf.html")
+
+
 @app.route("/apoiar", methods=["GET"], strict_slashes=False)
 def apoiar():
     """Destino do QR do aviso de apoio: a câmera do celular abre esta página, com o botão
@@ -1485,6 +1493,7 @@ def sitemap_xml():
         "<url><loc>https://gabaritoarq.com.br/consulta</loc></url>"
         "<url><loc>https://gabaritoarq.com.br/exemplos</loc></url>"
         "<url><loc>https://gabaritoarq.com.br/como-consultar-zoneamento-bh</loc></url>"
+        "<url><loc>https://gabaritoarq.com.br/baixar-lote-dxf-bh</loc></url>"
         "<url><loc>https://gabaritoarq.com.br/sobre</loc></url>"
         "<url><loc>https://gabaritoarq.com.br/privacidade</loc></url></urlset>\n",
         mimetype="application/xml",
@@ -1507,6 +1516,7 @@ Feito por Arthur Cunha Ferreira, graduando em Arquitetura e Urbanismo pela UFMG.
 - [Página inicial](https://gabaritoarq.com.br/): o que é e perguntas frequentes
 - [Exemplos de ficha](https://gabaritoarq.com.br/exemplos): três fichas completas de lotes reais (Savassi, Pampulha, Horto), com todas as seções
 - [Como consultar o zoneamento de um lote em BH](https://gabaritoarq.com.br/como-consultar-zoneamento-bh): os caminhos (SIURBE, GeoSiurbe, BHMAP, lei) e onde o Gabarito entra
+- [Baixar o lote em DXF (CAD)](https://gabaritoarq.com.br/baixar-lote-dxf-bh): o que vem no arquivo .dxf do lote (camadas, coordenadas UTM) e como baixar
 - [Sobre](https://gabaritoarq.com.br/sobre): autoria, fontes e limites
 - [Consultar lote](https://gabaritoarq.com.br/consulta): busca por endereço ou índice cadastral
 - [Privacidade](https://gabaritoarq.com.br/privacidade)
