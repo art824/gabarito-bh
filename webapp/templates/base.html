@@ -11,7 +11,15 @@
   window.dataLayer = window.dataLayer || [];
   function gtag(){dataLayer.push(arguments);}
   gtag('js', new Date());
-  gtag('config', 'G-DKFJ0FHDN6');
+  /* Tráfego interno (do dono): abrir o site uma vez com ?interno=1 marca este navegador; ?interno=0 desmarca.
+     O GA4 recebe traffic_type=internal e o filtro de dados do GA4 exclui. Independe de IP/cidade. */
+  var gabInterno = false;
+  try {
+    if (location.search.indexOf('interno=1') > -1) localStorage.setItem('gab_interno', '1');
+    if (location.search.indexOf('interno=0') > -1) localStorage.removeItem('gab_interno');
+    gabInterno = localStorage.getItem('gab_interno') === '1';
+  } catch (e) {}
+  gtag('config', 'G-DKFJ0FHDN6', gabInterno ? { traffic_type: 'internal' } : {});
 </script>
 <!-- fontes hospedadas aqui (sem Google Fonts: mais rápido e não envia o visitante ao Google) -->
 <link rel="preload" href="/static/fonts/archivo-normal-400.woff2" as="font" type="font/woff2" crossorigin>
