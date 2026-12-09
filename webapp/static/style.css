@@ -2128,10 +2128,10 @@ dialog.info-dialog.fechando::backdrop { animation: dialogo-fundo-sai .2s ease bo
 .doacao-email { display: inline-block; font-family: var(--mono); font-size: 14px; font-weight: 600; color: var(--terra); margin: 0 0 14px; text-decoration: underline; text-underline-offset: 3px; }
 .doacao-vista-contato .doacao-txt { margin-bottom: 14px; }
 .doacao-cartao { max-width: 820px; margin: 40px auto 0; padding: 24px 28px; }
-/* Home: ritmo vertical de 80px (igual ao respiro das secoes): 80 entre o FAQ e o cartao (vem do padding da secao do FAQ),
+/* Home: ritmo vertical de 80px (igual ao respiro das secoes): 80 entre a ultima faixa e o cartao (padding-top do .apoio-home),
    80 entre o cartao e o rodape (vem da margem do rodape). O cartao alinha com a coluna do conteudo (antes: 820px centrado,
    desalinhado do FAQ e do aviso). */
-.apoio-home { padding-top: 0; padding-bottom: 0; }
+.apoio-home { padding-top: 80px; padding-bottom: 0; } /* 80 abaixo da ultima faixa */
 .apoio-home .doacao-cartao { margin: 0; max-width: 760px; } /* mesma coluna do FAQ (.faq = 760px) */
 @media (max-width: 560px) {
   .doacao-popup { right: 12px; left: 12px; bottom: 12px; width: auto; padding: 20px 18px 10px; }
