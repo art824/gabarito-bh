@@ -909,11 +909,13 @@ def consulta_page():
             lat_url = float(entrada.get("lat"))
             lon_url = float(entrada.get("lon"))
         except (TypeError, ValueError):
+            contexto["tipo_erro"] = "link_invalido"
             contexto["erro"] = "Link inválido: as coordenadas estão mal formadas."
             return render_template("consulta.html", **contexto)
         # só aceita ponto dentro de BH — um link fabricado fora da cidade
         # não pode virar consulta (nem chamada à PBH) à toa
         if not (_BH_LAT[0] <= lat_url <= _BH_LAT[1] and _BH_LON[0] <= lon_url <= _BH_LON[1]):
+            contexto["tipo_erro"] = "fora_de_bh"
             contexto["erro"] = "Link inválido: o ponto está fora de Belo Horizonte."
             return render_template("consulta.html", **contexto)
         g = {"lat": lat_url, "lon": lon_url,
@@ -922,27 +924,32 @@ def consulta_page():
         indice = entrada.get("indice_cadastral", "").strip()
         contexto["indice_cadastral"] = indice
         if not indice:
+            contexto["tipo_erro"] = "indice_vazio"
             contexto["erro"] = "Digite um índice cadastral para consultar."
             return render_template("consulta.html", **contexto)
         try:
             g = buscar_por_indice(indice, EXTRAS.get("indice_cadastral"), EXTRAS.get("lote_ctm"))
         except IndiceCadastralError as e:
+            contexto["tipo_erro"] = "indice_invalido"
             contexto["erro"] = str(e)
             return render_template("consulta.html", **contexto)
     else:
         endereco = entrada.get("endereco", "").strip()
         contexto["endereco"] = endereco
         if not endereco:
+            contexto["tipo_erro"] = "endereco_vazio"
             contexto["erro"] = "Digite um endereço para consultar."
             return render_template("consulta.html", **contexto)
         try:
             g = endereco_para_latlon(endereco)
         except GeocodeError as e:
+            contexto["tipo_erro"] = "endereco_nao_encontrado"
             contexto["erro"] = str(e)
             return render_template("consulta.html", **contexto)
         # Resultado genérico (bairro/cidade) geraria ficha de um ponto arbitrário —
         # melhor recusar com clareza do que fingir precisão.
         if g.get("tipo") not in ("address", "street"):
+            contexto["tipo_erro"] = "endereco_generico"
             contexto["erro"] = (
                 f"Não encontramos um endereço específico para \"{endereco}\" — o resultado "
                 f"mais próximo foi \"{g['nome_encontrado']}\", genérico demais para localizar "

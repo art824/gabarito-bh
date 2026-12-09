@@ -26,7 +26,46 @@
   }
 
   /* ficha carregada = uma consulta bem-sucedida foi exibida */
-  if (document.getElementById("est-altura")) ga("consulta_visualizada");
+  /* Parâmetros anônimos da ficha: zona e bairro oficial (nunca o endereço), e se o CINDACTA / o desenho
+     ficaram indisponíveis. Lê o #ficha-meta (consulta.html). Alimenta as dimensões do GA4. */
+  if (document.getElementById("est-altura")) {
+    var _meta = document.getElementById("ficha-meta");
+    var _p = {};
+    if (_meta) {
+      _p.zona = _meta.getAttribute("data-zona") || "(sem zona)";
+      _p.bairro = _meta.getAttribute("data-bairro") || "(sem bairro)";
+      _p.cindacta = _meta.getAttribute("data-cindacta") || "ok";
+      _p.desenho = _meta.getAttribute("data-desenho") || "ok";
+    }
+    ga("consulta_visualizada", _p);
+    if (_p.cindacta === "indisponivel") ga("parte_indisponivel", { parte: "cindacta" });
+    if (_p.desenho === "indisponivel") ga("parte_indisponivel", { parte: "desenho" });
+  }
+
+  /* busca que falhou: a página de consulta mostra uma mensagem de erro (div.erro[data-tipo]). Registra o TIPO
+     (endereco_nao_encontrado, fora_de_bh, ...) e nunca o texto digitado. */
+  var _erroBusca = document.querySelector(".erro[data-tipo]");
+  if (_erroBusca) {
+    var _modoEl = document.querySelector("[name=modo]");
+    ga("busca_falhou", { tipo: _erroBusca.getAttribute("data-tipo"), modo: _modoEl ? _modoEl.value : "" });
+  }
+
+  /* erros de JavaScript (quebras que só acontecem no aparelho de alguém). No máximo 3 por página, sem repetir,
+     só arquivo:linha + mensagem curta; nunca conteúdo da página. */
+  (function () {
+    var enviados = {}, total = 0;
+    function reportar(msg, arq, lin) {
+      if (total >= 3) return;
+      msg = String(msg || "").slice(0, 100);
+      arq = String(arq || "").split("/").pop().split("?")[0].slice(0, 40);
+      var chave = msg + "|" + arq + "|" + lin;
+      if (enviados[chave]) return;
+      enviados[chave] = 1; total++;
+      ga("erro_js", { js_erro: msg, js_onde: arq + ":" + (lin || 0) });
+    }
+    window.addEventListener("error", function (e) { reportar(e.message, e.filename, e.lineno); });
+    window.addEventListener("unhandledrejection", function (e) { reportar("promessa: " + (e.reason && e.reason.message || e.reason), "", 0); });
+  })();
 
   /* primeiro uso do slider de altura nesta página */
   var _sliderGA = document.getElementById("est-altura");

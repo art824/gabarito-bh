@@ -6,7 +6,7 @@ assusta. Cada atalho abaixo é uma rota curta que redireciona para a página ini
 Quem recebe vê só "gabaritoarq.com.br/wa"; o GA4 recebe a origem completa. Nada muda no site em si.
 
 Como usar:
-  /wa  -> WhatsApp        /ig -> Instagram        /li -> LinkedIn        /x -> X (Twitter)
+  /wa  -> WhatsApp        /ig -> Instagram        /li -> LinkedIn        /x -> X (Twitter)        /em -> e-mail
 Para criar outro canal, acrescente uma linha em ATALHOS (nome da rota -> (source, medium)) e
 publique. Para trocar a campanha (ex.: nova divulgação em janeiro), mude CAMPANHA.
 
@@ -31,6 +31,7 @@ ATALHOS = {
     "ig": ("instagram", "social"),
     "li": ("linkedin", "social"),
     "x": ("x", "social"),
+    "em": ("email", "email"),
 }
 
 

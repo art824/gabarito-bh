@@ -92,11 +92,14 @@
   </div>
 
   {% if erro %}
-  <div class="erro">{{ erro }}</div>
+  <div class="erro" data-tipo="{{ tipo_erro or 'outro' }}">{{ erro }}</div>
   {% endif %}
 
   {% if resultado %}
   {% set ns = namespace(sec=0) %}
+  {# Dados anônimos para o Google Analytics (script.js lê em consulta_visualizada): só ZONA e BAIRRO oficial,
+     nunca o endereço nem o índice digitado. cindacta/desenho dizem se essas partes ficaram indisponíveis. #}
+  <div id="ficha-meta" hidden data-zona="{{ resultado.zoneamento.sigla if resultado.zoneamento else '' }}" data-bairro="{{ resultado.bairro_oficial or '' }}" data-cindacta="{{ 'ok' if cindacta and cindacta.disponivel else 'indisponivel' }}" data-desenho="{{ 'indisponivel' if estudo and estudo.anexo_indisponivel else 'ok' }}"></div>
   {# Fase 1: mapa do lote e dos vizinhos. Começa vazio e o script preenche
      (rota /consulta/mapa). Se o mapa falhar, ele some e a ficha não muda. #}
   <div class="carregando-overlay overlay-mapa" id="overlay-mapa" role="status">
