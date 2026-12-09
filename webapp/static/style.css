@@ -2041,6 +2041,8 @@ nav .links .nav-apoio:hover { text-decoration: underline; text-underline-offset:
   :root[data-tema="escuro"] .tema-toggle .ico-sol { display: inline; }
   /* blocos escuros: continuam escuros, com os valores originais de cor */
   :root[data-tema="escuro"] .faixa-escura,
+  :root[data-tema="escuro"] .calc-controles,
+  :root[data-tema="escuro"] .calc-perfil,
   :root[data-tema="escuro"] .mini-ficha,
   :root[data-tema="escuro"] .area-caixa {
     --papel: #F2EDE0; --papel-vivo: #FBF8F0; --tinta: #1A1A1A;
