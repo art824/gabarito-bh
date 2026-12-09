@@ -1722,13 +1722,15 @@ summary.grupo-k:focus-visible { outline: 2px solid var(--terra); outline-offset:
 .fc-itens {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 1px;
+  gap: 0; /* as linhas vêm só da borda direita/inferior de cada item (antes: gap + borda = linha dupla, clara e "3D") */
   background: rgba(242,237,224,.2);
   border-top: 1px solid rgba(242,237,224,.2);
   border-left: 1px solid rgba(242,237,224,.2);
 }
 .fc-item {
   background: var(--tinta);
+  appearance: none; -webkit-appearance: none; /* tira a borda "em relevo" padrão do botão (o contorno branco/cinza) */
+  border-top: 0; border-left: 0;
   border-right: 1px solid rgba(242,237,224,.2);
   border-bottom: 1px solid rgba(242,237,224,.2);
   padding: 14px 16px;

@@ -57,28 +57,39 @@
       <div class="fc-itens" id="fc-itens" role="tablist" aria-label="Itens da ficha"></div>
     </div>
     <ol class="so-leitor" aria-label="Itens da ficha">
-      <li><h3>Zoneamento</h3><p>Em qual zona da cidade o lote está. É ela que define o quanto e o quê a lei permite construir ali.</p></li>
-      <li><h3>ADEs incidentes</h3><p>Áreas com regras especiais (Pampulha, Santa Tereza, Av. do Contorno e outras) que mudam as regras gerais, inclusive quando várias se sobrepõem no mesmo lote.</p></li>
+      <li><h3>Zoneamento e ADEs</h3><p>Em qual zona da cidade o lote está e quais ADEs (Pampulha, Santa Tereza, Av. do Contorno e outras) incidem sobre ele. Quando várias se sobrepõem, a ficha mostra qual regra prevalece.</p></li>
+      <li><h3>Proteção cultural</h3><p>Se o lote tem tombamento, entorno de bem protegido ou outra proteção do patrimônio, que muda o que pode ser feito.</p></li>
       <li><h3>Potencial construtivo</h3><p>Quantos metros quadrados dá para construir em relação ao tamanho do terreno (coeficiente de aproveitamento) e quantas unidades cabem (quota).</p></li>
-      <li><h3>Afastamentos</h3><p>As distâncias mínimas que a construção precisa manter da rua e dos vizinhos, que mudam conforme a altura do prédio.</p></li>
-      <li><h3>Permeabilidade e ocupação</h3><p>Quanto do terreno precisa ficar livre para a água da chuva infiltrar, e quanto do chão pode ser coberto por construção.</p></li>
-      <li><h3>Dados oficiais do lote</h3><p>Área, testada, índice cadastral e infraestrutura da rua, direto do cadastro oficial da Prefeitura.</p></li>
-      <li><h3>Estudo interativo</h3><p>Um desenho do lote em escala: ao mudar a altura pretendida, os afastamentos e a área construível mudam na hora, e o estudo pode ser baixado em DXF.</p></li>
-      <li><h3>Transparência total</h3><p>Toda exceção que prevalece aparece escrita, e tudo que o sistema ainda não verifica vira alerta explícito.</p></li>
+      <li><h3>Afastamentos, ocupação e permeabilidade</h3><p>As distâncias mínimas da rua e dos vizinhos, que mudam com a altura do prédio, quanto do chão pode ser coberto e quanto precisa ficar livre para a chuva infiltrar.</p></li>
+      <li><h3>Altura máxima do CINDACTA</h3><p>O limite de altura da área de aproximação de aeródromos, consultado ao vivo na Prefeitura a cada busca.</p></li>
+      <li><h3>Dados oficiais do lote</h3><p>Área, testada, índice cadastral, bairro oficial, infraestrutura da rua e as construções existentes, direto dos cadastros da Prefeitura, com o mapa do lote.</p></li>
+      <li><h3>Estudo e arquivo para o CAD</h3><p>Um desenho do lote em escala: ao mudar a altura, os afastamentos e a área construível mudam na hora. O estudo sai em DXF, em camadas e em UTM real.</p></li>
+      <li><h3>Transparência total</h3><p>Toda exceção que prevalece aparece escrita, e tudo que o sistema ainda não verifica vira alerta explícito. Nada fica escondido.</p></li>
     </ol>
     <script type="application/json" id="dados-fc">[
-      {"t": "Zoneamento", "d": "Em qual \"zona\" da cidade o lote está — é ela que define o quanto e o quê a lei permite construir ali."},
-      {"t": "ADEs incidentes", "d": "Áreas com regras especiais (Pampulha, Santa Tereza, Av. do Contorno...) que mudam as regras gerais — inclusive quando várias se sobrepõem no mesmo lote."},
-      {"t": "Potencial construtivo", "d": "Quantos metros quadrados dá pra construir em relação ao tamanho do terreno (coeficiente de aproveitamento) e quantas unidades cabem (quota)."},
-      {"t": "Afastamentos", "d": "As distâncias mínimas que a construção precisa manter da rua e dos vizinhos — que mudam conforme a altura do prédio."},
-      {"t": "Permeabilidade e ocupação", "d": "Quanto do terreno precisa ficar livre pra água da chuva infiltrar, e quanto do chão pode ser coberto por construção."},
-      {"t": "Dados oficiais do lote", "d": "Área, testada, índice cadastral e infraestrutura da rua — direto do cadastro oficial da Prefeitura, sem você digitar nada."},
-      {"t": "Estudo interativo", "d": "Um desenho do seu lote em escala real: arrasta a altura pretendida e vê os afastamentos e a área construível mudarem na hora."},
+      {"t": "Zoneamento e ADEs", "d": "Em qual zona da cidade o lote está e quais ADEs (Pampulha, Santa Tereza, Av. do Contorno e outras) incidem sobre ele. Quando várias se sobrepõem, a ficha mostra qual regra prevalece."},
+      {"t": "Proteção cultural", "d": "Se o lote tem tombamento, entorno de bem protegido ou outra proteção do patrimônio, que muda o que pode ser feito."},
+      {"t": "Potencial construtivo", "d": "Quantos metros quadrados dá para construir em relação ao tamanho do terreno (coeficiente de aproveitamento) e quantas unidades cabem (quota)."},
+      {"t": "Afastamentos, ocupação e permeabilidade", "d": "As distâncias mínimas da rua e dos vizinhos, que mudam com a altura do prédio, quanto do chão pode ser coberto e quanto precisa ficar livre para a chuva infiltrar."},
+      {"t": "Altura máxima do CINDACTA", "d": "O limite de altura da área de aproximação de aeródromos, consultado ao vivo na Prefeitura a cada busca."},
+      {"t": "Dados oficiais do lote", "d": "Área, testada, índice cadastral, bairro oficial, infraestrutura da rua e as construções existentes, direto dos cadastros da Prefeitura, com o mapa do lote."},
+      {"t": "Estudo e arquivo para o CAD", "d": "Um desenho do lote em escala: ao mudar a altura, os afastamentos e a área construível mudam na hora. O estudo sai em DXF, em camadas e em UTM real."},
       {"t": "Transparência total", "d": "Toda exceção que prevalece aparece escrita, e tudo que o sistema ainda não verifica vira alerta explícito. Nada fica escondido."}
     ]</script>
 
     <div class="cta-meio">
       <a class="botao botao-claro" href="/consulta" data-ga="cta_consultar" data-ga-onde="home_a_ficha">Consultar um lote agora →</a>    </div>
+  </div>
+</section>
+
+<section class="faixa" id="baixar-cad">
+  <div class="container reveal">
+    <p class="rotulo-secao">Para o CAD</p>
+    <h2 class="titulo-secao">Baixe o lote em DXF, pronto para abrir no AutoCAD.</h2>
+    <p>Um arquivo .dxf com o contorno oficial do lote, o envelope construtivo, a projeção máxima, a faixa permeável e as construções existentes, cada um em uma camada. As coordenadas vêm em UTM real (SIRGAS 2000 / 23S), então o desenho entra na posição certa sobre o levantamento. Funciona no AutoCAD, Revit, SketchUp e na maioria dos programas de CAD. Grátis e sem cadastro.</p>
+    <div class="cta-meio">
+      <a class="botao" href="/baixar-lote-dxf-bh" data-ga="cta_dxf" data-ga-onde="home_baixar_cad">Ver o que vem no arquivo →</a>
+    </div>
   </div>
 </section>
 

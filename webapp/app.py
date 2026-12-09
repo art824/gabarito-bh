@@ -14,7 +14,7 @@ import sys
 import threading
 import time
 from collections import deque
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import urlencode
 
@@ -1385,6 +1385,60 @@ def reportar_geral():
         "mensagem": mensagem[:2000],
     })
     return jsonify({"ok": True})
+
+
+# ---------------------------------------------------------------------------
+# CONTAGEM PROPRIA (09/12/2026). Por que: o Google Analytics nao enxerga quem usa
+# bloqueador de anuncios. Aqui o SERVIDOR conta as paginas realmente servidas, para
+# comparar com o GA4: a diferenca e o que o bloqueador esconde.
+# Privacidade: guarda so TOTAIS por dia e por tipo. Nunca IP, nunca User-Agent, nunca
+# endereco ou lote. Robos conhecidos (User-Agent com bot/crawler/spider/monitor) nao contam.
+# Limite: os totais ficam na memoria e zeram a cada deploy/reinicio; cada contagem tambem sai
+# no log do Render como "[CONTAGEM] AAAA-MM-DD tipo", que e o historico duravel.
+# Ver os totais: /contagem?k=<valor da variavel CONTAGEM_CHAVE no Render>. Sem a variavel, a
+# rota responde 404. Apagar este bloco remove a funcionalidade sem afetar o resto.
+# ---------------------------------------------------------------------------
+_CONTAGEM: dict = {}
+_CONTAGEM_LOCK = threading.Lock()
+_RE_ROBO = re.compile(r"bot|crawl|spider|monitor|uptime|ping|preview|headless|python-requests|curl", re.I)
+
+
+def _contar(tipo: str) -> None:
+    dia = datetime.now(timezone(timedelta(hours=-3))).strftime("%Y-%m-%d")
+    with _CONTAGEM_LOCK:
+        _CONTAGEM[(dia, tipo)] = _CONTAGEM.get((dia, tipo), 0) + 1
+    print(f"[CONTAGEM] {dia} {tipo}", flush=True)
+
+
+@app.after_request
+def _contagem_propria(resp):
+    try:
+        if resp.status_code != 200 or _RE_ROBO.search(request.headers.get("User-Agent", "")):
+            return resp
+        p = request.path.rstrip("/") or "/"
+        if p == "/" and request.method == "GET":
+            _contar("home")
+        elif p == "/consulta" and (request.method == "POST" or request.args.get("indice")
+                                    or (request.args.get("lat") and request.args.get("lon"))):
+            _contar("consulta")
+        elif p == "/consulta/dxf":
+            _contar("dxf")
+    except Exception:  # a contagem nunca pode derrubar uma pagina
+        pass
+    return resp
+
+
+@app.route("/contagem", methods=["GET"])
+def contagem():
+    chave = os.environ.get("CONTAGEM_CHAVE", "")
+    if not chave or request.args.get("k") != chave:
+        from flask import abort
+        abort(404)
+    with _CONTAGEM_LOCK:
+        linhas = {f"{d} {t}": n for (d, t), n in sorted(_CONTAGEM.items())}
+    resp = jsonify({"desde_o_ultimo_reinicio": linhas})
+    resp.headers["X-Robots-Tag"] = "noindex"
+    return resp
 
 
 @app.route("/exemplos", methods=["GET"], strict_slashes=False)
