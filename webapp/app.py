@@ -1392,15 +1392,29 @@ def reportar_geral():
 # bloqueador de anuncios. Aqui o SERVIDOR conta as paginas realmente servidas, para
 # comparar com o GA4: a diferenca e o que o bloqueador esconde.
 # Privacidade: guarda so TOTAIS por dia e por tipo. Nunca IP, nunca User-Agent, nunca
-# endereco ou lote. Robos conhecidos (User-Agent com bot/crawler/spider/monitor) nao contam.
-# Limite: os totais ficam na memoria e zeram a cada deploy/reinicio; cada contagem tambem sai
-# no log do Render como "[CONTAGEM] AAAA-MM-DD tipo", que e o historico duravel.
+# endereco ou lote.
+# O QUE CONTA (so navegacao real, para a comparacao com o GA4 ser justa):
+#   - ignora robos que se declaram (bot, crawler, monitor, WhatsApp/Facebook preview...);
+#   - ignora requisicoes que nao sao navegacao (Sec-Fetch-Mode diferente de "navigate",
+#     ou cabecalho de prefetch/prerender): previsualizacao de link e fetch em segundo plano;
+#   - o que chega SEM cabecalho Sec-Fetch (robo de e-mail, scripts, navegador muito antigo)
+#     nao se mistura: vai para o tipo "incerto_<tipo>";
+#   - quem tem o cookie gab_interno (criado por /?interno=1, apagado por /?interno=0) vai
+#     para "interno_<tipo>": o dono se enxerga separado e fora da conta;
+#   - link com utm_medium=email vai para "<tipo>_email" (campanha de e-mail contada a parte).
+# Tipos: home, consulta, dxf. Conta "limpa" = linhas sem prefixo interno_/incerto_.
+# Persistencia: os totais ficam na memoria (zeram a cada deploy). Para nao perder historico,
+# um resumo do dia e enviado por e-mail (SMTP ja configurado para os relatos) na virada do
+# dia (America/Sao_Paulo) e ao encerrar o processo (rotulo "parcial"). Cada contagem tambem
+# sai no log do Render como "[CONTAGEM] AAAA-MM-DD tipo" (retencao curta).
 # Ver os totais: /contagem?k=<valor da variavel CONTAGEM_CHAVE no Render>. Sem a variavel, a
 # rota responde 404. Apagar este bloco remove a funcionalidade sem afetar o resto.
+# Premissa nao verificada: o Render roda 1 processo (512 MB nao comportam 2); com varios, cada
+# um teria sua propria contagem.
 # ---------------------------------------------------------------------------
 _CONTAGEM: dict = {}
 _CONTAGEM_LOCK = threading.Lock()
-_RE_ROBO = re.compile(r"bot|crawl|spider|monitor|uptime|ping|preview|headless|python-requests|curl", re.I)
+_RE_ROBO = re.compile(r"bot|crawl|spider|monitor|uptime|ping|preview|headless|python-requests|curl|whatsapp|facebookexternalhit|skype", re.I)
 
 
 def _contar(tipo: str) -> None:
@@ -1413,16 +1427,34 @@ def _contar(tipo: str) -> None:
 @app.after_request
 def _contagem_propria(resp):
     try:
+        # marca/desmarca o navegador do dono (so afeta a contagem do servidor)
+        if request.args.get("interno") == "1":
+            resp.set_cookie("gab_interno", "1", max_age=31536000, httponly=True, samesite="Lax", secure=True)
+        elif request.args.get("interno") == "0":
+            resp.delete_cookie("gab_interno")
         if resp.status_code != 200 or _RE_ROBO.search(request.headers.get("User-Agent", "")):
             return resp
+        h = request.headers
+        modo = h.get("Sec-Fetch-Mode")
+        if h.get("Sec-Purpose") or h.get("Purpose") or (modo and modo != "navigate"):
+            return resp  # prefetch/prerender/fetch em segundo plano: nao e a pessoa abrindo
         p = request.path.rstrip("/") or "/"
         if p == "/" and request.method == "GET":
-            _contar("home")
+            tipo = "home"
         elif p == "/consulta" and (request.method == "POST" or request.args.get("indice")
                                     or (request.args.get("lat") and request.args.get("lon"))):
-            _contar("consulta")
+            tipo = "consulta"
         elif p == "/consulta/dxf":
-            _contar("dxf")
+            tipo = "dxf"
+        else:
+            return resp
+        if request.args.get("utm_medium") == "email":
+            tipo += "_email"
+        if request.cookies.get("gab_interno") == "1" or request.args.get("interno") == "1":
+            tipo = "interno_" + tipo
+        elif not modo:
+            tipo = "incerto_" + tipo  # sem Sec-Fetch: pode ser robo de e-mail/script
+        _contar(tipo)
     except Exception:  # a contagem nunca pode derrubar uma pagina
         pass
     return resp
@@ -1439,6 +1471,54 @@ def contagem():
     resp = jsonify({"desde_o_ultimo_reinicio": linhas})
     resp.headers["X-Robots-Tag"] = "noindex"
     return resp
+
+
+def _hoje_brt() -> str:
+    return datetime.now(timezone(timedelta(hours=-3))).strftime("%Y-%m-%d")
+
+
+def _enviar_resumo(dia: str, rotulo: str) -> None:
+    """E-mail com os totais de `dia` (historico duravel). Nunca propaga erro."""
+    try:
+        remetente, senha = os.environ.get("SMTP_USER"), os.environ.get("SMTP_PASS")
+        with _CONTAGEM_LOCK:
+            linhas = {t: n for (d, t), n in sorted(_CONTAGEM.items()) if d == dia}
+        if not (remetente and senha and linhas):
+            return
+        import smtplib
+        from email.message import EmailMessage
+        msg = EmailMessage()
+        msg["Subject"] = f"[Gabarito] contagem {dia} ({rotulo})"
+        msg["From"] = remetente
+        msg["To"] = os.environ.get("RELATO_EMAIL") or remetente
+        msg.set_content(
+            "\n".join(f"{t}: {n}" for t, n in linhas.items())
+            + "\n\nLinhas sem prefixo = visitantes. interno_ = o dono. incerto_ = sem cabecalho "
+              "Sec-Fetch (robos/scripts). _email = veio de link de e-mail."
+            + "\nSe houve reinicio (deploy) no dia, some este e-mail com o(s) 'parcial' do mesmo dia.")
+        with smtplib.SMTP_SSL(os.environ.get("SMTP_HOST", "smtp.gmail.com"),
+                              int(os.environ.get("SMTP_PORT", "465")), timeout=10) as s:
+            s.login(remetente, senha)
+            s.send_message(msg)
+    except Exception as e:
+        print(f"[CONTAGEM][aviso] resumo nao enviado: {e}", flush=True)
+
+
+def _vigia_resumo() -> None:
+    import time
+    dia = _hoje_brt()
+    while True:
+        time.sleep(60)
+        agora = _hoje_brt()
+        if agora != dia:
+            _enviar_resumo(dia, "dia")
+            dia = agora
+
+
+if os.environ.get("SMTP_USER") and os.environ.get("SMTP_PASS"):
+    import atexit
+    threading.Thread(target=_vigia_resumo, daemon=True).start()
+    atexit.register(lambda: _enviar_resumo(_hoje_brt(), "parcial: processo encerrando"))
 
 
 @app.route("/exemplos", methods=["GET"], strict_slashes=False)
