@@ -1845,6 +1845,15 @@ summary.grupo-k:focus-visible { outline: 2px solid var(--terra); outline-offset:
 .faq-item > summary:focus-visible { outline: 2px solid var(--terra); outline-offset: 3px; }
 .faq-item > p { padding: 0 34px 20px 0; }
 
+/* FAQ dentro de faixa escura (a ordem das secoes alterna claro/escuro; a cor segue a posicao) */
+.faixa-escura .faq-item { border-bottom-color: rgba(242,237,224,.22); }
+.faixa-escura .faq-item:first-child { border-top-color: rgba(242,237,224,.22); }
+.faixa-escura .faq h3, .faixa-escura .faq p { color: var(--papel); }
+.faixa-escura .faq-item > summary::after { color: rgba(242,237,224,.6); }
+.faixa-escura .faq-item > summary:hover h3 { color: #E08D74; }
+.faixa-escura .faq a { color: #E08D74; }
+
+
 /* menu do topo: "Sobre" só em tela larga (no celular fica no rodapé); links não quebram linha */
 nav .links a { white-space: nowrap; }
 /* /consulta depois de rolar: some "A ficha", "Sobre" e "Consultar lote"; "Apoiar" e o tema vão para a esquerda */
