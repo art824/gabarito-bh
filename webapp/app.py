@@ -20,6 +20,7 @@ from urllib.parse import urlencode
 
 BASE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BASE / "engine"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # para "from atalhos import ..." valer de qualquer pasta de partida
 
 from flask import Flask, jsonify, render_template, request, Response
 import geopandas as gpd
@@ -1413,6 +1414,12 @@ def sobre():
 @app.route("/privacidade", methods=["GET"], strict_slashes=False)
 def privacidade():
     return render_template("privacidade.html")
+
+
+# Atalhos curtos de divulgação (/wa, /ig, /li, /x): redirecionam para a home com utm do GA4.
+# Lista, campanha e explicação em webapp/atalhos.py.
+from atalhos import registrar_atalhos
+registrar_atalhos(app)
 
 
 @app.route("/saude", methods=["GET"])
