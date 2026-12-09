@@ -1673,8 +1673,8 @@ summary.grupo-k:focus-visible { outline: 2px solid var(--terra); outline-offset:
 .prova-cta {
   margin-top: 36px; max-width: 640px;
   display: flex; align-items: center; gap: 22px;
-  padding: 18px 22px; border-left: 3px solid var(--terra);
-  background: var(--linha);
+  padding: 18px 22px; border: 1px solid var(--linha); border-left: 3px solid var(--terra);
+  background: var(--papel-vivo); /* era var(--linha) (cor de filete usada como fundo, destoava); agora igual aos outros cartoes */
 }
 .versus-prova {
   margin: 0; font-size: 14.5px; color: var(--tinta-2); flex: 1;
