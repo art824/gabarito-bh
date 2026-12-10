@@ -124,7 +124,7 @@ def registro_por_indice_cadastral(con, indice_normalizado: str):
     if con is None or not indice_normalizado:
         return None
     cur = con.execute(
-        "SELECT * FROM indice WHERE upper(regexp_replace(INDICE_CADASTRAL, '\\s+', '', 'g')) = ? LIMIT 1",
+        "SELECT * FROM indice WHERE upper(regexp_replace(INDICE_CADASTRAL, '[^0-9A-Za-z]', '', 'g')) = ? LIMIT 1",
         [indice_normalizado],
     )
     colunas = [d[0] for d in cur.description]

@@ -17,7 +17,8 @@ class IndiceCadastralError(Exception):
 
 
 def _normalizar(indice: str) -> str:
-    return re.sub(r"\s+", "", indice or "").upper()
+    # aceita o índice como vem do carnê ou do SIURBE: com espaço, ponto, hífen, barra
+    return re.sub(r"[^0-9A-Za-z]", "", indice or "").upper()
 
 
 def buscar_por_indice(indice: str, con_indice, con_lotes) -> dict:
@@ -35,7 +36,9 @@ def buscar_por_indice(indice: str, con_indice, con_lotes) -> dict:
     registro = registro_por_indice_cadastral(con_indice, alvo)
     if registro is None:
         raise IndiceCadastralError(
-            f"Índice cadastral '{indice}' não encontrado na base do IPTU."
+            f"Índice cadastral '{indice}' não encontrado na base do IPTU. "
+            "Confira o formato, que é parecido com 863004A004 0034 "
+            "(está no carnê do IPTU; espaço, ponto ou hífen tanto faz)."
         )
     nulotctm = registro["NULOTCTM"]
 

@@ -38,8 +38,9 @@
       _p.desenho = _meta.getAttribute("data-desenho") || "ok";
     }
     ga("consulta_visualizada", _p);
-    if (_p.cindacta === "indisponivel") ga("parte_indisponivel", { parte: "cindacta" });
-    if (_p.desenho === "indisponivel") ga("parte_indisponivel", { parte: "desenho" });
+    /* zona e bairro vão junto para cruzar a falha com o lugar no GA4 */
+    if (_p.cindacta === "indisponivel") ga("parte_indisponivel", { parte: "cindacta", zona: _p.zona, bairro: _p.bairro });
+    if (_p.desenho === "indisponivel") ga("parte_indisponivel", { parte: "desenho", zona: _p.zona, bairro: _p.bairro });
   }
 
   /* busca que falhou: a página de consulta mostra uma mensagem de erro (div.erro[data-tipo]). Registra o TIPO
