@@ -3,4 +3,5 @@ __pycache__/
 *.pyc
 data/geo/
 data/relatos_desenho.jsonl
+data/painel.sqlite
 dados_producao*.zip

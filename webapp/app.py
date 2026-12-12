@@ -1570,6 +1570,10 @@ def privacidade():
 from atalhos import registrar_atalhos
 registrar_atalhos(app)
 
+# Painel privado de uso (/painel): webapp/painel.py. Sem PAINEL_SENHA nem Supabase, não faz nada.
+import painel
+painel.registrar(app, _excedeu_limite)
+
 
 @app.route("/saude", methods=["GET"])
 def saude():

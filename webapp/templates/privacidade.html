@@ -22,7 +22,10 @@
       <li><b>Estatísticas de uso.</b> Usamos o Google Analytics para saber quantas pessoas usam o site, de que cidade (aproximada), em que tipo de aparelho e quanto tempo ficam. Isso usa cookies de análise e não identifica você pelo nome.</li>
       <li><b>Relatos de erro.</b> Se você usar o botão "Reportar um erro", guardamos o texto que escrever e o contato, se quiser informá-lo. Usamos só para corrigir o problema e, se você pediu, responder.</li>
       <li><b>O mapa da ficha.</b> O fundo do mapa (ruas e quadras) é baixado pelo seu navegador do OpenFreeMap, e a biblioteca que desenha o mapa (MapLibre) vem do nosso próprio site. Como em qualquer imagem carregada de outro site, o OpenFreeMap recebe o seu endereço de internet (IP), mas não o endereço que você digitou. O contorno do lote vem do nosso servidor.</li>
-      <li><b>Contagem própria de acessos.</b> Nosso servidor também conta, por dia, quantas vezes a página inicial foi aberta, quantas consultas foram feitas e quantos arquivos DXF foram baixados. Guardamos apenas esses totais: nenhum endereço IP, aparelho, lote consultado ou dado que identifique você. Serve para termos um número confiável mesmo quando o bloqueador de anúncios impede a análise do Google.</li>
+      <li><b>Contagem própria de acessos.</b> Nosso servidor também conta, por dia, quantas vezes a página inicial foi aberta, quantas consultas foram feitas e quantos arquivos DXF foram baixados. Nessa contagem guardamos apenas esses totais: nenhum endereço IP, aparelho, lote consultado ou dado que identifique você. Serve para termos um número confiável mesmo quando o bloqueador de anúncios impede a análise do Google.</li>
+      {% if painel_ativo %}
+      <li><b>Registro anônimo das consultas.</b> Para saber onde o site é usado e onde ele falha, guardamos de cada consulta: data e hora, bairro, zona, um ponto arredondado a cerca de 1 km, se foi por endereço ou índice, se foi no celular ou no computador e o que não funcionou. Não guardamos IP, o endereço digitado, o índice cadastral nem o lote. Esses registros ficam no Supabase.</li>
+      {% endif %}
       <li><b>Preferências neste aparelho.</b> Guardamos no seu próprio navegador (não no nosso servidor) a sua escolha de tema claro ou escuro e se você já fechou o aviso de apoio ao projeto. O aviso registra no Google Analytics apenas que foi aberto ou fechado.</li>
       <li><b>Registros técnicos da hospedagem.</b> Os serviços que mantêm o site no ar (Render e Cloudflare) registram acessos, incluindo o endereço de internet (IP) e a página acessada. Isso é padrão de qualquer site e fica sob controle deles.</li>
     </ul>
@@ -34,12 +37,12 @@
     </ul>
 
     <h3>Com quem os dados passam</h3>
-    <p>Google (estatísticas), Mapbox (conversão de endereço em coordenada), OpenFreeMap (fundo do mapa), Render e Cloudflare (hospedagem). Os dados do lote vêm de bases públicas da Prefeitura de Belo Horizonte e não são dados pessoais seus.</p>
+    <p>Google (estatísticas), Mapbox (conversão de endereço em coordenada), OpenFreeMap (fundo do mapa), Render e Cloudflare (hospedagem){% if painel_ativo %}, Supabase (registro anônimo das consultas){% endif %}. Os dados do lote vêm de bases públicas da Prefeitura de Belo Horizonte e não são dados pessoais seus.</p>
 
     <h3>Seus direitos</h3>
     <p>Você pode pedir acesso, correção ou exclusão dos dados que tenhamos sobre você (por exemplo, um relato com o seu contato) escrevendo para o e-mail acima. Para não ser contado nas estatísticas, você pode bloquear cookies de análise no seu navegador.</p>
 
-    <p class="sub" style="margin-top:28px">Última atualização: 04/11/2026. Se algo mudar, esta página muda junto.</p>
+    <p class="sub" style="margin-top:28px">Última atualização: 12/12/2026. Se algo mudar, esta página muda junto.</p>
     <p style="margin-top:20px"><a class="botao" href="/">Voltar ao início</a></p>
   </div>
 </div>

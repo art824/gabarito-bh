@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Painel — Gabarito</title>
+<link rel="stylesheet" href="{{ asset('fonts.css') }}">
+<link rel="stylesheet" href="{{ asset('vendor/maplibre-gl.css') }}">
+<style>
+  :root { --papel:#F2EDE0; --cartao:#FBF8F0; --tinta:#14202C; --cinza:#6B6A62; --linha:#DCD5C2; --terra:#B0402C; --ambar:#C58A1C; }
+  @media (prefers-color-scheme: dark) { :root { --papel:#0F1720; --cartao:#17222E; --tinta:#F2EDE0; --cinza:#9AA3AC; --linha:#2B3846; --terra:#E0745C; --ambar:#E0AC4A; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--papel); color:var(--tinta); font:14px/1.45 Archivo, system-ui, sans-serif; }
+  main { max-width:1180px; margin:0 auto; padding:24px 20px 60px; }
+  header { display:flex; flex-wrap:wrap; gap:12px; align-items:baseline; justify-content:space-between; margin-bottom:20px; }
+  h1 { font:700 28px/1.1 Fraunces, Georgia, serif; margin:0; }
+  h2 { font-size:12px; letter-spacing:.12em; text-transform:uppercase; color:var(--cinza); margin:0 0 14px; }
+  .sub { color:var(--cinza); margin:0; }
+  .periodos { display:flex; gap:6px; flex-wrap:wrap; }
+  button, .periodos a { font:inherit; padding:8px 14px; border:1px solid var(--linha); background:var(--cartao); color:var(--tinta); cursor:pointer; text-decoration:none; }
+  button.ativo { background:var(--tinta); color:var(--papel); border-color:var(--tinta); }
+  .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:14px; margin-bottom:14px; }
+  .grade { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(440px,100%),1fr)); gap:14px; }
+  .cartao { background:var(--cartao); border:1px solid var(--linha); padding:18px; min-width:0; }
+  .kpi b { display:block; font:700 30px/1.1 Fraunces, Georgia, serif; }
+  .kpi span { color:var(--cinza); }
+  .larga { grid-column:1 / -1; }
+  #mapa { height:420px; }
+  .rolagem { max-height:420px; overflow:auto; }
+  table { width:100%; border-collapse:collapse; }
+  th, td { text-align:left; padding:6px 8px 6px 0; border-bottom:1px solid var(--linha); white-space:nowrap; }
+  th { font-size:12px; color:var(--cinza); font-weight:500; position:sticky; top:0; background:var(--cartao); }
+  td.n, th.n { text-align:right; font-variant-numeric:tabular-nums; }
+  tbody tr.clic { cursor:pointer; }
+  tr.sel td { color:var(--terra); font-weight:600; }
+  .barra { height:4px; background:var(--terra); margin-top:3px; }
+  .colunas { display:flex; align-items:flex-end; gap:2px; height:130px; }
+  .colunas div { flex:1; background:var(--tinta); min-height:1px; opacity:.85; }
+  .eixo { display:flex; justify-content:space-between; color:var(--cinza); font-size:12px; margin-top:6px; }
+  .aviso { border-left:4px solid var(--ambar); padding:10px 14px; background:var(--cartao); margin:0 0 14px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div><h1>Painel do Gabarito</h1><p class="sub" id="status">Carregando…</p></div>
+    <nav class="periodos" id="periodos">
+      <button data-d="1">Hoje</button><button data-d="7">7 dias</button><button data-d="30">30 dias</button><button data-d="3650">Tudo</button>
+      <a id="csv" href="/painel/csv?dias=7">Baixar CSV</a>
+    </nav>
+  </header>
+  <p class="aviso" id="aviso" hidden></p>
+  <p class="aviso" id="filtro" hidden></p>
+  <section class="kpis" id="kpis"></section>
+  <section class="grade">
+    <div class="cartao larga"><h2>Onde estão consultando</h2><div id="mapa"></div></div>
+    <div class="cartao"><h2>Bairros (clique para filtrar)</h2><div class="rolagem"><table id="bairros"></table></div></div>
+    <div class="cartao"><h2>Zonas</h2><div class="rolagem"><table id="zonas"></table></div></div>
+    <div class="cartao"><h2>Por dia</h2><div class="colunas" id="dias"></div><div class="eixo" id="dias-eixo"></div></div>
+    <div class="cartao"><h2>Por hora do dia</h2><div class="colunas" id="horas"></div><div class="eixo"><span>0h</span><span>12h</span><span>23h</span></div></div>
+    <div class="cartao larga"><h2>Buscas que não deram em ficha</h2><table id="erros"></table></div>
+    <div class="cartao larga"><h2>Últimas consultas</h2><div class="rolagem"><table id="ultimas"></table></div></div>
+  </section>
+</main>
+<script src="{{ asset('vendor/maplibre-gl.js') }}"></script>
+<script>
+(function () {
+  var dias = 7, linhas = [], bairro = null, mapa = null, marcas = [];
+  var NOMES = { endereco_nao_encontrado: "Endereço não encontrado", endereco_generico: "Endereço vago (só bairro ou cidade)",
+    indice_invalido: "Índice não encontrado", indice_vazio: "Índice em branco", endereco_vazio: "Endereço em branco",
+    link_invalido: "Link quebrado", fora_de_bh: "Fora de BH" };
+  function el(tag, texto, classe) { var e = document.createElement(tag); if (texto != null) e.textContent = texto; if (classe) e.className = classe; return e; }
+  function $(id) { return document.getElementById(id); }
+  function quando(ts) { return new Date(ts).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }); }
+  function diaDe(ts) { return new Date(ts).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit" }); }
+  function horaDe(ts) { return Number(new Date(ts).toLocaleString("en-US", { timeZone: "America/Sao_Paulo", hour: "2-digit", hourCycle: "h23" })); }
+  function pct(a, b) { return b ? Math.round(a * 100 / b) + "%" : "–"; }
+
+  function tabela(id, cabecalho, corpo, aoClicar) {
+    var t = $(id); t.textContent = "";
+    var tr = el("tr"); cabecalho.forEach(function (c, i) { tr.appendChild(el("th", c, i && typeof (corpo[0] || [])[i] === "number" ? "n" : "")); });
+    var h = el("thead"); h.appendChild(tr); t.appendChild(h);
+    var b = el("tbody");
+    corpo.forEach(function (l) {
+      var r = el("tr");
+      l.forEach(function (v) { r.appendChild(el("td", v == null ? "–" : v, typeof v === "number" ? "n" : "")); });
+      if (aoClicar) { r.className = "clic" + (l[0] === bairro ? " sel" : ""); r.onclick = function () { aoClicar(l[0]); }; }
+      b.appendChild(r);
+    });
+    if (!corpo.length) { var v = el("tr"), c = el("td", "Nada neste período."); c.colSpan = cabecalho.length; v.appendChild(c); b.appendChild(v); }
+    t.appendChild(b);
+  }
+  function agrupar(lista, campo) {
+    var m = new Map();
+    lista.forEach(function (x) {
+      var k = x[campo] || "(não identificado)", g = m.get(k) || { n: 0, cin: 0, des: 0 };
+      g.n++; if (x.cindacta_falhou) g.cin++; if (x.desenho_falhou) g.des++; m.set(k, g);
+    });
+    return Array.from(m).sort(function (a, b) { return b[1].n - a[1].n; });
+  }
+  function colunas(id, valores, rotulos) {
+    var max = Math.max.apply(null, valores.concat(1)), c = $(id); c.textContent = "";
+    valores.forEach(function (v, i) { var d = el("div"); d.style.height = (v / max * 100) + "%"; d.title = rotulos[i] + ": " + v; c.appendChild(d); });
+  }
+
+  function desenharMapa(consultas) {
+    if (!window.maplibregl) { $("mapa").textContent = "Mapa indisponível."; return; }
+    if (!mapa) {
+      mapa = new maplibregl.Map({ container: "mapa", style: "https://tiles.openfreemap.org/styles/positron", center: [-43.95, -19.92], zoom: 10.6, attributionControl: true });
+      mapa.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
+    }
+    marcas.forEach(function (m) { m.remove(); }); marcas = [];
+    var pontos = new Map();
+    consultas.forEach(function (x) {
+      if (x.lat == null || x.lon == null) return;
+      var k = x.lat + "," + x.lon, p = pontos.get(k) || { lat: Number(x.lat), lon: Number(x.lon), n: 0, falhas: 0, nomes: new Set() };
+      p.n++; if (x.cindacta_falhou || x.desenho_falhou) p.falhas++; if (x.bairro) p.nomes.add(x.bairro); pontos.set(k, p);
+    });
+    pontos.forEach(function (p) {
+      var d = el("div"), t = Math.min(12 + Math.sqrt(p.n) * 8, 56);
+      d.style.cssText = "width:" + t + "px;height:" + t + "px;border-radius:50%;opacity:.75;border:2px solid #fff;background:" + (p.falhas * 2 >= p.n ? "#C58A1C" : "#B0402C");
+      var texto = (Array.from(p.nomes).join(", ") || "Sem bairro") + ": " + p.n + " consulta(s), " + p.falhas + " com falha";
+      d.title = texto;
+      marcas.push(new maplibregl.Marker({ element: d }).setLngLat([p.lon, p.lat]).setPopup(new maplibregl.Popup({ offset: 12 }).setText(texto)).addTo(mapa));
+    });
+  }
+
+  function desenhar() {
+    var base = bairro ? linhas.filter(function (x) { return (x.bairro || "(não identificado)") === bairro; }) : linhas;
+    var cons = base.filter(function (x) { return x.tipo === "consulta"; });
+    var erros = linhas.filter(function (x) { return x.tipo === "erro"; });
+    var dxf = linhas.filter(function (x) { return x.tipo === "dxf"; });
+    var cin = cons.filter(function (x) { return x.cindacta_falhou; }).length;
+    var des = cons.filter(function (x) { return x.desenho_falhou; }).length;
+    var cel = cons.filter(function (x) { return x.dispositivo === "celular"; }).length;
+    $("filtro").hidden = !bairro;
+    $("filtro").textContent = bairro ? "Filtrado em " + bairro + ". Clique de novo no bairro para tirar. DXF e buscas sem ficha não têm bairro e mostram a cidade toda." : "";
+    var k = $("kpis"); k.textContent = "";
+    [[cons.length, "consultas"], [new Set(cons.map(function (x) { return x.bairro; }).filter(Boolean)).size, "bairros"],
+     [dxf.length, "DXF baixados"], [pct(cel, cons.length), "no celular"], [pct(cin, cons.length), "sem altura do CINDACTA"],
+     [pct(des, cons.length), "sem desenho do lote"], [erros.length, "buscas sem ficha"]].forEach(function (p) {
+      var d = el("div", null, "cartao kpi"); d.appendChild(el("b", p[0])); d.appendChild(el("span", p[1])); k.appendChild(d);
+    });
+    var todas = linhas.filter(function (x) { return x.tipo === "consulta"; });
+    function corpo(g) { return g.map(function (p) { return [p[0], p[1].n, pct(p[1].cin, p[1].n), pct(p[1].des, p[1].n)]; }); }
+    var cab = ["Consultas", "Sem CINDACTA", "Sem desenho"];
+    tabela("bairros", ["Bairro"].concat(cab), corpo(agrupar(todas, "bairro")), function (b) { bairro = bairro === b ? null : b; desenhar(); });
+    tabela("zonas", ["Zona"].concat(cab), corpo(agrupar(cons, "zona")));
+    var porDia = new Map();
+    cons.slice().reverse().forEach(function (x) { var d = diaDe(x.ts); porDia.set(d, (porDia.get(d) || 0) + 1); });
+    var rot = Array.from(porDia.keys());
+    colunas("dias", Array.from(porDia.values()), rot);
+    var eixo = $("dias-eixo"); eixo.textContent = ""; eixo.appendChild(el("span", rot[0] || "")); eixo.appendChild(el("span", rot.length > 1 ? rot[rot.length - 1] : ""));
+    var h = []; for (var i = 0; i < 24; i++) h.push(0);
+    cons.forEach(function (x) { h[horaDe(x.ts)]++; });
+    colunas("horas", h, h.map(function (_, i) { return i + "h"; }));
+    var ge = agrupar(erros, "erro");
+    tabela("erros", ["Motivo", "Vezes"], ge.map(function (p) { return [NOMES[p[0]] || p[0], p[1].n]; }));
+    tabela("ultimas", ["Quando", "Bairro", "Zona", "Busca por", "Aparelho", "Falhou"], cons.slice(0, 100).map(function (x) {
+      var f = [x.cindacta_falhou ? "CINDACTA" : null, x.desenho_falhou ? "desenho" : null].filter(Boolean).join(", ");
+      return [quando(x.ts), x.bairro, x.zona, x.modo === "indice" ? "índice" : "endereço", x.dispositivo, f || ""];
+    }));
+    desenharMapa(cons);
+  }
+
+  function buscar() {
+    var pedido = dias;
+    fetch("/painel/dados?dias=" + pedido, { credentials: "same-origin" }).then(function (r) { return r.json(); }).then(function (d) {
+      if (pedido !== dias) return;
+      if (d.erro) { $("status").textContent = d.erro; return; }
+      linhas = d.linhas;
+      $("aviso").hidden = d.banco === "supabase" && !d.cortado;
+      $("aviso").textContent = d.cortado ? "Período grande demais: mostrando só os registros mais novos."
+        : "Sem banco configurado: os dados ficam num arquivo temporário e somem a cada atualização do site.";
+      $("status").textContent = "Atualizado às " + new Date().toLocaleTimeString("pt-BR") + " · atualiza sozinho a cada 20 s";
+      desenhar();
+    }).catch(function () { $("status").textContent = "Sem conexão. Tentando de novo…"; });
+  }
+  function escolher(d) {
+    dias = d; bairro = null;
+    document.querySelectorAll("#periodos button").forEach(function (b) { b.classList.toggle("ativo", Number(b.dataset.d) === d); });
+    $("csv").href = "/painel/csv?dias=" + d;
+    buscar();
+  }
+  document.querySelectorAll("#periodos button").forEach(function (b) { b.onclick = function () { escolher(Number(b.dataset.d)); }; });
+  escolher(7);
+  setInterval(function () { if (!document.hidden) buscar(); }, 20000);
+})();
+</script>
+</body>
+</html>
