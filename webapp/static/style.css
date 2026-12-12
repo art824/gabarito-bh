@@ -156,6 +156,8 @@ nav .links a.destaque:hover {
   padding: 18px 18px 12px;
 }
 .prancha-hero svg { display: block; width: 100%; height: auto; }
+/* tela larga e baixa (notebook): o mapa encolhe para o cartao caber inteiro na primeira tela */
+@media (min-width: 901px) { .prancha-hero svg { max-height: max(320px, calc(100vh - 250px)); } }
 .prancha-hero .legenda {
   display: flex; justify-content: space-between;
   border-top: 1px solid var(--linha);

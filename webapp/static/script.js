@@ -104,8 +104,12 @@
 
       mfBairro.textContent = p.nome;
       mfDados.textContent = p.sigla + " · CA MÁX " + p.ca;
-      miniFicha.style.left = (p.x / VB_W * 100) + "%";
-      miniFicha.style.top = (p.y / VB_H * 100) + "%";
+      /* com o mapa limitado em altura o desenho fica centrado, com sobra dos lados:
+         a mini-ficha segue o ponto dentro do desenho, não da caixa */
+      var svg = ping.ownerSVGElement, w = svg.clientWidth, h = svg.clientHeight;
+      var esc = Math.min(w / VB_W, h / VB_H);
+      miniFicha.style.left = ((w - VB_W * esc) / 2 + p.x * esc) + "px";
+      miniFicha.style.top = ((h - VB_H * esc) / 2 + p.y * esc) + "px";
       miniFicha.classList.toggle("abaixo", p.y < 110);
     }
 
