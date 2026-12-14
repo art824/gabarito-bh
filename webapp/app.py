@@ -1041,7 +1041,8 @@ def _calcular_desenho(lat: float, lon: float, altura: float, res: dict | None = 
         "contorno": poligono_para_coords(poly_d),
         "testadas": [{"rua": t["rua"], "comprimento_m": t["comprimento_m"],
                       "classificacao": t.get("classificacao"),
-                      "indices_arestas": t["indices_arestas"]} for t in testadas],
+                      "indices_arestas": t["indices_arestas"],
+                      "estimada": bool(t.get("estimada"))} for t in testadas],
         "area_total": round(poly_d.area, 1),
         # construção existente (voo de 2015) no MESMO referencial do desenho; não
         # muda com a altura, então as chamadas do slider não pagam essa leitura

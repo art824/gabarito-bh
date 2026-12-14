@@ -2298,3 +2298,5 @@ html { scrollbar-width: thin; scrollbar-color: var(--linha, #C9C2B0) var(--papel
   border: 2.5px solid var(--linha); border-top-color: var(--terra); border-radius: 50%;
   animation: carregando-girar .7s linear infinite;
 }
+
+.frente-estimada { font-size: 13px; line-height: 1.45; margin: 10px 0 0; opacity: .8; }

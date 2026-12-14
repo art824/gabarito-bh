@@ -42,6 +42,8 @@ CRS_DADOS = "EPSG:31983"
 LIMIAR_LOTE_M = 20
 # distância máx. (m) de uma aresta do lote a uma via p/ contar como testada
 LIMIAR_CONFRONTO_M = 15
+# só quando NENHUMA aresta passa no limiar acima (avenida larga: o eixo fica longe do lote)
+LIMIAR_AMPLIADO_M = 35
 
 # ADEs cujas exceções dependem de setor interno que ainda não temos mapeado
 ADES_COM_SETOR = {
@@ -164,15 +166,13 @@ def calcular_testadas(poly, via, limiar_confronto_m: float = LIMIAR_CONFRONTO_M)
     440k trechos."""
     coords = list(poly.exterior.coords)
     via_prox = via[via.distance(poly) < limiar_confronto_m + 10]
-    if via_prox.empty:
-        return {"testadas": [], "geometria_complexa": False}
 
     from shapely.geometry import LineString
     grupos = {}  # nome -> {comprimento_m, via (row), indices_arestas}
     for i in range(len(coords) - 1):
         p0, p1 = coords[i], coords[i + 1]
         seg = LineString([p0, p1])
-        if seg.length < 0.3:
+        if seg.length < 0.3 or via_prox.empty:
             continue
         meio = seg.interpolate(0.5, normalized=True)
         dists = via_prox.distance(meio)
@@ -189,16 +189,64 @@ def calcular_testadas(poly, via, limiar_confronto_m: float = LIMIAR_CONFRONTO_M)
         grupos[nome]["comprimento_m"] += seg.length
         grupos[nome]["indices_arestas"].append(i)
 
+    estimada = False
+    if not grupos:
+        grupos = _frente_estimada(poly, via)
+        estimada = bool(grupos)
+
     testadas = [
         {
             "rua": nome, "comprimento_m": round(g["comprimento_m"], 1),
             "classificacao": g["via"].get("CLASSIFICA"),
             "faixa_largura": g["via"].get("DESCRICAO_"),
             "indices_arestas": g["indices_arestas"],
+            **({"estimada": True} if estimada else {}),
         }
         for nome, g in sorted(grupos.items(), key=lambda x: -x[1]["comprimento_m"])
     ]
     return {"testadas": testadas, "geometria_complexa": len(testadas) > 2}
+
+
+def _frente_estimada(poly, via, limiar_m: float = LIMIAR_AMPLIADO_M) -> dict:
+    """Segunda tentativa, só para lote sem nenhuma testada: procura UMA rua mais longe,
+    exigindo que a aresta esteja voltada para ela (paralela, do lado de fora e sem o
+    caminho até o eixo atravessar o próprio lote). Na dúvida devolve vazio.
+    `poly` precisa estar no sentido anti-horário."""
+    from shapely.geometry import LineString
+    from shapely.ops import nearest_points
+
+    via_prox = via[via.distance(poly) < limiar_m]
+    if via_prox.empty:
+        return {}
+    coords = list(poly.exterior.coords)
+    candidatas = []  # (distância, nome, comprimento, via, índice da aresta)
+    for i in range(len(coords) - 1):
+        p0, p1 = coords[i], coords[i + 1]
+        seg = LineString([p0, p1])
+        if seg.length < 0.3:
+            continue
+        meio = seg.interpolate(0.5, normalized=True)
+        dists = via_prox.distance(meio)
+        idx = dists.idxmin()
+        dist = dists.loc[idx]
+        if dist >= limiar_m or dist == 0:
+            continue
+        v = via_prox.loc[idx]
+        dx, dy = p1[0] - p0[0], p1[1] - p0[1]
+        if not _paralela_o_bastante(dx, dy, seg.length, v.geometry, meio, limiar_cos=0.8):
+            continue
+        alvo = nearest_points(meio, v.geometry)[1]
+        # normal externa de um polígono anti-horário: (dy, -dx)
+        cos_fora = (dy * (alvo.x - meio.x) - dx * (alvo.y - meio.y)) / (seg.length * dist)
+        if cos_fora < 0.7 or LineString([meio, alvo]).intersection(poly).length > 0.5:
+            continue
+        candidatas.append((dist, f"{v['TP_LOG']} {v['NO_LOG']}", seg.length, v, i))
+    if not candidatas:
+        return {}
+    menor, nome, *_ = min(candidatas, key=lambda c: c[0])
+    mesma = [c for c in candidatas if c[1] == nome and c[0] <= menor + 4]
+    return {nome: {"comprimento_m": sum(c[2] for c in mesma), "via": mesma[0][3],
+                   "indices_arestas": [c[4] for c in mesma]}}
 
 
 # Tabela 11 do Anexo XII: TP mínima -> TO máxima

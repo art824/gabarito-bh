@@ -747,6 +747,10 @@
           </div>
         </div>
 
+        {% if desenho.testadas and desenho.testadas[0].estimada %}
+        <p class="frente-estimada">Rua de frente estimada: <b>{{ desenho.testadas[0].rua }}</b>. O eixo dela fica mais longe do lote que o usual, então confira se é essa a frente antes de usar testada e afastamentos.</p>
+        {% endif %}
+
         <div class="barra-camadas">
           {% if desenho.existente %}
           <label class="chave"><input type="checkbox" id="cam-existente" checked><i></i><span>Construção existente</span></label>
