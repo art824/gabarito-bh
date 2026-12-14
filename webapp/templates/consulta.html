@@ -99,7 +99,7 @@
   {% set ns = namespace(sec=0) %}
   {# Dados anônimos para o Google Analytics (script.js lê em consulta_visualizada): só ZONA e BAIRRO oficial,
      nunca o endereço nem o índice digitado. cindacta/desenho dizem se essas partes ficaram indisponíveis. #}
-  <div id="ficha-meta" hidden data-zona="{{ resultado.zoneamento.sigla if resultado.zoneamento else '' }}" data-bairro="{{ resultado.bairro_oficial or '' }}" data-cindacta="{{ 'ok' if cindacta and cindacta.disponivel else 'indisponivel' }}" data-desenho="{{ 'indisponivel' if estudo and estudo.anexo_indisponivel else 'ok' }}"></div>
+  <div id="ficha-meta" hidden data-zona="{{ resultado.zoneamento.sigla if resultado.zoneamento else '' }}" data-bairro="{{ resultado.bairro_oficial or '' }}" data-cindacta="{{ 'ok' if cindacta and cindacta.disponivel else 'indisponivel' }}" data-desenho="{{ 'indisponivel' if desenho and desenho.sem_afastamentos else 'ok' }}"></div>
   {# Fase 1: mapa do lote e dos vizinhos. Começa vazio e o script preenche
      (rota /consulta/mapa). Se o mapa falhar, ele some e a ficha não muda. #}
   <div class="carregando-overlay overlay-mapa" id="overlay-mapa" role="status">
@@ -113,9 +113,9 @@
     {# mesmo arquivo do botão do estudo, na altura inicial (o script acompanha o controle de altura). Sem desenho calculado
        (lote complexo), o arquivo leva só o contorno oficial do lote. #}
     <a id="baixar-dxf-mapa" class="mapa-dxf" download
-       href="/consulta/dxf?lat={{ resultado.entrada.lat }}&amp;lon={{ resultado.entrada.lon }}{% if estudo and estudo.desenho_inicial %}&amp;altura={{ estudo.desenho_inicial.altura_usada }}{% endif %}{% if identificacao and identificacao.indice_cadastral %}&amp;indice={{ identificacao.indice_cadastral|urlencode }}{% endif %}"
+       href="/consulta/dxf?lat={{ resultado.entrada.lat }}&amp;lon={{ resultado.entrada.lon }}&amp;altura=9{% if identificacao and identificacao.indice_cadastral %}&amp;indice={{ identificacao.indice_cadastral|urlencode }}{% endif %}"
        {% if identificacao and identificacao.indice_cadastral %}data-indice="{{ identificacao.indice_cadastral }}"{% endif %}
-       {% if not (estudo and estudo.desenho_inicial) %}data-so-contorno="1"{% endif %}
+       {% if not desenho or desenho.sem_afastamentos %}data-so-contorno="1"{% endif %}
        title="Contorno do lote, envelope e projeção, em UTM (SIRGAS 2000 / 23S)">
       <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M12 3v11m0 0l-4-4m4 4l4-4M5 19h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
       Baixar CAD (.dxf)
@@ -605,12 +605,12 @@
           </div>
 
           {% if not potencial.area %}
-          <p class="pot-nota-area">Lote não identificado no cadastro — os m² dependem da área; use o estudo interativo abaixo para informá-la.</p>
+          <p class="pot-nota-area">Lote não identificado no cadastro — os m² dependem da área; confira a área no registro do imóvel.</p>
           {% endif %}
         </div>
       </div>
 
-      <p class="pot-aviso">Potencial teórico pelo coeficiente da zona{% if potencial.area %} e pela área do lote{% endif %}. O que cabe de fato depende de afastamentos, permeabilidade e altura — veja no estudo interativo abaixo.</p>
+      <p class="pot-aviso">Potencial teórico pelo coeficiente da zona{% if potencial.area %} e pela área do lote{% endif %}. O que cabe de fato depende de afastamentos, permeabilidade e altura — veja no estudo interativo, na planta do lote abaixo.</p>
       </div>
 
       {% call fontes() %}
@@ -633,44 +633,17 @@
     </section>
     {% endif %}
 
-    {% if estudo %}
+    {% macro br(v) %}{{ ('%g'|format(v))|replace('.', ',') }}{% endmacro %}
+    {% if desenho %}
     {% set ns.sec = ns.sec + 1 %}
     <section class="fsec fsec-estudo" id="anexo-interativo">
       <header class="fsec-cab">
         <span class="num">0{{ ns.sec }}</span>
-        <h3>Estudo interativo</h3>
-        <span class="selo-beta mono" title="Recurso em desenvolvimento — pode conter imprecisões">BETA</span>
+        <h3>Planta do lote</h3>
         <span class="fonte mono">Desenho em escala real</span>
       </header>
 
-      <!-- só aparece no celular (CSS): o estudo interativo precisa de tela grande -->
-      <div class="estudo-so-pc" id="estudo-so-pc">
-        <p class="estudo-so-pc-titulo">Estudo interativo só no computador</p>
-        <p>O desenho do lote em escala e o controle de altura precisam de uma tela grande, e no celular ficam apertados demais para confiar. Os dados desta ficha continuam todos aqui. Para simular a altura do prédio, abra esta ficha em um computador{% if permalink %} (use o botão <b>Copiar link desta ficha</b>, no topo, para mandar o endereço para lá){% endif %}.</p>
-      </div>
-
-      <div class="estudo-envelope" id="estudo-envelope">
-
-      <!-- véu do BETA: cobre o estudo borrado até a pessoa optar por testar,
-           deixando claro que é experimental antes de ela confiar no número -->
-      <div class="estudo-veu" id="estudo-veu">
-        <div class="estudo-veu-caixa">
-          <span class="selo-beta mono">BETA</span>
-          <p class="estudo-veu-titulo">Quer testar nossa função interativa?</p>
-          <p class="estudo-veu-texto">Simule quanto dá pra construir no terreno, já descontando os afastamentos, variando a altura pretendida.</p>
-          <button type="button" class="botao botao-mini" id="estudo-veu-btn">Testar o estudo interativo</button>
-          <p class="estudo-veu-aviso">Em desenvolvimento — pode conter imprecisões.</p>
-        </div>
-      </div>
-
       <div class="estudo-corpo">
-        {% if estudo.anexo_indisponivel %}
-        {# dentro da caixa borrada (junto do estudo genérico que ele explica), não solto acima dela #}
-        <div class="cel cel-full cel-aviso anexo-aviso">⚠ {{ estudo.anexo_indisponivel }}</div>
-        {% endif %}
-
-        {# coluna da esquerda: desenho + o controle de altura logo abaixo dele
-           (Fase 0 do plano); os números que o controle gera ficam à direita #}
         <div class="estudo-col-esq">
         <div class="estudo-desenho">
           <button type="button" class="report-btn" id="btn-reportar-desenho" aria-label="Reportar desenho incorreto" title="O desenho não bate com o lote real?">⚑</button>
@@ -692,28 +665,35 @@
             <g id="g-aviso"></g>
           </svg>
           <div class="leg-linhas">
-            <span class="leg-linha"><i class="leg-cor leg-cor-mancha"></i><em id="leg-mancha"></em></span>
+            <span class="leg-linha leg-envelope" hidden><i class="leg-cor leg-cor-envelope"></i><em>Limite dos afastamentos</em></span>
+            <span class="leg-linha leg-mancha" hidden><i class="leg-cor leg-cor-mancha"></i><em id="leg-mancha"></em></span>
             <span class="leg-linha" hidden><i class="leg-cor leg-cor-existente"></i><em id="leg-existente"></em></span>
-            {% if estudo.af_exc %}
-            <span class="leg-linha leg-nota" id="est-nota-planta">*AF por exceção da {{ estudo.af_exc_ade }}</span>
+            {% if estudo and estudo.af_exc %}
+            <span class="leg-linha leg-nota" id="est-nota-planta" hidden>*AF por exceção da {{ estudo.af_exc_ade }}</span>
             {% endif %}
+          </div>
+          <div class="camadas" role="group" aria-label="Camadas do desenho">
+            {% if desenho.existente %}
+            <label class="camada"><input type="checkbox" id="cam-existente" checked> Construção existente</label>
+            {% endif %}
+            <label class="camada camada-af" hidden><input type="checkbox" id="cam-afast" checked> Afastamentos e projeção máxima</label>
           </div>
         </div>
 
+        <div class="revela" id="revela-controle"><div>
           <div class="controle-h">
             <div class="controle-h-topo">
               <label for="est-altura">Altura pretendida</label>
-              <output id="est-h-out">{% if estudo.desenho_inicial %}{{ '%.1f'|format(estudo.desenho_inicial.altura_usada)|replace('.', ',') }}{% else %}9,0{% endif %} m</output>
+              <output id="est-h-out">9,0 m</output>
             </div>
-            <input type="range" id="est-altura" min="3"
-                   max="{% if estudo.desenho_inicial %}{{ estudo.desenho_inicial.altura_maxima }}{% else %}50{% endif %}"
-                   step="0.5"
-                   value="{% if estudo.desenho_inicial %}{{ estudo.desenho_inicial.altura_usada }}{% else %}9{% endif %}">
+            <input type="range" id="est-altura" min="3" max="50" step="0.5" value="9">
             <div class="controle-h-base">
               <span class="mono" id="est-lat-calc"></span>
               <span class="mono" id="est-h-max"></span>
             </div>
           </div>
+
+        </div></div>
 
         <div class="reportar-popover" id="reportar-popover" hidden>
           <button type="button" class="info-popover-fechar" data-fechar-reportar aria-label="Fechar">×</button>
@@ -729,22 +709,7 @@
         </div>{# /estudo-col-esq #}
 
         <div class="estudo-painel">
-
-          {% if not (estudo.testada_real and estudo.area_real) %}
-          <div class="painel-grupo">
-            <span class="grupo-k">Dimensões do lote <em>{% if estudo.anexo_indisponivel %}estudo genérico — medidas editáveis{% else %}não identificado no cadastro — informe pra simular{% endif %}</em></span>
-            <div class="dims-manuais">
-              <label>Testada
-                <span class="estudo-input"><input type="number" id="est-testada" min="3" max="200" step="0.5" value="12" inputmode="decimal"><i class="mono">m</i></span>
-              </label>
-              <label>Profundidade
-                <span class="estudo-input"><input type="number" id="est-prof" min="5" max="300" step="0.5" value="30" inputmode="decimal"><i class="mono">m</i></span>
-              </label>
-              <span class="dims-area">Área <b id="est-area">360</b> <i class="mono">m²</i></span>
-            </div>
-          </div>
-          {% endif %}
-
+          <div class="revela" id="revela-altura"><div>
           <div class="painel-grupo painel-altura">
             <span class="grupo-k">Mudam com a altura pretendida</span>
             <div class="destaques-altura">
@@ -758,25 +723,28 @@
               </div>
             </div>
           </div>
+          </div></div>
 
+          {% if estudo %}
+          {% set area = desenho.area_total %}
           <div class="painel-grupo">
             <span class="grupo-k">Do lote — não mudam com a altura</span>
             <div class="grupo-cel">
-              {% if resultado.lote_real and resultado.lote_real.testadas %}
-              <div class="gcel"><span class="k">Testada</span><b>{{ '%g'|format(resultado.lote_real.testadas[0].comprimento_m) }}</b><i class="mono">m</i></div>
+              {% if desenho.testadas %}
+              <div class="gcel"><span class="k">Testada</span><b>{{ br(desenho.testadas[0].comprimento_m) }}</b><i class="mono">m</i></div>
               {% endif %}
               {% if f.afastamento_frontal_m is number %}
-              <div class="gcel"><span class="k">Afastamento frontal</span><b>{{ f.afastamento_frontal_m }}</b><i class="mono">m</i></div>
+              <div class="gcel"><span class="k">Afastamento frontal</span><b>{{ br(f.afastamento_frontal_m) }}</b><i class="mono">m</i></div>
               {% endif %}
-              <div class="gcel"><span class="k">Potencial CA básico</span><b id="estudo-bas">—</b><i class="mono">m²</i></div>
-              <div class="gcel"><span class="k">Potencial CA máximo</span><b id="estudo-max">—</b><i class="mono">m²</i></div>
-              <div class="gcel"><span class="k">Unidades máx. (quota)</span><b id="estudo-un">—</b></div>
-              <div class="gcel"><span class="k">Permeável mín. (TP)</span><b id="estudo-tp">—</b><i class="mono">m²</i></div>
+              <div class="gcel"><span class="k">Potencial CA básico</span><b>{% if estudo.ca_bas is not none %}{{ '{:,.0f}'.format(area * estudo.ca_bas).replace(',', '.') }}</b><i class="mono">m²</i>{% else %}—</b>{% endif %}</div>
+              <div class="gcel"><span class="k">Potencial CA máximo</span><b>{% if estudo.ca_max is not none %}{{ '{:,.0f}'.format(area * estudo.ca_max).replace(',', '.') }}</b><i class="mono">m²</i>{% else %}—</b>{% endif %}</div>
+              <div class="gcel"><span class="k">Unidades máx. (quota)</span><b>{% if estudo.quota %}≈ {{ (area // estudo.quota)|int }} un.{% elif estudo.quota_sem_limite %}sem limite{% else %}—{% endif %}</b></div>
+              <div class="gcel"><span class="k">Permeável mín. (TP)</span><b>{% if estudo.tp_pct is not none %}{{ '{:,.0f}'.format(area * estudo.tp_pct / 100).replace(',', '.') }}</b><i class="mono">m²</i>{% else %}—</b>{% endif %}</div>
             </div>
           </div>
+          {% endif %}
 
-          {% if existente %}
-          {% macro br(v) %}{{ ('%g'|format(v))|replace('.', ',') }}{% endmacro %}
+          {% if existente and (existente.voo or existente.iptu) %}
                     <div class="painel-grupo painel-existente">
             <span class="grupo-k">O que já existe no lote</span>
             <div class="grupo-cel">
@@ -801,9 +769,51 @@
               {% for aviso in existente.avisos %}<li>{{ aviso }}</li>{% endfor %}
             </ul>
             {% endif %}
-            {% if existente.n_licenciamentos or existente.n_regularizacoes %}
-            <details class="existente-projetos">
-              <summary>Projetos aprovados na Prefeitura ({{ existente.n_licenciamentos + existente.n_regularizacoes }})</summary>
+          </div>
+          {% endif %}
+        </div>
+      </div>
+
+      {% call fontes() %}
+        <p>Testada e área vêm do Cadastro Técnico Municipal — são dado do lote, não estimativa. O desenho usa o contorno do lote no cadastro, que pode diferir de um levantamento topográfico.</p>
+        <p>O estudo interativo é uma versão beta: use como referência preliminar, não como projeto final. Não considera altimetria de ADE, exceções por setor, AMD nem regras de licenciamento.</p>
+        {{ grupo_oficial() }}
+        <ul>
+          <li><b>Contorno e altura das construções</b> — levantamento aéreo da Prefeitura de BH feito em <b>2015</b>. Mostra o que estava construído naquele ano: obra mais nova não aparece, e o que foi demolido depois continua aparecendo.</li>
+          <li><b>Área construída</b> — soma das áreas de todas as unidades do lote no Cadastro Imobiliário do IPTU.</li>
+        </ul>
+        {{ grupo_conta() }}
+        <ul>
+          <li><b>Taxa de ocupação atual</b> — projeção das construções do voo de 2015 dividida pela área do lote. Tudo que tem telhado entra (garagem, cobertura), então é uma aproximação, não o cálculo da fiscalização.</li>
+          <li><b>Potencial básico já usado</b> — área construída do IPTU dividida pelo potencial do CA desta ficha. Não estimamos número de pavimentos pela altura.</li>
+          <li><b>Desenho</b> — contornos arredondados a 10 cm e recortados na divisa do lote.</li>
+        </ul>
+      {% endcall %}
+
+      {% if estudo %}
+      <div class="ativar-estudo" id="ativar-estudo">
+        <div class="ativar-texto">
+          <p class="ativar-titulo">Estudo interativo <span class="selo-beta mono">BETA</span></p>
+          <p>Mostra os afastamentos no desenho e simula quanto dá para construir conforme a altura.</p>
+          <p class="ativar-so-pc">Disponível no computador, onde a tela comporta o desenho e o controle de altura.</p>
+          <p class="ativar-aviso" id="ativar-aviso" role="status"{% if not desenho.sem_afastamentos %} hidden{% endif %}>{{ desenho.sem_afastamentos or '' }}</p>
+        </div>
+        {% if not desenho.sem_afastamentos %}
+        <button type="button" class="botao botao-mini" id="btn-estudo" aria-pressed="false">Ativar estudo interativo</button>
+        {% endif %}
+      </div>
+      {% endif %}
+    </section>
+
+    {% if existente and (existente.n_licenciamentos or existente.n_regularizacoes) %}
+    {% set ns.sec = ns.sec + 1 %}
+    <section class="fsec" id="projetos-aprovados">
+      <header class="fsec-cab">
+        <span class="num">0{{ ns.sec }}</span>
+        <h3>Projetos aprovados ({{ existente.n_licenciamentos + existente.n_regularizacoes }})</h3>
+        <span class="fonte mono">SIATU</span>
+      </header>
+            <div class="existente-projetos">
               {% for grupo, lista, total in [('Obra nova · licenciamento', existente.licenciamentos, existente.n_licenciamentos), ('Legalização · regularização', existente.regularizacoes, existente.n_regularizacoes)] %}
               {% if total %}
               <h5>{{ grupo }} ({{ total }})</h5>
@@ -819,45 +829,26 @@
               </ul>
               {% endif %}
               {% endfor %}
-            </details>
-            {% endif %}
-            {% call fontes() %}
-              <p><b>Este estudo é uma versão beta.</b> O desenho e os cálculos ainda estão em desenvolvimento e podem apresentar imprecisões — use como referência preliminar, não como projeto final.</p>
-              {% if estudo.testada_real and estudo.area_real %}
-              <p>Testada e área vêm do Cadastro Técnico Municipal — são dado do lote, não estimativa. O desenho usa um retângulo equivalente (testada × área ÷ testada), então lotes muito irregulares podem diferir do formato real.</p>
-              {% endif %}
-              <p>Estudo preliminar com os parâmetros desta ficha. Não considera altimetria de ADE, exceções por setor, AMD nem regras de licenciamento.</p>
-              {{ grupo_oficial() }}
-              <ul>
-                <li><b>Contorno e altura das construções</b> — levantamento aéreo da Prefeitura de BH feito em <b>2015</b>. Mostra o que estava construído naquele ano: obra mais nova não aparece, e o que foi demolido depois continua aparecendo.</li>
-                <li><b>Área construída</b> — soma das áreas de todas as unidades do lote no Cadastro Imobiliário do IPTU.</li>
-                <li><b>Projetos</b> — só os com situação <b>aprovado</b> no cadastro de projetos de edificação da Prefeitura (SIATU), baixado em setembro/2026. Requerimentos e pendências não entram.</li>
-              </ul>
-              {{ grupo_conta() }}
-              <ul>
-                <li><b>Taxa de ocupação atual</b> — projeção das construções do voo de 2015 dividida pela área do lote. Tudo que tem telhado entra (garagem, cobertura), então é uma aproximação, não o cálculo da fiscalização.</li>
-                <li><b>Potencial básico já usado</b> — área construída do IPTU dividida pelo potencial do CA desta ficha. Não estimamos número de pavimentos pela altura.</li>
-                <li><b>Desenho</b> — contornos arredondados a 10 cm e recortados na divisa do lote.</li>
-              </ul>
-            {% endcall %}
-          </div>
-          {% endif %}
-
-        </div>
-      </div>
-      </div>
+            </div>
+      {% call fontes() %}
+        {{ grupo_oficial() }}
+        <ul>
+          <li><b>Projetos</b> — só os com situação <b>aprovado</b> no cadastro de projetos de edificação da Prefeitura (SIATU), baixado em setembro/2026. Requerimentos e pendências não entram.</li>
+        </ul>
+      {% endcall %}
     </section>
+    {% endif %}
 
     {% if resultado.lote_real %}
     <div class="estudo-dxf estudo-dxf-fora">
       <a id="baixar-dxf" class="botao botao-mini" href="/consulta/dxf?lat={{ resultado.entrada.lat }}&amp;lon={{ resultado.entrada.lon }}{% if identificacao and identificacao.indice_cadastral %}&amp;indice={{ identificacao.indice_cadastral|urlencode }}{% endif %}" download
          {% if identificacao and identificacao.indice_cadastral %}data-indice="{{ identificacao.indice_cadastral }}"{% endif %}
-         {% if not (estudo and estudo.desenho_inicial) %}data-so-contorno="1"{% endif %}>Baixar para CAD (.dxf)</a>
-      <span class="mono">{% if estudo and estudo.desenho_inicial %}contorno do lote, envelope e projeção{% else %}contorno do lote (o envelope não pôde ser calculado){% endif %}, em UTM (SIRGAS 2000 / 23S)</span>
+         {% if not desenho or desenho.sem_afastamentos %}data-so-contorno="1"{% endif %}>Baixar para CAD (.dxf)</a>
+      <span class="mono">{% if desenho and not desenho.sem_afastamentos %}contorno do lote, envelope e projeção{% else %}contorno do lote (o envelope não pôde ser calculado){% endif %}, em UTM (SIRGAS 2000 / 23S)</span>
     </div>
     {% endif %}
 
-    <script type="application/json" id="dados-estudo">{{ estudo|tojson }}</script>
+    <script type="application/json" id="dados-estudo">{{ (estudo or {"desenho_inicial": desenho})|tojson }}</script>
     {% endif %}
 
     {% if f.excecoes_incidentes %}
@@ -911,10 +902,10 @@
       <div class="info-dialog-caixa">
         <div class="info-dialog-cab"><h4 id="dlg-dxf-t">Baixar para o CAD (.dxf)</h4><button type="button" class="info-dialog-x" data-fechar-dialog aria-label="Fechar">×</button></div>
         <div class="info-dialog-corpo">
-          <p>Você vai baixar um arquivo <b>.dxf</b> com o estudo deste lote, para abrir no AutoCAD, Revit, SketchUp ou qualquer programa de CAD. Cada elemento vem em uma camada (layer) própria, então dá para ligar, desligar e recolorir:</p>
+          <p>Você vai baixar um arquivo <b>.dxf</b> deste lote, para abrir no AutoCAD, Revit, SketchUp ou qualquer programa de CAD. Cada elemento vem em uma camada (layer) própria, então dá para ligar, desligar e recolorir:</p>
           <ul>
             <li><b>LOTE</b>: o contorno oficial do lote, do Cadastro Técnico da Prefeitura.</li>
-            <li><b>ENVELOPE</b>: a área onde dá para construir depois dos afastamentos, para a altura escolhida no estudo (<span id="dxf-altura">a altura do controle</span>).</li>
+            <li><b>ENVELOPE</b>: a área onde dá para construir depois dos afastamentos, para a altura do estudo interativo (<span id="dxf-altura">9 m</span>).</li>
             <li><b>PROJECAO_MAXIMA</b>: a projeção máxima da edificação, já limitada pela taxa de ocupação e pela taxa de permeabilidade.</li>
             <li><b>TAXA_PERMEAVEL</b>: a faixa que precisa ficar permeável, quando a ficha a calcula.</li>
             <li><b>EDIFICACAO_2015</b>: o contorno das construções existentes, do levantamento aéreo da Prefeitura de 2015, quando há.</li>

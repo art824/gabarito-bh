@@ -517,32 +517,23 @@
   /* Potencial construtivo: agora é 100% renderizado no servidor (gráfico +
      números), sem interatividade — a área é dado do lote, não algo a variar. */
 
-  /* ---------- 6. Anexo interativo — polígono real do lote ----------
-     Quando o lote foi identificado no CTM, o contorno/envelope vêm do
-     SERVIDOR (precisa de shapely pra recuo geométrico não-uniforme —
-     AF na testada, lateral nas demais arestas — isso não dá pra fazer
-     com confiança em JS puro). O slider chama /consulta/estudo com
-     debounce. Sem lote identificado, cai no modo manual (retângulo
-     simples, calculado no cliente, sem rede). */
+  /* ---------- 6. Planta do lote e estudo interativo ----------
+     O contorno e a construção existente vêm na carga da página. Os afastamentos
+     são uma camada que a pessoa ativa: aí o servidor calcula (/consulta/estudo,
+     precisa de shapely) e o controle de altura aparece. */
   var dadosEstudoEl = document.getElementById("dados-estudo");
-  /* O estudo só roda no computador. No celular o CSS esconde a seção e mostra um aviso; aqui o
-     script nem inicia o estudo. A MESMA condição está no style.css (bloco "estudo interativo: só no computador"). */
+  /* O estudo interativo só roda no computador (a planta aparece em qualquer tela). A MESMA
+     condição está no style.css (bloco "estudo interativo: só no computador"). */
   var estudoSoPC = window.matchMedia("(max-width: 760px), (hover: none) and (pointer: coarse) and (max-width: 950px)").matches;
   if (dadosEstudoEl && estudoSoPC) ga("estudo_bloqueado_celular");
-  if (dadosEstudoEl && !estudoSoPC) {
+  if (dadosEstudoEl) {
     var est = JSON.parse(dadosEstudoEl.textContent);
     var $ = function (id) { return document.getElementById(id); };
     var svgNS = "http://www.w3.org/2000/svg";
-    var inT = $("est-testada"), inP = $("est-prof"), inH = $("est-altura");
-    var temPoligono = !!est.desenho_inicial;
-
-    function afastLateral(h, fatorB) {
-      if (h < 8) return 1.5;
-      if (h <= 12) return 2.3;
-      return 2.3 + (h - 12) / fatorB;
-    }
-    var afEfetivo = (est.af_exc !== null && est.af_exc !== undefined) ? est.af_exc
-                  : (est.af !== null && est.af !== undefined) ? est.af : null;
+    var inH = $("est-altura");
+    var base = est.desenho_inicial;      /* contorno, testadas, existente */
+    var camExist = $("cam-existente"), camAf = $("cam-afast");
+    var ativo = false, ultimo = null, carregado = false;
 
     function legenda(id, txt) {
       var el = $(id);
@@ -606,39 +597,34 @@
       });
       return cont ? [somaX / cont, somaY / cont] : contorno[0];
     }
+    /* desenha a planta; `d` só traz afastamentos quando o estudo está ativo */
     function renderizar(d, H) {
-      /* o número da altura é atualizado AQUI (e não só no handler do
-         slider) porque os dois modos — polígono real e retângulo manual —
-         passam por renderizar. Antes só o modo real atualizava, e no modo
-         manual o valor exibido ficava congelado enquanto o desenho mudava. */
-      var elH = $("est-h-out");
-      if (elH && typeof H === "number" && !isNaN(H)) elH.textContent = fmtBR(H, 1) + " m";
-
       var gLote = limparGrupo("g-lote"), gMancha = limparGrupo("g-mancha"),
-          gCotas = limparGrupo("g-cotas"), gAviso = limparGrupo("g-aviso");
-      var n = d.contorno.length - 1;
-      var tr = criarTransform(d.contorno);
+          gCotas = limparGrupo("g-cotas"), gAviso = limparGrupo("g-aviso"),
+          gExist = limparGrupo("g-existente");
+      var n = base.contorno.length - 1;
+      var tr = criarTransform(base.contorno);
+      var verAf = !!d && (!camAf || camAf.checked);
 
-      gLote.appendChild(svgEl("path", { d: pathD(d.contorno, tr), fill: "#FBF8F0", stroke: "#14202C", "stroke-width": "2" }));
+      gLote.appendChild(svgEl("path", { d: pathD(base.contorno, tr), fill: "#FBF8F0", stroke: "#14202C", "stroke-width": "2" }));
 
-      /* construção existente (levantamento aéreo de 2015). Camada FIXA: o
-         slider não muda o que já está construído, então as respostas do
-         slider não trazem essa camada — ela vem só da carga inicial (est). */
-      if ($("g-existente")) {
-        var gExist = limparGrupo("g-existente");
-        var existentes = (temPoligono && est.desenho_inicial && est.desenho_inicial.existente) || [];
-        existentes.forEach(function (e) {
-          gExist.appendChild(svgEl("path", {
-            d: pathD(e.contorno, tr), fill: "#8B8574", "fill-opacity": ".35",
-            stroke: "#4A463C", "stroke-width": "1.2", "stroke-dasharray": "4 2",
-          }));
-        });
-        legenda("leg-existente", existentes.length ? "Construção existente (levantamento aéreo da Prefeitura, 2015)" : "");
-      }
+      var existentes = (!camExist || camExist.checked) ? (base.existente || []) : [];
+      existentes.forEach(function (e) {
+        gExist.appendChild(svgEl("path", {
+          d: pathD(e.contorno, tr), fill: "#8B8574", "fill-opacity": ".35",
+          stroke: "#4A463C", "stroke-width": "1.2", "stroke-dasharray": "4 2",
+        }));
+      });
+      legenda("leg-existente", existentes.length ? "Construção existente (levantamento aéreo da Prefeitura, 2015)" : "");
 
-      if (d.inconstruivel) {
-        legenda("leg-mancha", "");
-        var bb = bbox(d.contorno);
+      var linhaEnv = document.querySelector(".leg-envelope"), linhaMancha = document.querySelector(".leg-mancha");
+      var nota = $("est-nota-planta");
+      if (linhaEnv) linhaEnv.hidden = !(verAf && d.envelope);
+      if (linhaMancha) linhaMancha.hidden = !(verAf && d.mancha);
+      if (nota) nota.hidden = !verAf;
+
+      if (verAf && d.inconstruivel) {
+        var bb = bbox(base.contorno);
         var centro = tr.pt((bb.minx + bb.maxx) / 2, (bb.miny + bb.maxy) / 2);
         gAviso.appendChild(svgEl("rect", { x: centro[0] - 74, y: centro[1] - 22, width: 148, height: 44, fill: "#B0402C", opacity: "0.94" }));
         var texto = svgEl("text", {
@@ -647,25 +633,23 @@
         });
         texto.innerHTML = "AFASTAMENTOS<tspan x='" + centro[0] + "' dy='16'>CONSOMEM O LOTE</tspan>";
         gAviso.appendChild(texto);
-      } else if (d.mancha) {
-        /* só a mancha (projeção real, já considerando TO/TP) fica
-           desenhada — é a única forma preenchida, e a legenda descreve
-           exatamente essa hachura, sem uma 2ª forma (envelope) por trás
-           descrevendo outra coisa. */
+      } else if (verAf && d.mancha) {
         gMancha.appendChild(svgEl("path", { d: pathD(d.mancha, tr), fill: "url(#hx-estudo)", "fill-opacity": ".85", stroke: "#14202C", "stroke-width": "1.6" }));
-        legenda("leg-mancha", "Projeção máx = " + fmtBR(d.mancha_area) + " m² (limitada por " + d.mancha_limitante + ")");
-      } else {
-        legenda("leg-mancha", "");
+        $("leg-mancha").textContent = "Projeção máx = " + fmtBR(d.mancha_area) + " m² (limitada por " + d.mancha_limitante + ")";
       }
 
+      /* por cima da projeção: onde as duas coincidem, a linha do limite continua visível */
+      if (verAf && d.envelope) {
+        gMancha.appendChild(svgEl("path", { d: pathD(d.envelope, tr), fill: "none", stroke: "#B0402C", "stroke-width": "1.6", "stroke-dasharray": "7 4" }));
+      }
       /* nome da via — único texto de contexto que fica no desenho, além
          da área do lote */
       var nomesVia = [];
-      (d.testadas || []).forEach(function (t) {
+      (base.testadas || []).forEach(function (t) {
         if (!t.rua) return;
-        var meio = pontoMedioArestas(d.contorno, t.indices_arestas, n);
-        var p0 = d.contorno[t.indices_arestas[0]];
-        var p1 = d.contorno[(t.indices_arestas[t.indices_arestas.length - 1] + 1) % n];
+        var meio = pontoMedioArestas(base.contorno, t.indices_arestas, n);
+        var p0 = base.contorno[t.indices_arestas[0]];
+        var p1 = base.contorno[(t.indices_arestas[t.indices_arestas.length - 1] + 1) % n];
         var normal = normalSaida(p0, p1);
         var ancora = tr.pt(meio[0], meio[1]);
         var dirFora = [normal[0] * tr.esc, -normal[1] * tr.esc];
@@ -693,7 +677,7 @@
         class: "area-valor", x: 56, y: 32, "text-anchor": "middle",
         "font-family": "IBM Plex Mono, monospace", "font-size": "16",
       });
-      val.textContent = fmtBR(d.area_total) + " m²";
+      val.textContent = fmtBR(base.area_total) + " m²";
       gArea.appendChild(rot); gArea.appendChild(val);
       gCotas.appendChild(gArea);
 
@@ -724,6 +708,9 @@
         });
       } catch (e) { /* ajuste estético: se o navegador não medir o texto, segue como estava */ }
 
+      if (!d) return;
+      var elH = $("est-h-out");
+      if (elH) elH.textContent = fmtBR(H, 1) + " m";
       var calcTxt;
       if (H < 8) calcTxt = "H < 8,0 m → afast. lateral/fundos mín. 1,50 m (t.4)";
       else if (H <= 12) calcTxt = "8,0 ≤ H ≤ 12,0 m → afast. 2,30 m (t.4)";
@@ -747,193 +734,132 @@
       }
     }
 
-    function atualizarNumerosEstaticos(area) {
-      $("estudo-bas").textContent = est.ca_bas !== null ? fmtBR(area * est.ca_bas) : "—";
-      $("estudo-max").textContent = est.ca_max !== null ? fmtBR(area * est.ca_max) : "—";
-      $("estudo-un").textContent = est.quota !== null ? "≈ " + fmtBR(Math.floor(area / est.quota)) + " un."
-                                  : (est.quota_sem_limite ? "sem limite" : "—");
-      $("estudo-tp").textContent = est.tp_pct !== null ? fmtBR(area * est.tp_pct / 100) : "—";
+    renderizar(null);
+
+    var elDesenho = document.querySelector(".estudo-desenho");
+    function marcarCarregando(ligado) {
+      if (elDesenho) elDesenho.classList.toggle("desenho-carregando", ligado);
     }
 
-    if (temPoligono) {
-      /* ---------- modo real: servidor calcula o envelope geométrico ---------- */
-      var ultimaAlturaOk = parseFloat(inH.value);
-      var fetchTimer = null;
-      /* altura_maxima já veio calculada na carga inicial (varredura
-         sequencial, mais cara que os outros cálculos) — manda de volta
-         em toda chamada do slider pra o servidor NÃO recalcular isso a
-         cada arrastada, só reaproveitar o valor. */
-      var alturaMaximaConhecida = est.desenho_inicial.altura_maxima;
-
-      /* TETO DO SLIDER = o MENOR entre:
-           (a) a altura em que a área construtiva zera (varredura do servidor);
-           (b) a altura máxima liberada pelo CINDACTA.
-         MUDOU (08/2026) de "o maior" pro "o menor", por dois motivos:
-         1. O "maior" criava uma ZONA MORTA: o servidor sempre calcula em
-            min(altura_pedida, altura_maxima), então acima do limite
-            geométrico o desenho CONGELAVA enquanto o número continuava
-            subindo. Medido num lote real: 32 m de curso do slider (de 43
-            a 75) sem nada acontecer — era o "slider não funciona direito".
-         2. A razão original pra usar o maior era que o algoritmo antigo
-            declarava "inconstruível" cedo demais e prendia o slider num
-            valor baixo e FALSO. Esse algoritmo foi substituído e o limite
-            geométrico agora é confiável (monotônico, verificado) — a
-            premissa que justificava o "maior" deixou de valer.
-         Os DOIS limites continuam visíveis: a legenda abaixo diz qual
-         está mandando e quanto vale o outro. */
-      var tetoCindacta = typeof est.cindacta_max_m === "number" ? est.cindacta_max_m : null;
-      var tetoGeo = alturaMaximaConhecida || 0;
-      var tetoSlider = (tetoCindacta !== null && tetoCindacta > 0)
-        ? Math.min(tetoGeo, tetoCindacta) : tetoGeo;
-      if (tetoSlider > 0) {
-        inH.max = tetoSlider;
-        if (parseFloat(inH.value) > tetoSlider) inH.value = tetoSlider;
-      }
-
-      /* legenda fixa: nomeia o limite que manda e informa o outro, em vez
-         de só avisar quando o usuário esbarra nele */
-      (function () {
-        var txt;
-        if (tetoCindacta !== null && tetoCindacta > 0 && tetoCindacta < tetoGeo) {
-          txt = "máx. " + fmtBR(tetoSlider, 1) + " m — limite do CINDACTA"
-              + " (a geometria do lote comportaria " + fmtBR(tetoGeo, 1) + " m)";
-        } else if (tetoCindacta !== null && tetoCindacta > 0) {
-          txt = "máx. " + fmtBR(tetoSlider, 1) + " m — a partir daí os afastamentos"
-              + " consomem o lote (o CINDACTA permitiria " + fmtBR(tetoCindacta, 1) + " m)";
-        } else {
-          txt = "máx. " + fmtBR(tetoSlider, 1) + " m — a partir daí os afastamentos consomem o lote";
-        }
-        $("est-h-max").textContent = txt;
-      })();
-
-      ultimaAlturaOk = parseFloat(inH.value);
-      atualizarNumerosEstaticos(est.desenho_inicial.area_total);
-      renderizar(est.desenho_inicial, ultimaAlturaOk);
-
-      function pedirAltura(H, aoReceber) {
-        fetch("/consulta/estudo", {
-          method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ lat: est.lat, lon: est.lon, altura: H, altura_maxima: alturaMaximaConhecida }),
-        }).then(function (r) { return r.json(); }).then(aoReceber).catch(function () {
-          // rede caiu / servidor fora: tira o "carregando" pra não ficar
-          // girando pra sempre — o desenho antigo continua na tela
-          marcarCarregando(false);
-        });
-      }
-
-      /* Estado de carregamento do desenho: entre mover o slider e o desenho
-         mudar existe o debounce (130 ms) + a ida ao servidor (o recuo
-         geométrico só é confiável com shapely, que roda lá). Sem sinal
-         nenhum nesse intervalo o anexo parece travado. */
-      var elDesenho = document.querySelector(".estudo-desenho");
-      function marcarCarregando(ligado) {
-        if (elDesenho) elDesenho.classList.toggle("desenho-carregando", ligado);
-      }
-
-      /* link do DXF: o arquivo é gerado pra UMA altura, então o href tem que
-         acompanhar o slider — senão a pessoa baixa um envelope diferente do
-         que está vendo na tela. */
-      var linkDxf = document.getElementById("baixar-dxf");
-      var linkDxfMapa = document.getElementById("baixar-dxf-mapa"); // botão no canto do mapa, mesmo arquivo
-      function atualizarLinkDxf(H) {
-        [linkDxf, linkDxfMapa].forEach(function (a) {
-          if (!a) return;
-          var p = "lat=" + encodeURIComponent(est.lat) +
-                  "&lon=" + encodeURIComponent(est.lon) +
-                  "&altura=" + encodeURIComponent(H);
-          var ind = a.getAttribute("data-indice");
-          if (ind) p += "&indice=" + encodeURIComponent(ind);
-          a.href = "/consulta/dxf?" + p;
-        });
-      }
-      atualizarLinkDxf(parseFloat(inH.value));
-
-      inH.addEventListener("input", function () {
-        var H = parseFloat(inH.value);
-        $("est-h-out").textContent = fmtBR(H, 1) + " m";
-        atualizarLinkDxf(H);
-        marcarCarregando(true);
-        clearTimeout(fetchTimer);
-        fetchTimer = setTimeout(function () {
-          pedirAltura(H, function (d) {
-            marcarCarregando(false);
-            if (d.erro) return;
-            /* NÃO empurra mais o slider de volta: a altura pedida é sempre
-               desenhada, e quando não sobra área construtiva o próprio
-               "Área construtiva máx. = 0" comunica isso (mais informativo
-               que bloquear o controle sem explicar). O teto do range já
-               limita o quanto dá pra subir. */
-            ultimaAlturaOk = H;
-            renderizar(d, H);
-          });
-        }, 130);
+    /* link do DXF: o arquivo é gerado pra UMA altura, então o href acompanha o controle */
+    var linkDxf = document.getElementById("baixar-dxf");
+    var linkDxfMapa = document.getElementById("baixar-dxf-mapa");
+    function atualizarLinkDxf(H) {
+      [linkDxf, linkDxfMapa].forEach(function (a) {
+        if (!a) return;
+        var p = "lat=" + encodeURIComponent(est.lat) + "&lon=" + encodeURIComponent(est.lon) +
+                "&altura=" + encodeURIComponent(H);
+        var ind = a.getAttribute("data-indice");
+        if (ind) p += "&indice=" + encodeURIComponent(ind);
+        a.href = "/consulta/dxf?" + p;
       });
-    } else if (inT && inP) {
-      /* ---------- modo manual: retângulo local, sem rede ---------- */
-      function retanguloComo(T, P, H) {
-        var af = afEfetivo !== null ? afEfetivo : 0;
-        var lat = afastLateral(H, est.fator_b);
-        var contorno = [[0, 0], [T, 0], [T, P], [0, P], [0, 0]];
-        var testadas = [{ rua: "", comprimento_m: T, indices_arestas: [0] }];
-        var ew = T - 2 * lat, eh = P - af - lat;
-        var inconstruivel = ew <= 0.5 || eh <= 0.5;
-        var envelope = inconstruivel ? null : [[lat, af], [T - lat, af], [T - lat, af + eh], [lat, af + eh], [lat, af]];
-        var tpM2 = est.tp_pct !== null ? T * P * est.tp_pct / 100 : null;
-        var faixaTp = null, faixaTpArea = null;
-        if (tpM2 !== null) {
-          var vg = Math.min(tpM2 / T, P);
-          faixaTp = [[0, 0], [T, 0], [T, vg], [0, vg], [0, 0]];
-          faixaTpArea = tpM2;
-        }
-        var mancha = null, manchaArea = null, limitante = null;
-        if (!inconstruivel && est.to_pct !== null) {
-          var toM2 = T * P * est.to_pct / 100;
-          var profLivre = eh - Math.max(0, (tpM2 !== null ? Math.min(tpM2 / T, P) : 0) - lat);
-          var tetoEnv = ew * Math.max(profLivre, 0);
-          manchaArea = Math.min(toM2, tetoEnv);
-          limitante = toM2 <= tetoEnv ? "TO" : "afastamentos + TP";
-          var mh = ew > 0 ? manchaArea / ew : 0;
-          var manchaY = af + eh - mh;
-          mancha = [[lat, manchaY], [T - lat, manchaY], [T - lat, af + eh], [lat, af + eh], [lat, manchaY]];
-        }
-        return {
-          inconstruivel: inconstruivel, lateral_m: lat, contorno: contorno, testadas: testadas,
-          area_total: T * P, envelope: envelope, envelope_area: envelope ? ew * eh : null,
-          faixa_tp: faixaTp, faixa_tp_area: faixaTpArea,
-          mancha: mancha, mancha_area: manchaArea, mancha_limitante: limitante,
-        };
-      }
-      function atualizarLimiteAltura(T, P) {
-        var af = afEfetivo !== null ? afEfetivo : 0;
-        var latMax = Math.min((T - 0.5) / 2, P - af - 0.5);
-        var hMax;
-        if (latMax < 1.5) hMax = null;
-        else if (latMax < 2.3) hMax = 7.5;
-        else hMax = Math.min(60, 12 + est.fator_b * (latMax - 2.3));
-        if (hMax !== null) {
-          hMax = Math.floor(hMax * 2) / 2;
-          inH.max = hMax; inH.disabled = false;
-          if (parseFloat(inH.value) > hMax) inH.value = hMax;
-          $("est-h-max").textContent = "máx. p/ este lote: " + fmtBR(hMax, 1) + " m";
-        } else {
-          inH.disabled = true;
-          $("est-h-max").textContent = "afastamentos mínimos não cabem neste lote";
-        }
-      }
-      function redesenharManual() {
-        var T = parseFloat(inT.value), P = parseFloat(inP.value);
-        if (!T || !P || T <= 0 || P <= 0) return;
-        $("est-area").textContent = fmtBR(T * P);
-        atualizarLimiteAltura(T, P);
-        var H = parseFloat(inH.value);
-        atualizarNumerosEstaticos(T * P);
-        renderizar(retanguloComo(T, P, H), H);
-      }
-      inT.addEventListener("input", redesenharManual);
-      inP.addEventListener("input", redesenharManual);
-      inH.addEventListener("input", redesenharManual);
-      redesenharManual();
     }
+
+    var btn = $("btn-estudo"), aviso = $("ativar-aviso");
+    var fetchTimer = null, pedido = 0, alturaMaximaConhecida = null;
+
+    function pedirAltura(H, aoReceber) {
+      var meu = ++pedido;
+      marcarCarregando(true);
+      fetch("/consulta/estudo", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ lat: est.lat, lon: est.lon, altura: H, altura_maxima: alturaMaximaConhecida }),
+      }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (d) {
+        if (meu !== pedido) return;     /* resposta antiga: já há um pedido mais novo */
+        marcarCarregando(false);
+        aoReceber(d);
+      }).catch(function () {
+        if (meu !== pedido) return;
+        marcarCarregando(false);
+        avisar("Não conseguimos calcular agora. O servidor pode estar acordando; tente de novo em instantes.");
+        if (!carregado) desativar();
+      });
+    }
+    function avisar(txt) {
+      if (!aviso) return;
+      aviso.textContent = txt || "";
+      aviso.hidden = !txt;
+    }
+
+    /* TETO DO CONTROLE = o menor entre a altura em que a área construtiva zera
+       e a altura liberada pelo CINDACTA */
+    function aplicarTeto(tetoGeo) {
+      var tetoCindacta = typeof est.cindacta_max_m === "number" ? est.cindacta_max_m : null;
+      var teto = (tetoCindacta !== null && tetoCindacta > 0) ? Math.min(tetoGeo, tetoCindacta) : tetoGeo;
+      if (teto > 0) {
+        inH.max = teto;
+        if (parseFloat(inH.value) > teto) inH.value = teto;
+      }
+      var txt = "máx. " + fmtBR(teto, 1) + " m — a partir daí os afastamentos consomem o lote";
+      if (tetoCindacta !== null && tetoCindacta > 0 && tetoCindacta < tetoGeo) {
+        txt = "máx. " + fmtBR(teto, 1) + " m — limite do CINDACTA (a geometria do lote comportaria " + fmtBR(tetoGeo, 1) + " m)";
+      } else if (tetoCindacta !== null && tetoCindacta > 0) {
+        txt += " (o CINDACTA permitiria " + fmtBR(tetoCindacta, 1) + " m)";
+      }
+      $("est-h-max").textContent = txt;
+    }
+
+    function mostrarAtivo(liga) {
+      ativo = liga;
+      $("revela-controle").classList.toggle("aberta", liga);
+      $("revela-altura").classList.toggle("aberta", liga);
+      var lab = document.querySelector(".camada-af");
+      if (lab) lab.hidden = !liga;
+      if (btn) {
+        btn.textContent = liga ? "Desativar estudo interativo" : "Ativar estudo interativo";
+        btn.setAttribute("aria-pressed", String(liga));
+      }
+    }
+    function desativar() {
+      pedido++;
+      marcarCarregando(false);
+      mostrarAtivo(false);
+      renderizar(null);
+    }
+    function ativar() {
+      avisar("");
+      if (carregado) {
+        mostrarAtivo(true);
+        renderizar(ultimo, ultimo.altura_usada);
+        return;
+      }
+      if (btn) btn.textContent = "Calculando…";
+      pedirAltura(parseFloat(inH.value), function (d) {
+        if (d.sem_afastamentos) { desativar(); avisar(d.sem_afastamentos); return; }
+        carregado = true;
+        alturaMaximaConhecida = d.altura_maxima;
+        ultimo = d;
+        aplicarTeto(d.altura_maxima);
+        inH.value = d.altura_usada;
+        atualizarLinkDxf(d.altura_usada);
+        mostrarAtivo(true);
+        renderizar(d, d.altura_usada);
+      });
+    }
+    if (btn) btn.addEventListener("click", function () {
+      if (ativo) { desativar(); return; }
+      ga("estudo_beta_aberto");
+      ativar();
+    });
+    [camExist, camAf].forEach(function (c) {
+      if (c) c.addEventListener("change", function () {
+        renderizar(ativo ? ultimo : null, ativo ? ultimo.altura_usada : undefined);
+      });
+    });
+    if (inH) inH.addEventListener("input", function () {
+      var H = parseFloat(inH.value);
+      $("est-h-out").textContent = fmtBR(H, 1) + " m";
+      atualizarLinkDxf(H);
+      marcarCarregando(true);
+      clearTimeout(fetchTimer);
+      fetchTimer = setTimeout(function () {
+        pedirAltura(H, function (d) {
+          if (d.sem_afastamentos || !ativo) return;
+          ultimo = d;
+          renderizar(d, H);
+        });
+      }, 130);
+    });
 
     /* botão "i" — popover com os disclaimers, fora do fluxo de texto solto */
     var infoBtn = document.getElementById("info-estudo-btn");
@@ -1144,18 +1070,6 @@
       setTimeout(tique, apagando ? 34 : 74);
     }
     setTimeout(tique, 900);
-  }
-
-  /* ---------- 8b. Véu do estudo interativo (BETA) ----------
-     O estudo fica borrado até a pessoa optar por testar — deixa explícito
-     que é experimental ANTES de ela olhar os números e confiar neles. */
-  var veuBtn = document.getElementById("estudo-veu-btn");
-  var envelope = document.getElementById("estudo-envelope");
-  if (veuBtn && envelope) {
-    veuBtn.addEventListener("click", function () {
-      envelope.classList.add("estudo-revelado");
-      ga("estudo_beta_aberto");
-    });
   }
 
   /* ---------- 9. Reportar um erro (rodapé, todas as páginas) ----------

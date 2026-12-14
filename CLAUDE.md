@@ -88,9 +88,12 @@ Token Mapbox em `.env` (`MAPBOX_TOKEN=...`), nunca versionado.
   rolagem e QUEBRA o sticky; usar `overflow-x: clip` no body (o `html` já tem `hidden`). `html` tem
   `scroll-padding-top: 76px` para âncoras não ficarem sob a barra. Em `/consulta`, depois de rolar
   (entra a 60 px, sai a 20 px), `html.barra-compacta` esconde os links e leva "Apoiar" + tema para a esquerda.
-- Estudo interativo só no computador: a condição `(max-width: 760px), (hover: none) and (pointer: coarse) and
-  (max-width: 950px)` está DUPLICADA em `style.css` (esconde `.estudo-envelope`, mostra `.estudo-so-pc`) e em
-  `script.js` (`estudoSoPC`, não inicia o estudo e manda `estudo_bloqueado_celular`): mudar nos dois.
+- Planta do lote (todas as telas) x estudo interativo (só computador): o estudo é uma camada ativada por botão. A
+  condição `(max-width: 760px), (hover: none) and (pointer: coarse) and (max-width: 950px)` está DUPLICADA em
+  `style.css` (esconde o botão, mostra `.ativar-so-pc`) e em `script.js` (`estudoSoPC`, só manda o evento): mudar nos dois.
+- Se o lote foi achado, o desenho é SEMPRE o contorno real (`sem_afastamentos` explica quando não dá para calcular).
+  Nunca decidir "lote complexo" pelo relógio: um limite de tempo derrubava lotes comuns no servidor lento (14/12/2026).
+  O critério é o número de vértices (`_MAX_VERTICES_ESTUDO`). Não voltar com o desenho genérico.
 - Efeitos de tema (onda por View Transitions API, ícone que cresce) e a festa de emojis ao copiar o Pix NÃO
   respeitam `prefers-reduced-motion`: decisão do dono em 08/12/2026. Sem suporte do navegador, a troca de tema é direta.
 - Mapa do topo (`mapa.js`): a faixa VISÍVEL (entre a busca e a ficha, que cobrem as pontas por margens negativas) é medida no

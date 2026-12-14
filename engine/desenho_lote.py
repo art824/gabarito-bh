@@ -184,7 +184,7 @@ def calcular_faixa_permeavel(poly_desenho, testadas, area_min_m2):
     # do menor, e a faixa saía enorme (quase o lote inteiro).
     lo, hi = 0.0, 200.0
     melhor = _Poly()
-    for _ in range(28):
+    for _ in range(16):   # 200 m / 2^16 = 3 mm
         mid = (lo + hi) / 2
         env = area_com_recuo(mid)
         if env is None:

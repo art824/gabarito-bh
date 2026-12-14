@@ -24,6 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # para "from atalhos i
 
 from flask import Flask, jsonify, render_template, request, Response
 import geopandas as gpd
+from shapely.affinity import translate
 from shapely.geometry import Point
 
 from consulta import carregar_camadas, consultar, localizar_lote, calcular_testadas, PARAMS, CRS_DADOS
@@ -975,33 +976,17 @@ def consulta_page():
         ficha.get("altura_maxima_divisa"),
     )
     estudo = _montar_estudo(res)  # antes de virar texto, p/ pegar valores crus
+    # A planta do lote abre só com contorno + construção existente (barato). Os
+    # afastamentos são calculados quando a pessoa ativa o estudo interativo.
+    desenho = _calcular_desenho(g["lat"], g["lon"], 9.0, res=res, com_existente=True,
+                                com_envelope=False)
+    contexto["desenho"] = desenho
     if estudo is not None:
         estudo["lat"] = g["lat"]
         estudo["lon"] = g["lon"]
-        estudo["desenho_inicial"] = _calcular_desenho(g["lat"], g["lon"], 9.0, res=res, com_existente=True)
-        # FALHA HONESTA (princípio da K2): melhor "indisponível" do que um
-        # desenho possivelmente errado. Três estados em que não confiamos no
-        # desenho automático — cai no modo manual com aviso explícito.
-        lote_real = res.get("lote_real")
-        estudo["anexo_indisponivel"] = None
-        if estudo.get("testada_real") and estudo["desenho_inicial"] is None:
-            estudo["anexo_indisponivel"] = (
-                "Não foi possível calcular o desenho deste lote com segurança. Abaixo, "
-                "um estudo genérico com medidas editáveis (não é o desenho real do lote)."
-            )
-        elif estudo["desenho_inicial"] and estudo["desenho_inicial"].get("inconstruivel"):
-            estudo["anexo_indisponivel"] = (
-                "O modelo de afastamentos não encontrou área construível em nenhuma "
-                "altura para o formato deste lote — pode ser limitação do modelo em "
-                "formatos muito irregulares, não necessariamente do lote. Para não "
-                "exibir um desenho enganoso, o anexo automático fica indisponível. "
-                "Abaixo, um estudo genérico com medidas editáveis."
-            )
-        if estudo["anexo_indisponivel"]:
-            # zera o modo "lote real" — o template e o script caem no modo manual
-            estudo["testada_real"] = None
-            estudo["area_real"] = None
-            estudo["desenho_inicial"] = None
+        estudo["desenho_inicial"] = desenho
+        # usado pelo painel/GA4: lote identificado cujo estudo não pode ser calculado
+        estudo["anexo_indisponivel"] = desenho.get("sem_afastamentos") if desenho else None
     contexto["estudo"] = estudo
     contexto["identificacao"] = _montar_identificacao(
         res, EXTRAS,
@@ -1022,103 +1007,97 @@ def consulta_page():
     return render_template("consulta.html", **contexto)
 
 
+# Acima disso o recuo aresta por aresta não cabe no tempo da requisição no
+# servidor (o quarteirão público de 119 vértices levava ~170 s). O critério é o
+# FORMATO, nunca o relógio: um limite por tempo fazia lotes comuns virarem
+# "indisponível" quando o servidor grátis estava lento.
+_MAX_VERTICES_ESTUDO = 50
+
+
 def _calcular_desenho(lat: float, lon: float, altura: float, res: dict | None = None,
                        altura_maxima_conhecida: float | None = None,
-                       com_existente: bool = False) -> dict | None:
-    """Núcleo geométrico do anexo interativo — usado tanto no primeiro
-    render (`/consulta`, altura padrão) quanto nas atualizações do slider
-    (`/consulta/estudo`). Sempre relocaliza o lote (barato, local) em vez
-    de guardar estado de sessão."""
+                       com_existente: bool = False, com_envelope: bool = True) -> dict | None:
+    """Planta do lote e, se `com_envelope`, os afastamentos para uma altura.
+
+    Regra: se o lote foi achado no cadastro, o contorno REAL sempre volta.
+    Quando os afastamentos não podem ser calculados, `sem_afastamentos` diz por
+    quê: nunca se troca o lote por um desenho genérico."""
     ponto = gpd.GeoSeries([Point(lon, lat)], crs="EPSG:4326").to_crs(CRS_DADOS).iloc[0]
     achado = localizar_lote(ponto, EXTRAS.get("lote_ctm"))
     if achado is None:
         return None
 
     poly = achado["poly"]
-    testadas_info = calcular_testadas(poly, VIA)
-    testadas = testadas_info["testadas"]
-    # o número de ruas não bloqueia mais o desenho (ver _montar_frentes);
-    # se o recuo não fechar, o próprio calcular_envelope devolve None e o
-    # anexo cai honestamente em "indisponível" mais adiante
-    if not testadas:
-        return None
+    if poly.geom_type == "MultiPolygon":
+        poly = max(poly.geoms, key=lambda g: g.area)
+    testadas = calcular_testadas(poly, VIA)["testadas"]
+    if testadas:
+        poly_d, _angulo = orientar_para_desenho(poly, testadas)
+    else:
+        centro = poly.centroid
+        poly_d = translate(poly, xoff=-centro.x, yoff=-poly.bounds[1])
+
+    base = {
+        "contorno": poligono_para_coords(poly_d),
+        "testadas": [{"rua": t["rua"], "comprimento_m": t["comprimento_m"],
+                      "classificacao": t.get("classificacao"),
+                      "indices_arestas": t["indices_arestas"]} for t in testadas],
+        "area_total": round(poly_d.area, 1),
+        # construção existente (voo de 2015) no MESMO referencial do desenho; não
+        # muda com a altura, então as chamadas do slider não pagam essa leitura
+        "existente": (_construcoes_do_lote(achado["row"].get("ID_LT"), poly, poly_d)
+                      if com_existente else None),
+        "sem_afastamentos": None,
+    }
 
     if res is None:
         res = consultar(lat, lon, ZON, ADE, VIA, EXTRAS)
     estudo = _montar_estudo(res)
-    if estudo is None:
-        return None
-
-    poly_d, _angulo = orientar_para_desenho(poly, testadas)
+    if not testadas:
+        base["sem_afastamentos"] = ("Não identificamos a rua de frente deste lote, então não dá "
+                                    "para calcular os afastamentos. O contorno acima é o real.")
+    elif estudo is None:
+        base["sem_afastamentos"] = ("Sem zoneamento identificado neste ponto, não há afastamentos "
+                                    "para calcular. O contorno acima é o real.")
+    elif len(poly.exterior.coords) - 1 > _MAX_VERTICES_ESTUDO:
+        base["sem_afastamentos"] = ("O formato deste lote é complexo demais para o cálculo automático "
+                                    "dos afastamentos. O contorno acima é o real e vai no DXF.")
+    if base["sem_afastamentos"] or not com_envelope:
+        return base
 
     af_por_rua = {t["rua"]: _resolver_af_regra_geral(t.get("classificacao")) for t in testadas}
 
-
-    # faixa de TP não depende da altura (só do contorno/testadas) — calcula
-    # uma vez só e reaproveita tanto na altura pedida quanto na busca da
-    # altura máxima abaixo
-    _sonda = time.perf_counter()
-    faixa_tp_base = None
+    # faixa de TP não depende da altura (só do contorno/testadas)
+    faixa_tp = None
     if estudo.get("tp_pct") is not None:
-        area_min = poly_d.area * estudo["tp_pct"] / 100
-        faixa_tp_base = calcular_faixa_permeavel(poly_d, testadas, area_min)
+        faixa_tp = calcular_faixa_permeavel(poly_d, testadas, poly_d.area * estudo["tp_pct"] / 100)
     to_m2_max = poly_d.area * estudo["to_pct"] / 100 if estudo.get("to_pct") is not None else None
 
-    # Lote "pesado" (ex.: o quarteirão público de 19 ha e 119 vértices em -19,9245/-43,9352):
-    # a faixa permeável + UMA mancha já levam ~0,8 s no computador (e ~3x no servidor grátis),
-    # e o desenho faz dezenas de manchas. A requisição passava de 30 s e virava erro 500.
-    # Lotes normais gastam poucos milissegundos nisso. Se a sonda é lenta, devolve None: a
-    # página cai no estudo manual honesto ("indisponível") em vez de travar.
-    _env0 = calcular_envelope(poly_d, testadas, af_por_rua, estudo.get("af_exc"), 2.3)
-    if _env0 is not None:
-        calcular_mancha(_env0, faixa_tp_base, to_m2_max)
-    if time.perf_counter() - _sonda > 0.4:
-        return None
-
-    # altura máxima de VERDADE pra esse lote — o slider não pode ir além
-    # do ponto em que a projeção construível já não tem área nenhuma
-    # (calculado por lote, não um teto fixo igual pra todos). É uma
-    # varredura sequencial (ver desenho_lote.py), mais cara que uma busca
-    # binária — por isso só roda de fato na 1ª carga da página; as
-    # chamadas seguintes do slider já mandam o valor de volta e a gente
-    # só reaproveita, em vez de recalcular a cada arrastada.
+    # altura máxima de VERDADE pra esse lote (varredura sequencial, mais cara);
+    # o slider manda o valor de volta e a gente só reaproveita
     if altura_maxima_conhecida is not None:
         altura_maxima = altura_maxima_conhecida
     else:
         altura_maxima = calcular_altura_maxima(
             poly_d, testadas, af_por_rua, estudo.get("af_exc"), estudo["fator_b"],
-            faixa_tp_base, to_m2_max,
+            faixa_tp, to_m2_max,
         )
     altura_usada = min(altura, altura_maxima)
-
     lateral_m = _afastamento_lateral(altura_usada, estudo["fator_b"])
 
     envelope = calcular_envelope(poly_d, testadas, af_por_rua, estudo.get("af_exc"), lateral_m)
     inconstruivel = envelope is None
-
-    faixa_tp = faixa_tp_base if not inconstruivel else None
-
+    if inconstruivel:
+        faixa_tp = None
     mancha, limitante = (None, None)
     if not inconstruivel:
         mancha, limitante = calcular_mancha(envelope, faixa_tp, to_m2_max)
 
-    # construção existente (voo de 2015) levada pro MESMO referencial do
-    # desenho. Só quando pedido: o que já está construído não muda com a
-    # altura, então as chamadas do slider não pagam essa leitura.
-    existente = None
-    if com_existente:
-        existente = _construcoes_do_lote(achado["row"].get("ID_LT"), poly, poly_d)
-
-    return {
+    base.update({
         "inconstruivel": inconstruivel,
         "lateral_m": round(lateral_m, 2),
         "altura_maxima": altura_maxima,
         "altura_usada": round(altura_usada, 1),
-        "contorno": poligono_para_coords(poly_d),
-        "testadas": [{"rua": t["rua"], "comprimento_m": t["comprimento_m"],
-                       "classificacao": t.get("classificacao"),
-                       "indices_arestas": t["indices_arestas"]} for t in testadas],
-        "area_total": round(poly_d.area, 1),
         "envelope": poligono_para_coords(envelope) if envelope is not None else None,
         "envelope_area": round(envelope.area, 1) if envelope is not None else None,
         "faixa_tp": poligono_para_coords(faixa_tp) if faixa_tp is not None else None,
@@ -1126,8 +1105,8 @@ def _calcular_desenho(lat: float, lon: float, altura: float, res: dict | None = 
         "mancha": poligono_para_coords(mancha) if mancha is not None else None,
         "mancha_area": round(mancha.area, 1) if mancha is not None else None,
         "mancha_limitante": limitante,
-        "existente": existente,
-    }
+    })
+    return base
 
 
 @app.route("/consulta/estudo", methods=["POST"])
@@ -1263,7 +1242,7 @@ def consulta_dxf():
     achado = localizar_lote(ponto, EXTRAS.get("lote_ctm"))
     if achado is None:
         return "lote não identificado — não há desenho para exportar", 422
-    if desenho is None:
+    if desenho is None or desenho.get("sem_afastamentos"):
         # o estudo não conseguiu calcular o envelope deste lote (formato complexo): exporta só o
         # contorno oficial do CTM, em UTM, que continua sendo útil no CAD. O arquivo diz isso no INFO.
         poly = achado["poly"]
