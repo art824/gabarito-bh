@@ -15,6 +15,8 @@
   O que é "conta nossa" é o que mais precisa de conferência — e era
   exatamente o que ficava indistinguível do resto.
 #}
+{% macro br(v) %}{{ ('%g'|format(v))|replace('.', ',') }}{% endmacro %}
+
 {% macro fontes() %}
 <details class="fsec-fontes">
   <summary><span class="fsec-fontes-btn">De onde vêm estes dados?</span></summary>
@@ -221,35 +223,10 @@
         </div>
       </div>
 
-      {% if identificacao.edificacao %}
-      <div class="subcard-titulo">
-        <h4>Edificação existente</h4>
-        {% if identificacao.n_economias > 1 %}<span class="fonte mono">{{ identificacao.n_economias }} unidades no lote</span>{% endif %}
-      </div>
-      <div class="celulas">
-        <div class="cel cel-2"><span class="k">Tipo construtivo</span><span class="v">{{ identificacao.edificacao.tipo_construtivo or '—' }}</span></div>
-        <div class="cel cel-2"><span class="k">Uso</span><span class="v">{{ identificacao.edificacao.tipo_ocupacao or '—' }}</span></div>
-        <div class="cel cel-2"><span class="k">Padrão de acabamento</span><span class="v">{{ identificacao.edificacao.padrao_acabamento or '—' }}</span></div>
-        <div class="cel cel-3"><span class="k">Ano de construção</span><span class="v vnum">{{ identificacao.edificacao.ano_construcao|int if identificacao.edificacao.ano_construcao else '—' }}</span></div>
-        <div class="cel cel-3"><span class="k">Área construída</span><span class="v vnum">{% if identificacao.edificacao.area_construcao %}{{ '%g'|format(identificacao.edificacao.area_construcao) }} <i>m²</i>{% else %}—{% endif %}</span></div>
-        <div class="cel cel-full">
-          <span class="sub">Dados {{ 'da unidade consultada' if identificacao.unidade_consultada else 'de uma unidade de referência' }}{% if identificacao.n_economias > 1 and not identificacao.unidade_consultada %} — o lote tem {{ identificacao.n_economias }} unidades cadastradas{% endif %}. O cadastro reflete o que foi registrado na Prefeitura — reformas ou construções não averbadas podem não constar.</span>
-        </div>
-      </div>
-      {% else %}
-      <div class="subcard-titulo"><h4>Edificação existente</h4></div>
-      <div class="celulas">
-        <div class="cel cel-full">
-          <span class="v vsub">Sem registro de edificação para esta unidade no cadastro do IPTU.</span>
-          <span class="sub">Isso NÃO garante que o lote esteja vago: pode existir edificação ainda não registrada ou não averbada na base a que temos acesso. Confira em campo ou na Prefeitura.</span>
-        </div>
-      </div>
-      {% endif %}
-
       {% call fontes() %}
         {{ grupo_oficial() }}
         <ul>
-          <li><b>Índice cadastral, endereço, CEP, infraestrutura e dados da edificação</b> — Cadastro Imobiliário do IPTU da Prefeitura de BH (o mesmo cadastro que gera o carnê do IPTU).</li>
+          <li><b>Índice cadastral, endereço, CEP, infraestrutura</b> — Cadastro Imobiliário do IPTU da Prefeitura de BH (o mesmo cadastro que gera o carnê do IPTU).</li>
           <li><b>Área do terreno · IPTU</b> — o valor que consta nesse cadastro do IPTU.</li>
           <li><b>Área do terreno · CTM</b> — o valor que a própria Prefeitura calcula a partir do desenho oficial do lote no Cadastro Técnico Municipal. Pode divergir do valor do IPTU; se a diferença passa de 15%, avisamos na ficha.</li>
           <li><b>Bairro</b> — mapa oficial de bairros da Prefeitura.</li>
@@ -262,6 +239,98 @@
           {% endif %}
         </ul>
         <p class="fontes-nota">Todos os mapas e cadastros acima são públicos e podem ser conferidos no BHMap (bhmap.pbh.gov.br) e no SIURBE. A cópia que usamos foi baixada em julho/2026 — cadastros mudam, então confira a data se o lote for recente.</p>
+      {% endcall %}
+    </section>
+    {% endif %}
+
+    {% set ed = identificacao.edificacao if identificacao else none %}
+    {% if existente or identificacao %}
+    {% set ns.sec = ns.sec + 1 %}
+    <section class="fsec" id="existe-no-lote">
+      <header class="fsec-cab">
+        <span class="num">0{{ ns.sec }}</span>
+        <h3>O que existe no lote</h3>
+        <span class="fonte mono">IPTU · Foto aérea · SIATU</span>
+      </header>
+
+      <div class="subcard-titulo">
+        <h4>No cadastro do IPTU</h4>
+        {% if identificacao and identificacao.n_economias > 1 %}<span class="fonte mono">{{ identificacao.n_economias }} unidades no lote</span>{% endif %}
+      </div>
+      <div class="celulas">
+        {% if ed %}
+        <div class="cel cel-2"><span class="k">Tipo construtivo</span><span class="v">{{ ed.tipo_construtivo or '—' }}</span></div>
+        <div class="cel cel-2"><span class="k">Uso</span><span class="v">{{ ed.tipo_ocupacao or '—' }}</span></div>
+        <div class="cel cel-2"><span class="k">Padrão de acabamento</span><span class="v">{{ ed.padrao_acabamento or '—' }}</span></div>
+        <div class="cel cel-2"><span class="k">Ano de construção</span><span class="v vnum">{{ ed.ano_construcao|int if ed.ano_construcao else '—' }}</span></div>
+        {% endif %}
+        {% if existente and existente.iptu %}
+        <div class="cel cel-2"><span class="k">Área construída</span><span class="v vnum">{{ br(existente.iptu.area_construida_m2) }} <i>m²</i></span>
+          {% if existente.iptu.n_unidades > 1 %}<span class="sub">soma de {{ existente.iptu.n_unidades }} unidades{% if ed and ed.area_construcao %} · {{ 'a consultada' if identificacao.unidade_consultada else 'a de referência' }} tem {{ br(ed.area_construcao) }} m²{% endif %}</span>{% endif %}</div>
+        {% if existente.iptu.uso_ca_bas_pct is not none %}
+        <div class="cel cel-2"><span class="k">Potencial básico já usado</span><span class="v vnum">{{ existente.iptu.uso_ca_bas_pct }} <i>%</i></span>
+          <span class="sub">de {{ br(existente.iptu.potencial_bas_m2) }} m²{% if existente.iptu.uso_ca_max_pct is not none %} · {{ existente.iptu.uso_ca_max_pct }}% do máximo ({{ br(existente.iptu.potencial_max_m2) }} m²){% endif %}</span></div>
+        {% if existente.iptu.uso_ca_bas_pct > 100 %}
+        <div class="cel cel-full"><span class="sub">Acima de 100%: o que está construído já passa do coeficiente básico atual. É comum em prédio anterior à lei vigente ou aprovado com outorga — não indica, por si só, irregularidade.</span></div>
+        {% endif %}
+        {% endif %}
+        {% endif %}
+        {% if ed and identificacao.n_economias > 1 %}
+        <div class="cel cel-full"><span class="sub">Tipo, uso, padrão e ano são {{ 'da unidade consultada' if identificacao.unidade_consultada else 'de uma unidade de referência' }}.</span></div>
+        {% endif %}
+        {% if not ed and not (existente and existente.iptu) %}
+        <div class="cel cel-full">
+          <span class="v vsub">Sem registro de edificação no cadastro do IPTU.</span>
+          <span class="sub">Isso NÃO garante que o lote esteja vago: pode existir edificação ainda não registrada ou não averbada na base a que temos acesso. Confira em campo ou na Prefeitura.</span>
+        </div>
+        {% endif %}
+      </div>
+
+      {% if existente and existente.voo %}
+      <div class="subcard-titulo"><h4>Na foto aérea de 2015</h4></div>
+      <div class="celulas">
+        {% if existente.voo %}
+        <div class="cel cel-3"><span class="k">Projeção construída</span><span class="v vnum">{{ br(existente.voo.projecao_m2) }} <i>m²</i></span>
+          <span class="sub">{{ existente.voo.n }} construç{{ 'ão' if existente.voo.n == 1 else 'ões' }} · a mais alta com {{ br(existente.voo.altura_max_m) }} m</span></div>
+        <div class="cel cel-3"><span class="k">Taxa de ocupação atual</span><span class="v vnum">{{ br(existente.voo.to_real_pct) }} <i>%</i></span>
+          {% if existente.voo.to_max_pct %}<span class="sub">a lei permite {{ br(existente.voo.to_max_pct) }}% — usa {{ existente.voo.uso_da_to_pct }}% do permitido</span>{% endif %}</div>
+        {% endif %}
+      </div>
+      {% endif %}
+
+      {% if existente and (existente.n_licenciamentos or existente.n_regularizacoes) %}
+      <div class="subcard-titulo"><h4>Projetos aprovados na Prefeitura ({{ existente.n_licenciamentos + existente.n_regularizacoes }})</h4></div>
+      <div class="celulas">
+        {% for grupo, lista, total in [('Obra nova · licenciamento', existente.licenciamentos, existente.n_licenciamentos), ('Legalização · regularização', existente.regularizacoes, existente.n_regularizacoes)] %}
+        {% for p in lista %}
+        <div class="cel cel-full">
+          <span class="k">{{ grupo }}</span>
+          <span class="v">{{ p.titulo or 'Projeto' }}{% if p.uso %} · {{ p.uso }}{% endif %}</span>
+          <span class="sub">{% if p.data %}Aprovado em {{ p.data }}{% else %}Data de aprovação não informada{% endif %}{% if p.area_m2 %} · {{ br(p.area_m2) }} m²{% endif %}{% if p.pavimentos %} · {{ p.pavimentos }} pav.{% endif %}{% if p.unidades %} · {{ p.unidades }} un.{% endif %}{% if p.link %} · <a href="{{ p.link }}" target="_blank" rel="noopener">ver no SIATU</a>{% endif %}</span>
+        </div>
+        {% endfor %}
+        {% if total > lista|length %}<div class="cel cel-full"><span class="sub">{{ grupo }}: e mais {{ total - lista|length }}, consulte no SIATU.</span></div>{% endif %}
+        {% endfor %}
+      </div>
+      {% endif %}
+
+      {% if existente and existente.avisos %}
+      <div class="celulas">
+        {% for aviso in existente.avisos %}<div class="cel cel-full cel-aviso">⚠ {{ aviso }}</div>{% endfor %}
+      </div>
+      {% endif %}
+      {% call fontes() %}
+        {{ grupo_oficial() }}
+        <ul>
+          <li><b>Contorno e altura das construções</b> — levantamento aéreo da Prefeitura de BH feito em <b>2015</b>. Mostra o que estava construído naquele ano: obra mais nova não aparece, e o que foi demolido depois continua aparecendo.</li>
+          <li><b>Tipo, uso, padrão, ano e área construída</b> — Cadastro Imobiliário do IPTU (a área é a soma das áreas de todas as unidades do lote ). Reformas ou obras não averbadas podem não constar.</li>
+          <li><b>Projetos</b> — só os com situação <b>aprovado</b> no cadastro de projetos de edificação da Prefeitura (SIATU), baixado em setembro/2026. Requerimentos e pendências não entram.</li>
+        </ul>
+        {{ grupo_conta() }}
+        <ul>
+          <li><b>Taxa de ocupação atual</b> — projeção das construções da foto de 2015 dividida pela área do lote. Tudo que tem telhado entra, então é uma aproximação, não o cálculo da fiscalização.</li>
+          <li><b>Potencial básico já usado</b> — área construída do IPTU dividida pelo potencial do CA desta ficha.</li>
+        </ul>
       {% endcall %}
     </section>
     {% endif %}
@@ -633,7 +702,6 @@
     </section>
     {% endif %}
 
-    {% macro br(v) %}{{ ('%g'|format(v))|replace('.', ',') }}{% endmacro %}
     {% if desenho %}
     {% set ns.sec = ns.sec + 1 %}
     <section class="fsec fsec-estudo" id="anexo-interativo">
@@ -760,59 +828,6 @@
 
     </section>
 
-    {% if existente %}
-    {% set ns.sec = ns.sec + 1 %}
-    <section class="fsec" id="existe-no-lote">
-      <header class="fsec-cab">
-        <span class="num">0{{ ns.sec }}</span>
-        <h3>O que existe no lote</h3>
-        <span class="fonte mono">Foto aérea · IPTU · SIATU</span>
-      </header>
-      <div class="celulas">
-        {% if existente.voo %}
-        <div class="cel cel-3"><span class="k">Projeção construída · foto aérea de 2015</span><span class="v vnum">{{ br(existente.voo.projecao_m2) }} <i>m²</i></span>
-          <span class="sub">{{ existente.voo.n }} construç{{ 'ão' if existente.voo.n == 1 else 'ões' }} · a mais alta com {{ br(existente.voo.altura_max_m) }} m</span></div>
-        <div class="cel cel-3"><span class="k">Taxa de ocupação atual</span><span class="v vnum">{{ br(existente.voo.to_real_pct) }} <i>%</i></span>
-          {% if existente.voo.to_max_pct %}<span class="sub">a lei permite {{ br(existente.voo.to_max_pct) }}% — usa {{ existente.voo.uso_da_to_pct }}% do permitido</span>{% endif %}</div>
-        {% endif %}
-        {% if existente.iptu %}
-        <div class="cel {{ 'cel-3' if existente.iptu.uso_ca_bas_pct is not none else 'cel-full' }}"><span class="k">Área construída · IPTU</span><span class="v vnum">{{ br(existente.iptu.area_construida_m2) }} <i>m²</i></span>
-          <span class="sub">soma de {{ existente.iptu.n_unidades }} unidade{{ '' if existente.iptu.n_unidades == 1 else 's' }}</span></div>
-        {% if existente.iptu.uso_ca_bas_pct is not none %}
-        <div class="cel cel-3"><span class="k">Potencial básico já usado</span><span class="v vnum">{{ existente.iptu.uso_ca_bas_pct }} <i>%</i></span>
-          <span class="sub">de {{ br(existente.iptu.potencial_bas_m2) }} m²{% if existente.iptu.uso_ca_max_pct is not none %} · {{ existente.iptu.uso_ca_max_pct }}% do máximo ({{ br(existente.iptu.potencial_max_m2) }} m²){% endif %}</span></div>
-        {% if existente.iptu.uso_ca_bas_pct > 100 %}
-        <div class="cel cel-full"><span class="sub">Acima de 100%: o que está construído já passa do coeficiente básico atual. É comum em prédio anterior à lei vigente ou aprovado com outorga — não indica, por si só, irregularidade.</span></div>
-        {% endif %}
-        {% endif %}
-        {% endif %}
-        {% for aviso in existente.avisos %}<div class="cel cel-full cel-aviso">⚠ {{ aviso }}</div>{% endfor %}
-        {% for grupo, lista, total in [('Obra nova · licenciamento', existente.licenciamentos, existente.n_licenciamentos), ('Legalização · regularização', existente.regularizacoes, existente.n_regularizacoes)] %}
-        {% for p in lista %}
-        <div class="cel cel-full">
-          <span class="k">{{ grupo }}</span>
-          <span class="v">{{ p.titulo or 'Projeto' }}{% if p.uso %} · {{ p.uso }}{% endif %}</span>
-          <span class="sub">{% if p.data %}Aprovado em {{ p.data }}{% else %}Data de aprovação não informada{% endif %}{% if p.area_m2 %} · {{ br(p.area_m2) }} m²{% endif %}{% if p.pavimentos %} · {{ p.pavimentos }} pav.{% endif %}{% if p.unidades %} · {{ p.unidades }} un.{% endif %}{% if p.link %} · <a href="{{ p.link }}" target="_blank" rel="noopener">ver no SIATU</a>{% endif %}</span>
-        </div>
-        {% endfor %}
-        {% if total > lista|length %}<div class="cel cel-full"><span class="sub">{{ grupo }}: e mais {{ total - lista|length }}, consulte no SIATU.</span></div>{% endif %}
-        {% endfor %}
-      </div>
-      {% call fontes() %}
-        {{ grupo_oficial() }}
-        <ul>
-          <li><b>Contorno e altura das construções</b> — levantamento aéreo da Prefeitura de BH feito em <b>2015</b>. Mostra o que estava construído naquele ano: obra mais nova não aparece, e o que foi demolido depois continua aparecendo.</li>
-          <li><b>Área construída</b> — soma das áreas de todas as unidades do lote no Cadastro Imobiliário do IPTU.</li>
-          <li><b>Projetos</b> — só os com situação <b>aprovado</b> no cadastro de projetos de edificação da Prefeitura (SIATU), baixado em setembro/2026. Requerimentos e pendências não entram.</li>
-        </ul>
-        {{ grupo_conta() }}
-        <ul>
-          <li><b>Taxa de ocupação atual</b> — projeção das construções da foto de 2015 dividida pela área do lote. Tudo que tem telhado entra, então é uma aproximação, não o cálculo da fiscalização.</li>
-          <li><b>Potencial básico já usado</b> — área construída do IPTU dividida pelo potencial do CA desta ficha.</li>
-        </ul>
-      {% endcall %}
-    </section>
-    {% endif %}
 
     {% if resultado.lote_real %}
     <div class="estudo-dxf estudo-dxf-fora">
