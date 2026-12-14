@@ -532,7 +532,7 @@
     var svgNS = "http://www.w3.org/2000/svg";
     var inH = $("est-altura");
     var base = est.desenho_inicial;      /* contorno, testadas, existente */
-    var camExist = $("cam-existente"), camAf = $("cam-afast");
+    var camExist = $("cam-existente");
     var ativo = false, ultimo = null, carregado = false;
 
     function legenda(id, txt) {
@@ -604,7 +604,11 @@
           gExist = limparGrupo("g-existente");
       var n = base.contorno.length - 1;
       var tr = criarTransform(base.contorno);
-      var verAf = !!d && (!camAf || camAf.checked);
+      /* lote largo e raso deixa um vazio em cima: corta o quadro nele, para o desenho ficar maior */
+      var bbL = bbox(base.contorno);
+      var topo = Math.max(0, Math.min(Math.round(RUA_Y - bbL.maxy * tr.esc - 80), 180));
+      $("est-svg").setAttribute("viewBox", "0 " + topo + " 400 " + (344 - topo));
+      var verAf = !!d;
 
       gLote.appendChild(svgEl("path", { d: pathD(base.contorno, tr), fill: "#FBF8F0", stroke: "#14202C", "stroke-width": "2" }));
 
@@ -666,7 +670,7 @@
 
       /* área: caixa de destaque grande, posição fixa (canto sup. esquerdo,
          como na imagem de referência) */
-      var gArea = svgEl("g", { class: "area-caixa", transform: "translate(16 16)" });
+      var gArea = svgEl("g", { class: "area-caixa", transform: "translate(16 " + (topo + 12) + ")" });
       gArea.appendChild(svgEl("rect", { width: 112, height: 42 }));
       var rot = svgEl("text", {
         class: "area-rotulo", x: 56, y: 14, "text-anchor": "middle",
@@ -687,7 +691,7 @@
          largura do desenho, desce para baixo dela. */
       try {
         var svgDes = gCotas.ownerSVGElement, vb = svgDes && svgDes.viewBox && svgDes.viewBox.baseVal;
-        var cx1 = 12, cy1 = 12, cx2 = 132, cy2 = 62;
+        var cx1 = 12, cy1 = topo + 8, cx2 = 132, cy2 = topo + 58;
         nomesVia.forEach(function (el) {
           var b = el.getBBox();
           if (b.x + b.width < cx1 || b.x > cx2 || b.y + b.height < cy1 || b.y > cy2) return;
@@ -803,10 +807,8 @@
       ativo = liga;
       $("revela-controle").classList.toggle("aberta", liga);
       $("revela-altura").classList.toggle("aberta", liga);
-      var lab = document.querySelector(".camada-af");
-      if (lab) lab.hidden = !liga;
       if (btn) {
-        btn.textContent = liga ? "Desativar estudo interativo" : "Ativar estudo interativo";
+        btn.classList.remove("calculando");
         btn.setAttribute("aria-pressed", String(liga));
       }
     }
@@ -823,7 +825,7 @@
         renderizar(ultimo, ultimo.altura_usada);
         return;
       }
-      if (btn) btn.textContent = "Calculando…";
+      if (btn) btn.classList.add("calculando");
       pedirAltura(parseFloat(inH.value), function (d) {
         if (d.sem_afastamentos) { desativar(); avisar(d.sem_afastamentos); return; }
         carregado = true;
@@ -841,10 +843,14 @@
       ga("estudo_beta_aberto");
       ativar();
     });
-    [camExist, camAf].forEach(function (c) {
-      if (c) c.addEventListener("change", function () {
-        renderizar(ativo ? ultimo : null, ativo ? ultimo.altura_usada : undefined);
-      });
+    if (camExist) camExist.addEventListener("change", function () {
+      renderizar(ativo ? ultimo : null, ativo ? ultimo.altura_usada : undefined);
+    });
+    var mais = document.querySelector(".mais-btn");
+    if (mais) mais.addEventListener("click", function () {
+      var alvo = $("mais-potencial"), abrir = !alvo.classList.contains("aberta");
+      alvo.classList.toggle("aberta", abrir);
+      mais.setAttribute("aria-expanded", String(abrir));
     });
     if (inH) inH.addEventListener("input", function () {
       var H = parseFloat(inH.value);

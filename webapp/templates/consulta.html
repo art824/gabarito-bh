@@ -672,12 +672,17 @@
             <span class="leg-linha leg-nota" id="est-nota-planta" hidden>*AF por exceção da {{ estudo.af_exc_ade }}</span>
             {% endif %}
           </div>
-          <div class="camadas" role="group" aria-label="Camadas do desenho">
-            {% if desenho.existente %}
-            <label class="camada"><input type="checkbox" id="cam-existente" checked> Construção existente</label>
-            {% endif %}
-            <label class="camada camada-af" hidden><input type="checkbox" id="cam-afast" checked> Afastamentos e projeção máxima</label>
-          </div>
+        </div>
+
+        <div class="barra-camadas">
+          {% if estudo and not desenho.sem_afastamentos %}
+          <button type="button" class="chave chave-estudo" id="btn-estudo" aria-pressed="false"><i></i><span>Estudo interativo</span> <em class="selo-beta mono">BETA</em></button>
+          <span class="ativar-so-pc">Estudo interativo: disponível no computador.</span>
+          {% endif %}
+          {% if desenho.existente %}
+          <label class="chave"><input type="checkbox" id="cam-existente" checked><i></i><span>Construção existente</span></label>
+          {% endif %}
+          <p class="ativar-aviso" id="ativar-aviso" role="status"{% if not desenho.sem_afastamentos %} hidden{% endif %}>{{ desenho.sem_afastamentos or '' }}</p>
         </div>
 
         <div class="revela" id="revela-controle"><div>
@@ -695,20 +700,6 @@
 
         </div></div>
 
-        <div class="reportar-popover" id="reportar-popover" hidden>
-          <button type="button" class="info-popover-fechar" data-fechar-reportar aria-label="Fechar">×</button>
-          <p class="reportar-titulo">O desenho não bate com a realidade?</p>
-          <div class="reportar-opcoes">
-            <label><input type="radio" name="reportar-tipo" value="formato" checked> O formato do lote não bate</label>
-            <label><input type="radio" name="reportar-tipo" value="medidas"> As medidas não batem</label>
-          </div>
-          <textarea id="reportar-comentario" placeholder="Comentário (opcional)" rows="2"></textarea>
-          <button type="button" class="botao botao-mini" id="reportar-enviar">Enviar relato</button>
-          <p class="reportar-obs mono" id="reportar-obs" hidden>Relato enviado, obrigado — isso ajuda a melhorar o motor.</p>
-        </div>
-        </div>{# /estudo-col-esq #}
-
-        <div class="estudo-painel">
           <div class="revela" id="revela-altura"><div>
           <div class="painel-grupo painel-altura">
             <span class="grupo-k">Mudam com a altura pretendida</span>
@@ -725,12 +716,27 @@
           </div>
           </div></div>
 
+        <div class="reportar-popover" id="reportar-popover" hidden>
+          <button type="button" class="info-popover-fechar" data-fechar-reportar aria-label="Fechar">×</button>
+          <p class="reportar-titulo">O desenho não bate com a realidade?</p>
+          <div class="reportar-opcoes">
+            <label><input type="radio" name="reportar-tipo" value="formato" checked> O formato do lote não bate</label>
+            <label><input type="radio" name="reportar-tipo" value="medidas"> As medidas não batem</label>
+          </div>
+          <textarea id="reportar-comentario" placeholder="Comentário (opcional)" rows="2"></textarea>
+          <button type="button" class="botao botao-mini" id="reportar-enviar">Enviar relato</button>
+          <p class="reportar-obs mono" id="reportar-obs" hidden>Relato enviado, obrigado — isso ajuda a melhorar o motor.</p>
+        </div>
+        </div>{# /estudo-col-esq #}
+
+        <div class="estudo-painel">
+
           {% if estudo %}
           {# mesma área de "o que já existe" (a do cadastro), para os dois quadros baterem #}
           {% set area = (resultado.lote_real.area_m2 if resultado.lote_real and resultado.lote_real.area_m2 else desenho.area_total) %}
           <div class="painel-grupo">
-            <span class="grupo-k">Do lote — não mudam com a altura</span>
-            <div class="grupo-cel">
+            <span class="grupo-k">O que a lei permite</span>
+            <div class="grupo-cel grupo-3">
               {% if desenho.testadas %}
               <div class="gcel"><span class="k">Testada</span><b>{{ br(desenho.testadas[0].comprimento_m) }}</b><i class="mono">m</i></div>
               {% endif %}
@@ -747,7 +753,7 @@
 
           {% if existente and (existente.voo or existente.iptu) %}
                     <div class="painel-grupo painel-existente">
-            <span class="grupo-k">O que já existe no lote</span>
+            <span class="grupo-k">Já construído</span>
             <div class="grupo-cel">
               {% if existente.voo %}
               <div class="gcel"><span class="k">Projeção construída <em>· voo 2015</em></span><b>{{ br(existente.voo.projecao_m2) }}</b><i class="mono">m²</i>
@@ -760,11 +766,17 @@
                 <span class="existente-sub">soma de {{ existente.iptu.n_unidades }} unidade{{ '' if existente.iptu.n_unidades == 1 else 's' }}</span></div>
               {% if existente.iptu.uso_ca_bas_pct is not none %}
               <div class="gcel"><span class="k">Potencial básico já usado</span><b>{{ existente.iptu.uso_ca_bas_pct }}</b><i class="mono">%</i>
-                <span class="existente-sub">de {{ br(existente.iptu.potencial_bas_m2) }} m²{% if existente.iptu.uso_ca_max_pct is not none %} · {{ existente.iptu.uso_ca_max_pct }}% do máximo ({{ br(existente.iptu.potencial_max_m2) }} m²){% endif %}</span>
-                {% if existente.iptu.uso_ca_bas_pct > 100 %}<span class="existente-sub">Acima de 100%: o que está construído já passa do coeficiente básico atual. É comum em prédio anterior à lei vigente ou aprovado com outorga — não indica, por si só, irregularidade.</span>{% endif %}</div>
+                <span class="existente-sub">de {{ br(existente.iptu.potencial_bas_m2) }} m²</span>
+                <button type="button" class="mais-btn" aria-expanded="false" aria-controls="mais-potencial">{% if existente.iptu.uso_ca_bas_pct > 100 %}Por que passa de 100%?{% else %}Ver detalhe{% endif %}</button></div>
               {% endif %}
               {% endif %}
             </div>
+            {% if existente.iptu and existente.iptu.uso_ca_bas_pct is not none %}
+            <div class="revela" id="mais-potencial"><div><p class="mais-texto">
+              {% if existente.iptu.uso_ca_max_pct is not none %}Equivale a {{ existente.iptu.uso_ca_max_pct }}% do potencial máximo ({{ br(existente.iptu.potencial_max_m2) }} m²).{% endif %}
+              {% if existente.iptu.uso_ca_bas_pct > 100 %}Acima de 100%, o que está construído já passa do coeficiente básico atual. É comum em prédio anterior à lei vigente ou aprovado com outorga: não indica, por si só, irregularidade.{% endif %}
+            </p></div></div>
+            {% endif %}
             {% if existente.avisos %}
             <ul class="existente-avisos">
               {% for aviso in existente.avisos %}<li>{{ aviso }}</li>{% endfor %}
@@ -791,19 +803,6 @@
         </ul>
       {% endcall %}
 
-      {% if estudo %}
-      <div class="ativar-estudo" id="ativar-estudo">
-        <div class="ativar-texto">
-          <p class="ativar-titulo">Estudo interativo <span class="selo-beta mono">BETA</span></p>
-          <p>Mostra os afastamentos no desenho e simula quanto dá para construir conforme a altura.</p>
-          <p class="ativar-so-pc">Disponível no computador, onde a tela comporta o desenho e o controle de altura.</p>
-          <p class="ativar-aviso" id="ativar-aviso" role="status"{% if not desenho.sem_afastamentos %} hidden{% endif %}>{{ desenho.sem_afastamentos or '' }}</p>
-        </div>
-        {% if not desenho.sem_afastamentos %}
-        <button type="button" class="botao botao-mini" id="btn-estudo" aria-pressed="false">Ativar estudo interativo</button>
-        {% endif %}
-      </div>
-      {% endif %}
     </section>
 
     {% if existente and (existente.n_licenciamentos or existente.n_regularizacoes) %}
