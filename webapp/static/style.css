@@ -2272,3 +2272,19 @@ html { scrollbar-width: thin; scrollbar-color: var(--linha, #C9C2B0) var(--papel
 @media (min-width: 761px) { .fsec-estudo .estudo-desenho #est-svg { width: 65%; margin: 0 auto; } }
 /* célula que sobra numa linha ocupa as duas colunas */
 .fsec-estudo .grupo-cel > .gcel:last-child:nth-child(odd) { grid-column: 1 / -1; }
+/* a seção 02 começa por um subtítulo: sem o filete solto embaixo do título */
+#existe-no-lote .fsec-cab { border-bottom: 0; }
+
+/* afastamentos com o estudo desligado: traço no lugar do número e aviso colorido */
+.painel-afast .vazio, .painel-afast .ligue-aviso { display: none; }
+@media (min-width: 761px) {
+  .painel-afast.desligado .vazio { display: inline; color: var(--grafite); }
+  .painel-afast.desligado #est-lat-destaque, .painel-afast.desligado #est-lat-destaque + i,
+  .painel-afast.desligado .existente-sub { display: none; }
+  .painel-afast.desligado .ligue-aviso { display: block; margin: 8px 0 0; padding: 10px 12px; font-size: 13px; line-height: 1.45;
+    color: var(--terra); border: 1.5px solid var(--terra); background: color-mix(in srgb, var(--terra) 10%, transparent); }
+}
+@media (hover: none) and (pointer: coarse) and (max-width: 950px) {
+  .painel-afast.desligado .vazio, .painel-afast.desligado .ligue-aviso { display: none; }
+  .painel-afast.desligado #est-lat-destaque, .painel-afast.desligado #est-lat-destaque + i { display: inline; }
+}

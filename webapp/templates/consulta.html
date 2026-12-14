@@ -306,8 +306,13 @@
         <div class="cel cel-full">
           <span class="k">{{ grupo }}</span>
           <span class="v">{{ p.titulo or 'Projeto' }}{% if p.uso %} · {{ p.uso }}{% endif %}</span>
-          <span class="sub">{% if p.data %}Aprovado em {{ p.data }}{% else %}Data de aprovação não informada{% endif %}{% if p.area_m2 %} · {{ br(p.area_m2) }} m²{% endif %}{% if p.pavimentos %} · {{ p.pavimentos }} pav.{% endif %}{% if p.unidades %} · {{ p.unidades }} un.{% endif %}{% if p.link %} · <a href="{{ p.link }}" target="_blank" rel="noopener">ver no SIATU</a>{% endif %}</span>
+          {% if p.link %}<span class="sub"><a href="{{ p.link }}" target="_blank" rel="noopener">ver no SIATU</a></span>{% endif %}
         </div>
+        {% set todos = p.area_m2 and p.pavimentos and p.unidades %}
+        <div class="cel {{ 'cel-2' if todos else 'cel-3' }}"><span class="k">Aprovado em</span><span class="v vnum">{{ p.data or '—' }}</span></div>
+        <div class="cel {{ 'cel-2' if todos else 'cel-3' }}"><span class="k">Área aprovada</span><span class="v vnum">{% if p.area_m2 %}{{ br(p.area_m2) }} <i>m²</i>{% else %}—{% endif %}</span></div>
+        <div class="cel {{ 'cel-1' if todos else 'cel-3' }}"><span class="k">Pavimentos</span><span class="v vnum">{{ p.pavimentos or '—' }}</span></div>
+        <div class="cel {{ 'cel-1' if todos else 'cel-3' }}"><span class="k">Unidades</span><span class="v vnum">{{ p.unidades or '—' }}</span></div>
         {% endfor %}
         {% if total > lista|length %}<div class="cel cel-full"><span class="sub">{{ grupo }}: e mais {{ total - lista|length }}, consulte no SIATU.</span></div>{% endif %}
         {% endfor %}
@@ -803,15 +808,16 @@
 
           {% if estudo %}
           {% set af = estudo.af_exc if estudo.af_exc is not none else estudo.af %}
-          <div class="painel-grupo painel-afast">
+          <div class="painel-grupo painel-afast{% if not desenho.sem_afastamentos %} desligado{% endif %}">
             <span class="grupo-k">Afastamentos</span>
             <div class="grupo-cel">
               <div class="gcel"><span class="k">Frontal</span>{% if af is not none %}<b>{{ br(af) }}</b><i class="mono">m</i>{% else %}<b>sem exigência</b>{% endif %}</div>
-              <div class="gcel"><span class="k">Laterais e fundos</span><b id="est-lat-destaque">2,30</b><i class="mono">m</i>
+              <div class="gcel"><span class="k">Laterais e fundos</span><b class="vazio">—</b><b id="est-lat-destaque">2,30</b><i class="mono">m</i>
                 <span class="existente-sub">para <span id="af-altura">9,0 m</span> de altura</span></div>
               <div class="gcel gcel-area"><span class="k">Área construtiva máx.</span><b id="est-area-max">—</b><i class="mono">m²</i>
-                <span class="existente-sub" id="area-dica">ligue o estudo interativo para calcular</span></div>
+                <span class="existente-sub" id="area-dica"></span></div>
             </div>
+            <p class="ligue-aviso">Para ver os afastamentos laterais, de fundos e a área construtiva, ligue a chave <b>Estudo interativo</b>, logo abaixo do mapa.</p>
           </div>
           {% endif %}
         </div>

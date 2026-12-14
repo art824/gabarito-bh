@@ -809,11 +809,13 @@
     function mostrarAtivo(liga) {
       ativo = liga;
       $("revela-controle").classList.toggle("aberta", liga);
+      var quadro = document.querySelector(".painel-afast");
+      if (quadro) quadro.classList.toggle("desligado", !liga);
       if (!liga && $("est-lat-destaque")) {   /* desligado: volta aos 9 m de partida */
         $("est-lat-destaque").textContent = "2,30";
         $("af-altura").textContent = "9,0 m";
         $("est-area-max").textContent = "—";
-        $("area-dica").textContent = "ligue o estudo interativo para calcular";
+        $("area-dica").textContent = "";
       }
       if (btn) {
         btn.classList.remove("calculando");
