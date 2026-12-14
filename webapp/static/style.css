@@ -2263,49 +2263,10 @@ html { scrollbar-width: thin; scrollbar-color: var(--linha, #C9C2B0) var(--papel
 /* nome da rua na planta: letra e contorno seguem o tema */
 #g-cotas > text { fill: var(--tinta); stroke: var(--papel-vivo); }
 
-/* ---------- planta compacta: desenho, controle e números numa tela só ---------- */
-.fsec-estudo .estudo-desenho { padding: 10px 16px 8px; }
-.fsec-estudo .estudo-desenho svg { height: clamp(180px, 30vh, 300px); }
-.fsec-estudo .leg-linhas { margin-top: 6px; padding-top: 8px; flex-direction: row; flex-wrap: wrap; gap: 4px 14px; }
-.fsec-estudo .leg-linha { font-size: 11.5px; }
-.fsec-estudo .estudo-col-esq .controle-h { margin: 0 16px 8px; padding: 8px 12px; }
-.fsec-estudo .controle-h-topo { margin-bottom: 4px; }
-.fsec-estudo .controle-h-topo label { font-size: 13px; }
-.fsec-estudo .controle-h-topo output { font-size: 18px; }
-.fsec-estudo .controle-h input[type="range"] { margin: 0 0 6px; }
-.fsec-estudo .painel-altura { padding: 0 16px 12px; }
-.fsec-estudo .painel-altura .grupo-k { display: none; }
-.fsec-estudo .destaques-altura { grid-template-columns: 1fr 1fr; }
-.fsec-estudo .destaque-h { padding: 7px 12px; }
-.fsec-estudo .destaque-h b { font-size: 19px; }
-.fsec-estudo .estudo-painel { padding: 12px 14px; gap: 12px; }
-.fsec-estudo .painel-grupo .grupo-k { margin-bottom: 5px; }
-.fsec-estudo .grupo-3 { grid-template-columns: repeat(3, 1fr); }
-.fsec-estudo .gcel { padding: 6px 10px; min-width: 0; }
-.fsec-estudo .gcel .k { font-size: 8px; letter-spacing: .05em; margin-bottom: 1px; }
-.fsec-estudo .gcel b { font-size: 16px; }
-.fsec-estudo .existente-sub { font-size: 10px; line-height: 1.35; margin-top: 1px; }
-.fsec-estudo .existente-avisos { padding: 6px 10px; }
-@media (max-width: 760px) {
-  .fsec-estudo .grupo-3 { grid-template-columns: repeat(2, 1fr); }
-  .fsec-estudo .barra-camadas { padding: 10px 12px; }
-}
+/* ---------- planta do lote: mapa grande, letras iguais às do resto da ficha ---------- */
+@media (min-width: 761px) { .fsec-estudo .estudo-corpo { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); } }
 .fsec-estudo #est-lat-calc { margin: 0; }
-.fsec-estudo .barra-camadas label.chave { margin: 0; }
-.fsec-estudo .barra-camadas { padding-top: 7px; padding-bottom: 7px; }
-.fsec-estudo .controle-h-base { gap: 2px 12px; }
+.fsec-estudo .painel-altura { padding: 0 20px 18px; }
 @media (max-width: 760px), (hover: none) and (pointer: coarse) and (max-width: 950px) {
   .barra-camadas .chave-estudo { display: none; }
-}
-@media (max-width: 760px) { .fsec-estudo .estudo-desenho svg { height: auto; } }
-/* telas largas: legenda ao lado do desenho, para o lote ficar maior sem empurrar o controle para fora */
-@media (min-width: 761px) {
-  .fsec-estudo .estudo-desenho { display: grid; grid-template-columns: 128px minmax(0, 1fr); gap: 10px; align-items: end; }
-  .fsec-estudo .estudo-desenho svg { grid-column: 2; grid-row: 1; height: clamp(215px, 37vh, 340px); }
-  .fsec-estudo .leg-linhas { grid-column: 1; grid-row: 1; flex-direction: column; flex-wrap: nowrap; gap: 8px; border-top: 0; margin: 0; padding: 0; }
-  .fsec-estudo .leg-linha { align-items: flex-start; font-size: 11px; line-height: 1.35; }
-  .fsec-estudo .destaque-h { flex-wrap: nowrap; align-items: baseline; }
-  .fsec-estudo .destaque-h .k { flex: 1 1 auto; font-size: 8.5px; letter-spacing: .06em; margin: 0; }
-  .fsec-estudo .destaque-h b { font-size: 18px; }
-  .fsec-estudo #est-lat-calc, .fsec-estudo #est-h-max { font-size: 9px; }
 }
