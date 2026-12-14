@@ -619,7 +619,7 @@
           stroke: "#4A463C", "stroke-width": "1.2", "stroke-dasharray": "4 2",
         }));
       });
-      legenda("leg-existente", existentes.length ? "Construção existente (levantamento aéreo da Prefeitura, 2015)" : "");
+      legenda("leg-existente", existentes.length ? "Construção existente (voo de 2015)" : "");
 
       var linhaEnv = document.querySelector(".leg-envelope"), linhaMancha = document.querySelector(".leg-mancha");
       var nota = $("est-nota-planta");

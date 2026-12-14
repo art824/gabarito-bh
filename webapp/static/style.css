@@ -2298,3 +2298,14 @@ html { scrollbar-width: thin; scrollbar-color: var(--linha, #C9C2B0) var(--papel
   .barra-camadas .chave-estudo { display: none; }
 }
 @media (max-width: 760px) { .fsec-estudo .estudo-desenho svg { height: auto; } }
+/* telas largas: legenda ao lado do desenho, para o lote ficar maior sem empurrar o controle para fora */
+@media (min-width: 761px) {
+  .fsec-estudo .estudo-desenho { display: grid; grid-template-columns: 128px minmax(0, 1fr); gap: 10px; align-items: end; }
+  .fsec-estudo .estudo-desenho svg { grid-column: 2; grid-row: 1; height: clamp(215px, 37vh, 340px); }
+  .fsec-estudo .leg-linhas { grid-column: 1; grid-row: 1; flex-direction: column; flex-wrap: nowrap; gap: 8px; border-top: 0; margin: 0; padding: 0; }
+  .fsec-estudo .leg-linha { align-items: flex-start; font-size: 11px; line-height: 1.35; }
+  .fsec-estudo .destaque-h { flex-wrap: nowrap; align-items: baseline; }
+  .fsec-estudo .destaque-h .k { flex: 1 1 auto; font-size: 8.5px; letter-spacing: .06em; margin: 0; }
+  .fsec-estudo .destaque-h b { font-size: 18px; }
+  .fsec-estudo #est-lat-calc, .fsec-estudo #est-h-max { font-size: 9px; }
+}
