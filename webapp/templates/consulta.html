@@ -813,23 +813,18 @@
         <h3>Projetos aprovados ({{ existente.n_licenciamentos + existente.n_regularizacoes }})</h3>
         <span class="fonte mono">SIATU</span>
       </header>
-            <div class="existente-projetos">
-              {% for grupo, lista, total in [('Obra nova · licenciamento', existente.licenciamentos, existente.n_licenciamentos), ('Legalização · regularização', existente.regularizacoes, existente.n_regularizacoes)] %}
-              {% if total %}
-              <h5>{{ grupo }} ({{ total }})</h5>
-              <ul>
-                {% for p in lista %}
-                <li>
-                  <b>{{ p.titulo or 'Projeto' }}</b>{% if p.uso %} · {{ p.uso }}{% endif %}<br>
-                  <span class="mono">{% if p.data %}aprovado em {{ p.data }}{% else %}data de aprovação não informada{% endif %}{% if p.area_m2 %} · {{ br(p.area_m2) }} m²{% endif %}{% if p.pavimentos %} · {{ p.pavimentos }} pav.{% endif %}{% if p.unidades %} · {{ p.unidades }} un.{% endif %}</span>
-                  {% if p.link %} · <a href="{{ p.link }}" target="_blank" rel="noopener">ver no SIATU</a>{% endif %}
-                </li>
-                {% endfor %}
-                {% if total > lista|length %}<li class="mono">e mais {{ total - lista|length }} — consulte no SIATU</li>{% endif %}
-              </ul>
-              {% endif %}
-              {% endfor %}
-            </div>
+      <div class="celulas">
+        {% for grupo, lista, total in [('Obra nova · licenciamento', existente.licenciamentos, existente.n_licenciamentos), ('Legalização · regularização', existente.regularizacoes, existente.n_regularizacoes)] %}
+        {% for p in lista %}
+        <div class="cel cel-full">
+          <span class="k">{{ grupo }}</span>
+          <span class="v">{{ p.titulo or 'Projeto' }}{% if p.uso %} · {{ p.uso }}{% endif %}</span>
+          <span class="sub">{% if p.data %}Aprovado em {{ p.data }}{% else %}Data de aprovação não informada{% endif %}{% if p.area_m2 %} · {{ br(p.area_m2) }} m²{% endif %}{% if p.pavimentos %} · {{ p.pavimentos }} pav.{% endif %}{% if p.unidades %} · {{ p.unidades }} un.{% endif %}{% if p.link %} · <a href="{{ p.link }}" target="_blank" rel="noopener">ver no SIATU</a>{% endif %}</span>
+        </div>
+        {% endfor %}
+        {% if total > lista|length %}<div class="cel cel-full"><span class="sub">{{ grupo }}: e mais {{ total - lista|length }}, consulte no SIATU.</span></div>{% endif %}
+        {% endfor %}
+      </div>
       {% call fontes() %}
         {{ grupo_oficial() }}
         <ul>

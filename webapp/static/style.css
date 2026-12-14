@@ -2257,8 +2257,6 @@ dialog.info-dialog.fechando::backdrop { animation: dialogo-fundo-sai .2s ease bo
 /* barra de rolagem fina e na cor do papel (em vez do cinza/preto padrão) */
 html { scrollbar-width: thin; scrollbar-color: var(--linha, #C9C2B0) var(--papel, #F2EDE0); }
 
-/* projetos aprovados em seção própria */
-#projetos-aprovados .existente-projetos { border: 1.5px solid var(--tinta); border-top: none; background: var(--papel-vivo); padding: 6px 18px 14px; }
 
 /* nome da rua na planta: letra e contorno seguem o tema */
 #g-cotas > text { fill: var(--tinta); stroke: var(--papel-vivo); }
@@ -2270,3 +2268,5 @@ html { scrollbar-width: thin; scrollbar-color: var(--linha, #C9C2B0) var(--papel
 @media (max-width: 760px), (hover: none) and (pointer: coarse) and (max-width: 950px) {
   .barra-camadas .chave-estudo { display: none; }
 }
+/* o desenho 35% menor que a largura da coluna, centrado */
+@media (min-width: 761px) { .fsec-estudo .estudo-desenho #est-svg { width: 65%; margin: 0 auto; } }
