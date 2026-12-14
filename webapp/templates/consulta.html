@@ -726,7 +726,8 @@
           </div></div>
 
           {% if estudo %}
-          {% set area = desenho.area_total %}
+          {# mesma área de "o que já existe" (a do cadastro), para os dois quadros baterem #}
+          {% set area = (resultado.lote_real.area_m2 if resultado.lote_real and resultado.lote_real.area_m2 else desenho.area_total) %}
           <div class="painel-grupo">
             <span class="grupo-k">Do lote — não mudam com a altura</span>
             <div class="grupo-cel">
