@@ -700,21 +700,6 @@
 
         </div></div>
 
-          <div class="revela" id="revela-altura"><div>
-          <div class="painel-grupo painel-altura">
-            <span class="grupo-k">Mudam com a altura pretendida</span>
-            <div class="destaques-altura">
-              <div class="destaque-h">
-                <span class="k">Afastamento lateral</span>
-                <b id="est-lat-destaque">—</b> <i class="mono">m</i>
-              </div>
-              <div class="destaque-h destaque-h-area">
-                <span class="k">Área construtiva máx.</span>
-                <b id="est-area-max">—</b> <i class="mono">m²</i>
-              </div>
-            </div>
-          </div>
-          </div></div>
 
         <div class="reportar-popover" id="reportar-popover" hidden>
           <button type="button" class="info-popover-fechar" data-fechar-reportar aria-label="Fechar">×</button>
@@ -740,9 +725,6 @@
               {% if desenho.testadas %}
               <div class="gcel"><span class="k">Testada</span><b>{{ br(desenho.testadas[0].comprimento_m) }}</b><i class="mono">m</i></div>
               {% endif %}
-              {% if f.afastamento_frontal_m is number %}
-              <div class="gcel"><span class="k">Afastamento frontal</span><b>{{ br(f.afastamento_frontal_m) }}</b><i class="mono">m</i></div>
-              {% endif %}
               <div class="gcel"><span class="k">Potencial CA básico</span><b>{% if estudo.ca_bas is not none %}{{ '{:,.0f}'.format(area * estudo.ca_bas).replace(',', '.') }}</b><i class="mono">m²</i>{% else %}—</b>{% endif %}</div>
               <div class="gcel"><span class="k">Potencial CA máximo</span><b>{% if estudo.ca_max is not none %}{{ '{:,.0f}'.format(area * estudo.ca_max).replace(',', '.') }}</b><i class="mono">m²</i>{% else %}—</b>{% endif %}</div>
               <div class="gcel"><span class="k">Unidades máx. (quota)</span><b>{% if estudo.quota %}≈ {{ (area // estudo.quota)|int }} un.{% elif estudo.quota_sem_limite %}sem limite{% else %}—{% endif %}</b></div>
@@ -751,37 +733,17 @@
           </div>
           {% endif %}
 
-          {% if existente and (existente.voo or existente.iptu) %}
-                    <div class="painel-grupo painel-existente">
-            <span class="grupo-k">Já construído</span>
+          {% if estudo %}
+          {% set af = estudo.af_exc if estudo.af_exc is not none else estudo.af %}
+          <div class="painel-grupo painel-afast">
+            <span class="grupo-k">Afastamentos</span>
             <div class="grupo-cel">
-              {% if existente.voo %}
-              <div class="gcel"><span class="k">Projeção construída <em>· voo 2015</em></span><b>{{ br(existente.voo.projecao_m2) }}</b><i class="mono">m²</i>
-                <span class="existente-sub">{{ existente.voo.n }} construç{{ 'ão' if existente.voo.n == 1 else 'ões' }} · a mais alta com {{ br(existente.voo.altura_max_m) }} m</span></div>
-              <div class="gcel"><span class="k">Taxa de ocupação atual</span><b>{{ br(existente.voo.to_real_pct) }}</b><i class="mono">%</i>
-                {% if existente.voo.to_max_pct %}<span class="existente-sub">a lei permite {{ br(existente.voo.to_max_pct) }}% — usa {{ existente.voo.uso_da_to_pct }}% do permitido</span>{% endif %}</div>
-              {% endif %}
-              {% if existente.iptu %}
-              <div class="gcel"><span class="k">Área construída <em>· IPTU</em></span><b>{{ br(existente.iptu.area_construida_m2) }}</b><i class="mono">m²</i>
-                <span class="existente-sub">soma de {{ existente.iptu.n_unidades }} unidade{{ '' if existente.iptu.n_unidades == 1 else 's' }}</span></div>
-              {% if existente.iptu.uso_ca_bas_pct is not none %}
-              <div class="gcel"><span class="k">Potencial básico já usado</span><b>{{ existente.iptu.uso_ca_bas_pct }}</b><i class="mono">%</i>
-                <span class="existente-sub">de {{ br(existente.iptu.potencial_bas_m2) }} m²</span>
-                <button type="button" class="mais-btn" aria-expanded="false" aria-controls="mais-potencial">{% if existente.iptu.uso_ca_bas_pct > 100 %}Por que passa de 100%?{% else %}Ver detalhe{% endif %}</button></div>
-              {% endif %}
-              {% endif %}
+              <div class="gcel"><span class="k">Frontal</span>{% if af is not none %}<b>{{ br(af) }}</b><i class="mono">m</i>{% else %}<b>sem exigência</b>{% endif %}</div>
+              <div class="gcel"><span class="k">Laterais e fundos</span><b id="est-lat-destaque">2,30</b><i class="mono">m</i>
+                <span class="existente-sub">para <span id="af-altura">9,0 m</span> de altura</span></div>
+              <div class="gcel gcel-area"><span class="k">Área construtiva máx.</span><b id="est-area-max">—</b><i class="mono">m²</i>
+                <span class="existente-sub" id="area-dica">ligue o estudo interativo para calcular</span></div>
             </div>
-            {% if existente.iptu and existente.iptu.uso_ca_bas_pct is not none %}
-            <div class="revela" id="mais-potencial"><div><p class="mais-texto">
-              {% if existente.iptu.uso_ca_max_pct is not none %}Equivale a {{ existente.iptu.uso_ca_max_pct }}% do potencial máximo ({{ br(existente.iptu.potencial_max_m2) }} m²).{% endif %}
-              {% if existente.iptu.uso_ca_bas_pct > 100 %}Acima de 100%, o que está construído já passa do coeficiente básico atual. É comum em prédio anterior à lei vigente ou aprovado com outorga: não indica, por si só, irregularidade.{% endif %}
-            </p></div></div>
-            {% endif %}
-            {% if existente.avisos %}
-            <ul class="existente-avisos">
-              {% for aviso in existente.avisos %}<li>{{ aviso }}</li>{% endfor %}
-            </ul>
-            {% endif %}
           </div>
           {% endif %}
         </div>
@@ -790,30 +752,41 @@
       {% call fontes() %}
         <p>Testada e área vêm do Cadastro Técnico Municipal — são dado do lote, não estimativa. O desenho usa o contorno do lote no cadastro, que pode diferir de um levantamento topográfico.</p>
         <p>O estudo interativo é uma versão beta: use como referência preliminar, não como projeto final. Não considera altimetria de ADE, exceções por setor, AMD nem regras de licenciamento.</p>
-        {{ grupo_oficial() }}
+        {{ grupo_lei() }}
         <ul>
-          <li><b>Contorno e altura das construções</b> — levantamento aéreo da Prefeitura de BH feito em <b>2015</b>. Mostra o que estava construído naquele ano: obra mais nova não aparece, e o que foi demolido depois continua aparecendo.</li>
-          <li><b>Área construída</b> — soma das áreas de todas as unidades do lote no Cadastro Imobiliário do IPTU.</li>
-        </ul>
-        {{ grupo_conta() }}
-        <ul>
-          <li><b>Taxa de ocupação atual</b> — projeção das construções do voo de 2015 dividida pela área do lote. Tudo que tem telhado entra (garagem, cobertura), então é uma aproximação, não o cálculo da fiscalização.</li>
-          <li><b>Potencial básico já usado</b> — área construída do IPTU dividida pelo potencial do CA desta ficha. Não estimamos número de pavimentos pela altura.</li>
-          <li><b>Desenho</b> — contornos arredondados a 10 cm e recortados na divisa do lote.</li>
+          <li><b>Afastamentos</b> — Lei 11.181/19, Anexo XII: o frontal pelo tipo da via (ou pela exceção da ADE) e os laterais e de fundos pela altura do prédio.</li>
         </ul>
       {% endcall %}
 
     </section>
 
-    {% if existente and (existente.n_licenciamentos or existente.n_regularizacoes) %}
+    {% if existente %}
     {% set ns.sec = ns.sec + 1 %}
-    <section class="fsec" id="projetos-aprovados">
+    <section class="fsec" id="existe-no-lote">
       <header class="fsec-cab">
         <span class="num">0{{ ns.sec }}</span>
-        <h3>Projetos aprovados ({{ existente.n_licenciamentos + existente.n_regularizacoes }})</h3>
-        <span class="fonte mono">SIATU</span>
+        <h3>O que existe no lote</h3>
+        <span class="fonte mono">Foto aérea · IPTU · SIATU</span>
       </header>
       <div class="celulas">
+        {% if existente.voo %}
+        <div class="cel cel-3"><span class="k">Projeção construída · foto aérea de 2015</span><span class="v vnum">{{ br(existente.voo.projecao_m2) }} <i>m²</i></span>
+          <span class="sub">{{ existente.voo.n }} construç{{ 'ão' if existente.voo.n == 1 else 'ões' }} · a mais alta com {{ br(existente.voo.altura_max_m) }} m</span></div>
+        <div class="cel cel-3"><span class="k">Taxa de ocupação atual</span><span class="v vnum">{{ br(existente.voo.to_real_pct) }} <i>%</i></span>
+          {% if existente.voo.to_max_pct %}<span class="sub">a lei permite {{ br(existente.voo.to_max_pct) }}% — usa {{ existente.voo.uso_da_to_pct }}% do permitido</span>{% endif %}</div>
+        {% endif %}
+        {% if existente.iptu %}
+        <div class="cel {{ 'cel-3' if existente.iptu.uso_ca_bas_pct is not none else 'cel-full' }}"><span class="k">Área construída · IPTU</span><span class="v vnum">{{ br(existente.iptu.area_construida_m2) }} <i>m²</i></span>
+          <span class="sub">soma de {{ existente.iptu.n_unidades }} unidade{{ '' if existente.iptu.n_unidades == 1 else 's' }}</span></div>
+        {% if existente.iptu.uso_ca_bas_pct is not none %}
+        <div class="cel cel-3"><span class="k">Potencial básico já usado</span><span class="v vnum">{{ existente.iptu.uso_ca_bas_pct }} <i>%</i></span>
+          <span class="sub">de {{ br(existente.iptu.potencial_bas_m2) }} m²{% if existente.iptu.uso_ca_max_pct is not none %} · {{ existente.iptu.uso_ca_max_pct }}% do máximo ({{ br(existente.iptu.potencial_max_m2) }} m²){% endif %}</span></div>
+        {% if existente.iptu.uso_ca_bas_pct > 100 %}
+        <div class="cel cel-full"><span class="sub">Acima de 100%: o que está construído já passa do coeficiente básico atual. É comum em prédio anterior à lei vigente ou aprovado com outorga — não indica, por si só, irregularidade.</span></div>
+        {% endif %}
+        {% endif %}
+        {% endif %}
+        {% for aviso in existente.avisos %}<div class="cel cel-full cel-aviso">⚠ {{ aviso }}</div>{% endfor %}
         {% for grupo, lista, total in [('Obra nova · licenciamento', existente.licenciamentos, existente.n_licenciamentos), ('Legalização · regularização', existente.regularizacoes, existente.n_regularizacoes)] %}
         {% for p in lista %}
         <div class="cel cel-full">
@@ -828,7 +801,14 @@
       {% call fontes() %}
         {{ grupo_oficial() }}
         <ul>
+          <li><b>Contorno e altura das construções</b> — levantamento aéreo da Prefeitura de BH feito em <b>2015</b>. Mostra o que estava construído naquele ano: obra mais nova não aparece, e o que foi demolido depois continua aparecendo.</li>
+          <li><b>Área construída</b> — soma das áreas de todas as unidades do lote no Cadastro Imobiliário do IPTU.</li>
           <li><b>Projetos</b> — só os com situação <b>aprovado</b> no cadastro de projetos de edificação da Prefeitura (SIATU), baixado em setembro/2026. Requerimentos e pendências não entram.</li>
+        </ul>
+        {{ grupo_conta() }}
+        <ul>
+          <li><b>Taxa de ocupação atual</b> — projeção das construções da foto de 2015 dividida pela área do lote. Tudo que tem telhado entra, então é uma aproximação, não o cálculo da fiscalização.</li>
+          <li><b>Potencial básico já usado</b> — área construída do IPTU dividida pelo potencial do CA desta ficha.</li>
         </ul>
       {% endcall %}
     </section>

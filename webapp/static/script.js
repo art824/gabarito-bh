@@ -725,6 +725,9 @@
          o desenho) — destaque abaixo da caixinha de altura pretendida. */
       var elDestaque = $("est-lat-destaque");
       if (elDestaque) elDestaque.textContent = fmtBR(d.lateral_m, 2);
+      var elAlt = $("af-altura"), dica = $("area-dica");
+      if (elAlt) elAlt.textContent = fmtBR(H, 1) + " m";
+      if (dica) dica.textContent = "nesta altura, já com afastamentos, TP e TO";
 
       /* área construtiva máxima nesta altura — o número que faltava: é o que
          de fato sobra pra construir depois de afastamentos, TP e TO. Zera
@@ -806,7 +809,12 @@
     function mostrarAtivo(liga) {
       ativo = liga;
       $("revela-controle").classList.toggle("aberta", liga);
-      $("revela-altura").classList.toggle("aberta", liga);
+      if (!liga && $("est-lat-destaque")) {   /* desligado: volta aos 9 m de partida */
+        $("est-lat-destaque").textContent = "2,30";
+        $("af-altura").textContent = "9,0 m";
+        $("est-area-max").textContent = "—";
+        $("area-dica").textContent = "ligue o estudo interativo para calcular";
+      }
       if (btn) {
         btn.classList.remove("calculando");
         btn.setAttribute("aria-pressed", String(liga));
@@ -845,12 +853,6 @@
     });
     if (camExist) camExist.addEventListener("change", function () {
       renderizar(ativo ? ultimo : null, ativo ? ultimo.altura_usada : undefined);
-    });
-    var mais = document.querySelector(".mais-btn");
-    if (mais) mais.addEventListener("click", function () {
-      var alvo = $("mais-potencial"), abrir = !alvo.classList.contains("aberta");
-      alvo.classList.toggle("aberta", abrir);
-      mais.setAttribute("aria-expanded", String(abrir));
     });
     if (inH) inH.addEventListener("input", function () {
       var H = parseFloat(inH.value);

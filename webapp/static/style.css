@@ -513,7 +513,7 @@ footer /* assinatura do autor + contato — precisa ficar LEGÍVEL (antes o cont
    e entra o aviso. A MESMA condição está em script.js (estudoSoPC): mudar nos dois. */
 .ativar-so-pc { display: none; }
 @media (max-width: 760px), (hover: none) and (pointer: coarse) and (max-width: 950px) {
-  .chave-estudo, .fsec-estudo #revela-controle, .fsec-estudo #revela-altura { display: none; }
+  .chave-estudo, .fsec-estudo #revela-controle, .fsec-estudo .gcel-area { display: none; }
   .barra-camadas .ativar-so-pc { display: inline; font-size: 12px; color: var(--grafite); }
 }
 
@@ -2270,3 +2270,5 @@ html { scrollbar-width: thin; scrollbar-color: var(--linha, #C9C2B0) var(--papel
 }
 /* o desenho 35% menor que a largura da coluna, centrado */
 @media (min-width: 761px) { .fsec-estudo .estudo-desenho #est-svg { width: 65%; margin: 0 auto; } }
+/* célula que sobra numa linha ocupa as duas colunas */
+.fsec-estudo .grupo-cel > .gcel:last-child:nth-child(odd) { grid-column: 1 / -1; }
