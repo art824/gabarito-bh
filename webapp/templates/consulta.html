@@ -748,12 +748,12 @@
         </div>
 
         <div class="barra-camadas">
+          {% if desenho.existente %}
+          <label class="chave"><input type="checkbox" id="cam-existente" checked><i></i><span>Construção existente</span></label>
+          {% endif %}
           {% if estudo and not desenho.sem_afastamentos %}
           <button type="button" class="chave chave-estudo" id="btn-estudo" aria-pressed="false"><i></i><span>Estudo interativo</span> <em class="selo-beta mono">BETA</em></button>
           <span class="ativar-so-pc">Estudo interativo: disponível no computador.</span>
-          {% endif %}
-          {% if desenho.existente %}
-          <label class="chave"><input type="checkbox" id="cam-existente" checked><i></i><span>Construção existente</span></label>
           {% endif %}
           <p class="ativar-aviso" id="ativar-aviso" role="status"{% if not desenho.sem_afastamentos %} hidden{% endif %}>{{ desenho.sem_afastamentos or '' }}</p>
         </div>

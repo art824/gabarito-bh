@@ -2288,3 +2288,13 @@ html { scrollbar-width: thin; scrollbar-color: var(--linha, #C9C2B0) var(--papel
   .painel-afast.desligado .vazio, .painel-afast.desligado .ligue-aviso { display: none; }
   .painel-afast.desligado #est-lat-destaque, .painel-afast.desligado #est-lat-destaque + i { display: inline; }
 }
+/* laterais/fundos e área construtiva "carregando" junto com o desenho */
+.painel-afast .gcel:nth-child(n+2) { position: relative; }
+.painel-afast .gcel:nth-child(n+2) b { transition: opacity .12s; }
+.painel-afast.calculando-afast .gcel:nth-child(n+2) b,
+.painel-afast.calculando-afast .gcel:nth-child(n+2) i { opacity: .25; }
+.painel-afast.calculando-afast .gcel:nth-child(n+2)::after {
+  content: ""; position: absolute; top: 50%; right: 14px; width: 20px; height: 20px; margin-top: -10px;
+  border: 2.5px solid var(--linha); border-top-color: var(--terra); border-radius: 50%;
+  animation: carregando-girar .7s linear infinite;
+}

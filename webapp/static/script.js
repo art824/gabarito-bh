@@ -746,6 +746,8 @@
     var elDesenho = document.querySelector(".estudo-desenho");
     function marcarCarregando(ligado) {
       if (elDesenho) elDesenho.classList.toggle("desenho-carregando", ligado);
+      var quadro = document.querySelector(".painel-afast");
+      if (quadro) quadro.classList.toggle("calculando-afast", ligado);
     }
 
     /* link do DXF: o arquivo é gerado pra UMA altura, então o href acompanha o controle */
