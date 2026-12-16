@@ -2299,4 +2299,4 @@ html { scrollbar-width: thin; scrollbar-color: var(--linha, #C9C2B0) var(--papel
   animation: carregando-girar .7s linear infinite;
 }
 
-.frente-estimada { font-size: 13px; line-height: 1.45; margin: 10px 0 0; opacity: .8; }
+.frente-estimada { font-size: 13px; line-height: 1.45; margin: 0; padding: 10px 16px; border-top: 1px solid var(--linha); color: var(--tinta-2); }
