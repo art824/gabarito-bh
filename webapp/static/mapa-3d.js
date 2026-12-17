@@ -20,16 +20,19 @@
   var DURACAO_APARECER_MS = 1575;     // era 900: os prédios surgem no mesmo compasso
   var GIRO_CEL_S = 30;        // no celular o giro para sozinho, para não gastar bateria
   var ZOOM_MINIMO = 15;       // mais de longe os prédios não aparecem: o mapa fica plano
+  var FOLGA_CAMADA_M = 11;    // dois prédios a menos disso de distância contam como vizinhos de "uma camada"
+  var NUM_CAMADAS = 4;        // camadas de prédios em degradê, depois dos transparentes mais próximos
+  var RAIO_DEGRADE_M = 320;   // não procura camadas além disso
   var RAIO_VIZINHO_M = 35;    // além do "raio" do próprio lote: prédios colados, transparentes
   var TETO_SOMBRA_M = 90;     // um prédio alto também fica transparente se puder tapar o lote
-  var CAMADAS = ["predios-3d", "predios-sel", "predios-perto"];
+  var CAMADAS = ["predios-3d", "predios-sel", "predios-perto", "predios-g1", "predios-g2", "predios-g3", "predios-g4"];
   // prédio fora de lote chega com id indefinido: sem o to-number o filtro falha e o prédio some
   var ID = ["to-number", ["id"], 0];
 
   function cores(noite) {
     return noite
-      ? { baixo: "#4A4740", medio: "#5D594E", alto: "#706B5E", perto: "#807B6E", opPerto: 0.2, lote: "#E0684E" }
-      : { baixo: "#DED6C1", medio: "#CFC5AC", alto: "#BDB195", perto: "#CFC5AC", opPerto: 0.28, lote: "#B0402C" };
+      ? { baixo: "#4A4740", medio: "#5D594E", alto: "#706B5E", perto: "#807B6E", opPerto: 0.2, grad: [0.33, 0.48, 0.64, 0.8], lote: "#E0684E" }
+      : { baixo: "#DED6C1", medio: "#CFC5AC", alto: "#BDB195", perto: "#CFC5AC", opPerto: 0.28, grad: [0.42, 0.58, 0.74, 0.88], lote: "#B0402C" };
   }
 
   window.GabaritoMapa3D = function (op) {
@@ -79,31 +82,66 @@
 
     /* ---------- destaque: o do lote opaco, os que o cobririam transparentes ---------- */
     function realcar() {
-      var perto = {}, doLote = [];
+      var perto = {}, doLote = [], todos = {};
       prediosNaTela().forEach(function (f) {
         if (!f.id) return;                       // fora de lote: fica como está
         if (f.id === cod) { doLote.push(f.properties.f); return; }
-        if (perto[f.id]) return;
-        var h = f.properties.h || 6;
-        var limite = raioLote + Math.max(RAIO_VIZINHO_M, Math.min(h * 1.2, TETO_SOMBRA_M));
-        var aneis = aneisDe(f.geometry);
+        if (todos[f.id]) return;
+        var aneis = aneisDe(f.geometry), pts = [], minimo = Infinity;
         for (var i = 0; i < aneis.length; i++) {
           for (var j = 0; j < aneis[i].length; j++) {
             var dx = (aneis[i][j][0] - cx) * kx, dy = (aneis[i][j][1] - cy) * ky;
-            if (dx * dx + dy * dy < limite * limite) { perto[f.id] = true; return; }
+            pts.push([dx, dy]);
+            var d2 = dx * dx + dy * dy;
+            if (d2 < minimo) minimo = d2;
           }
         }
+        todos[f.id] = pts;
+        var h = f.properties.h || 6;
+        var limite = raioLote + Math.max(RAIO_VIZINHO_M, Math.min(h * 1.2, TETO_SOMBRA_M));
+        if (minimo < limite * limite) perto[f.id] = true;
       });
-      var ids = Object.keys(perto).map(Number).sort(function (a, b) { return a - b; });
-      var nova = ids.join(",");
+      // degradê: camadas de prédios vizinhos, contadas a partir dos transparentes mais próximos
+      // (grade de células de FOLGA_CAMADA_M: nada de comparar todos contra todos)
+      var grade = {}, camada = {}, G = FOLGA_CAMADA_M;
+      Object.keys(todos).forEach(function (id) {
+        todos[id].forEach(function (p) {
+          if (p[0] * p[0] + p[1] * p[1] > RAIO_DEGRADE_M * RAIO_DEGRADE_M) return;
+          var k = Math.floor(p[0] / G) + "," + Math.floor(p[1] / G);
+          (grade[k] = grade[k] || {})[id] = true;
+        });
+      });
+      var borda = Object.keys(perto);
+      for (var n = 1; n <= NUM_CAMADAS && borda.length; n++) {
+        var prox = [];
+        borda.forEach(function (id) {
+          todos[id].forEach(function (p) {
+            var gx = Math.floor(p[0] / G), gy = Math.floor(p[1] / G);
+            for (var ax = -1; ax <= 1; ax++) for (var ay = -1; ay <= 1; ay++) {
+              var cel = grade[(gx + ax) + "," + (gy + ay)];
+              if (!cel) continue;
+              for (var o in cel) { if (!perto[o] && !camada[o]) { camada[o] = n; prox.push(o); } }
+            }
+          });
+        });
+        borda = prox;
+      }
+      var listas = [[], [], [], [], []];       // 0 = transparentes mais próximos; 1..4 = degradê
+      Object.keys(perto).forEach(function (id) { listas[0].push(+id); });
+      Object.keys(camada).forEach(function (id) { listas[camada[id]].push(+id); });
+      listas.forEach(function (l) { l.sort(function (a, b) { return a - b; }); });
+      var nova = listas.map(function (l) { return l.join(","); }).join("|");
       avisoDoLote(doLote);
       // só refiltra se mudou: refiltrar reprocessa os pedaços e dispararia "sourcedata" em laço
       if (nova === chave) return;
       chave = nova;
-      var lista = ids.length ? ids : [-1];
+      var tudo = [cod];
+      listas.forEach(function (l) { tudo = tudo.concat(l); });
       map.setFilter("predios-sel", ["==", ID, cod]);
-      map.setFilter("predios-perto", ["in", ID, ["literal", lista]]);
-      map.setFilter("predios-3d", ["!", ["in", ID, ["literal", lista.concat([cod])]]]);
+      ["predios-perto", "predios-g1", "predios-g2", "predios-g3", "predios-g4"].forEach(function (id, i) {
+        map.setFilter(id, ["in", ID, ["literal", listas[i].length ? listas[i] : [-1]]]);
+      });
+      map.setFilter("predios-3d", ["!", ["in", ID, ["literal", tudo]]]);
     }
 
     /* ---------- o que a nota do mapa e as fontes passam a dizer ---------- */
@@ -136,7 +174,16 @@
         ["interpolate", ["linear"], ["get", "h"], 3, c.baixo, 30, c.medio, 90, c.alto]);
       map.setPaintProperty("predios-sel", "fill-extrusion-color", c.lote);
       map.setPaintProperty("predios-perto", "fill-extrusion-color", c.perto);
-      if (iniciado) map.setPaintProperty("predios-perto", "fill-extrusion-opacity", c.opPerto);
+      for (var g = 1; g <= NUM_CAMADAS; g++) {
+        map.setPaintProperty("predios-g" + g, "fill-extrusion-color",
+          ["interpolate", ["linear"], ["get", "h"], 3, c.baixo, 30, c.medio, 90, c.alto]);
+      }
+      if (iniciado) opacidades(c);
+    }
+
+    function opacidades(c) {
+      map.setPaintProperty("predios-perto", "fill-extrusion-opacity", c.opPerto);
+      for (var g = 1; g <= NUM_CAMADAS; g++) map.setPaintProperty("predios-g" + g, "fill-extrusion-opacity", c.grad[g - 1]);
     }
 
     function criarCamadas() {
@@ -278,7 +325,7 @@
         el.classList.add("mapa-3d");
         map.setPaintProperty("predios-3d", "fill-extrusion-opacity", 0.95);
         map.setPaintProperty("predios-sel", "fill-extrusion-opacity", 1);
-        map.setPaintProperty("predios-perto", "fill-extrusion-opacity", cores(noite()).opPerto);
+        opacidades(cores(noite()));
         nota();
         realcar();
         inclinar();
