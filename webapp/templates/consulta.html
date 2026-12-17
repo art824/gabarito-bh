@@ -109,6 +109,7 @@
   </div>
   <div class="mapa-lote" id="mapa-lote"
        data-lat="{{ '%.6f'|format(resultado.entrada.lat) }}" data-lon="{{ '%.6f'|format(resultado.entrada.lon) }}"
+       data-3d-js="{{ asset('mapa-3d.js') }}"
        aria-label="Mapa do lote consultado e dos lotes vizinhos" role="img">
     <p class="mapa-nota mono">Contorno: Cadastro Técnico (PBH) · Fundo: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a></p>
     {% if resultado.lote_real %}
@@ -935,6 +936,8 @@
         <li><b>CINDACTA 1 (Aeronáutica)</b> — altura máxima liberada, lida ao vivo no cadastro que a Prefeitura mantém atualizado com as decisões do órgão.</li>
         <li><b>Lei 11.181/19 (Plano Diretor), Anexo XII</b> — coeficientes, quota de terreno, afastamentos e taxas, transcritos do texto oficial.</li>
         <li><b>Mapa do topo</b> — o contorno do lote e dos vizinhos é o do Cadastro Técnico Municipal (acima). As ruas, nomes e construções do fundo são do <b>OpenStreetMap</b>, servidos pelo OpenFreeMap: servem para localizar, não são dado oficial.</li>
+        {# escondido até o mapa 3D ligar (mapa-3d.js): sem os prédios, a ficha não fala deles #}
+        <li id="fonte-predios" hidden><b>Prédios em 3D no mapa do topo</b> — contornos da <a href="https://overturemaps.org" target="_blank" rel="noopener">Overture Maps</a> (OpenStreetMap, Google e Microsoft, boa parte desenhada a partir de satélite). A altura vem, nesta ordem, da medição da Prefeitura (2015), do OpenStreetMap ou de uma estimativa pela área construída do IPTU; <b>cerca de <span data-pct-sem-altura>37</span>% não têm nenhuma dessas e aparecem com 2 andares</b>. É uma ilustração do entorno, não um levantamento: pode faltar prédio, sobrar um já demolido ou a altura estar errada.</li>
         <li><b>Mapbox</b> — só converte o endereço digitado em coordenada. O lote em si é sempre confirmado no cadastro da Prefeitura, nunca no Mapbox.</li>
       </ul>
       <p class="sub">Duas ressalvas honestas: o Plano Diretor está em revisão, então a base legal pode mudar; e a Prefeitura atualiza seus cadastros periodicamente, então pode haver divergência entre a cópia de julho/2026 usada aqui e o cadastro de hoje. Para decisões definitivas, confirme na fonte.</p>

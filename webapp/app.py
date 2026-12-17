@@ -1205,7 +1205,9 @@ def consulta_mapa():
         feicoes.append({"type": "Feature", "properties": {"papel": "vizinho"},
                         "geometry": _geojson_wgs84(geom)})
     if achado:
-        feicoes.append({"type": "Feature", "properties": {"papel": "lote"},
+        # "cod" é o mesmo número que identifica os prédios do lote nos pedaços 3D (/predios)
+        feicoes.append({"type": "Feature",
+                        "properties": {"papel": "lote", "cod": int(nulot) if nulot.isdigit() else None},
                         "geometry": _geojson_wgs84(achado["poly"])})
     resp = jsonify({"type": "FeatureCollection", "features": feicoes,
                     "ponto": [round(float(lon), 6), round(float(lat), 6)],
@@ -1549,6 +1551,10 @@ def privacidade():
 # Lista, campanha e explicação em webapp/atalhos.py.
 from atalhos import registrar_atalhos
 registrar_atalhos(app)
+
+# Prédios 3D do mapa do topo (/predios): webapp/predios.py. Sem a pasta de dados, o mapa fica plano.
+from predios import registrar_predios
+registrar_predios(app)
 
 # Painel privado de uso (/painel): webapp/painel.py. Sem PAINEL_SENHA nem Supabase, não faz nada.
 import painel

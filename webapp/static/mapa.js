@@ -314,8 +314,25 @@
       // só depois do enquadramento final: o primeiro "idle" costuma vir antes dele
       map.once("idle", function () { liberar("idle"); revelar(); });
       setTimeout(revelar, 3000); // teto: mesmo que o "idle" demore, o fundo entra após 3 s
+      // 3D: só com o mapa plano já pronto e a página carregada (nunca atrasa a ficha)
+      if (lote) map.once("idle", function () { depoisDaPagina(function () { carregar3D(map, lote); }); });
       }).catch(function (e) { desistir(e.message); });
     });
+  }
+
+  function depoisDaPagina(fazer) {
+    if (document.readyState === "complete") setTimeout(fazer, 300);
+    else window.addEventListener("load", function () { setTimeout(fazer, 300); });
+  }
+
+  /* prédios em 3D (mapa-3d.js). Quem pediu economia de dados fica no mapa plano. */
+  function carregar3D(map, lote) {
+    if (navigator.connection && navigator.connection.saveData) return;
+    carregarJs(el.getAttribute("data-3d-js") || "/static/mapa-3d.js", function () {
+      if (window.GabaritoMapa3D) {
+        window.GabaritoMapa3D({ map: map, el: el, lote: lote, base: el.getAttribute("data-predios") || "/predios" });
+      }
+    }, function () { /* sem o arquivo, o mapa segue plano */ });
   }
 
   carregarCss(LIB_CSS);

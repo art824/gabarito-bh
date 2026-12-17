@@ -5,3 +5,6 @@ data/geo/
 data/relatos_desenho.jsonl
 data/painel.sqlite
 dados_producao*.zip
+
+# predios 3D do mapa: pedacos .pbf.gz (16 MB) vao no repositorio; scripts/copiar_predios.py gera
+

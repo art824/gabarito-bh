@@ -219,13 +219,18 @@ section.faixa { padding: 80px 0; }
    Sem borda: ocupa a largura da janela, desvanece nas quatro bordas e
    "sangra" por trás da busca (em cima) e do começo da ficha (embaixo).
    A busca e a ficha ficam por cima (z-index) e recebem os cliques. */
+/* quanto o desvanecimento avança em cada borda (registrado para poder transicionar no modo 3D) */
+@property --veu-cima { syntax: "<percentage>"; inherits: true; initial-value: 24%; }
+@property --veu-baixo { syntax: "<percentage>"; inherits: true; initial-value: 36%; }
+@property --veu-lado { syntax: "<percentage>"; inherits: true; initial-value: 16%; }
 .mapa-lote {
+  --veu-cima: 24%; --veu-baixo: 36%; --veu-lado: 16%;
   --borda: max(32px, calc(50vw - 508px)); /* mesmo recuo lateral da ficha (container 1080 px, 32 px de padding) */
   position: relative; z-index: 0;
   height: 380px;
   margin: -70px calc(50% - 50vw) -110px;
   background: var(--papel);
-  opacity: 0; transition: opacity .5s ease;
+  opacity: 0; transition: opacity .5s ease, --veu-cima 1.6s ease, --veu-baixo 1.6s ease, --veu-lado 1.6s ease;
 }
 /* O desvanecimento é uma película da cor do papel POR CIMA do mapa, e não
    mask-image sobre o canvas WebGL: em 04/11/2026 a versão com máscara
@@ -235,13 +240,21 @@ section.faixa { padding: 80px 0; }
 .mapa-lote::after {
   content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
   background:
-    linear-gradient(to bottom, var(--papel) 0, rgba(242,237,224,0) 24%),
-    linear-gradient(to top, var(--papel) 0, rgba(242,237,224,0) 36%),
-    linear-gradient(to right, var(--papel) 0, rgba(242,237,224,0) 16%),
-    linear-gradient(to left, var(--papel) 0, rgba(242,237,224,0) 16%);
+    linear-gradient(to bottom, var(--papel) 0, rgba(242,237,224,0) var(--veu-cima)),
+    linear-gradient(to top, var(--papel) 0, rgba(242,237,224,0) var(--veu-baixo)),
+    linear-gradient(to right, var(--papel) 0, rgba(242,237,224,0) var(--veu-lado)),
+    linear-gradient(to left, var(--papel) 0, rgba(242,237,224,0) var(--veu-lado));
 }
 .mapa-lote.mapa-pronto { opacity: 1; }
 .mapa-lote.mapa-falhou { display: none; }
+/* 3D (mapa-3d.js): a película recua um pouco para os prédios aparecerem */
+.mapa-lote.mapa-3d { --veu-cima: 14%; --veu-baixo: 24%; --veu-lado: 9%; }
+.mapa-nota .nota-3d { display: block; animation: nota-3d-entra .8s ease both; }
+/* com prédios atrás, a nota precisa de um fundo para ser lida */
+.mapa-lote.mapa-3d .mapa-nota { background: var(--papel); padding: 4px 7px; }
+@media (min-width: 641px) { .mapa-lote.mapa-3d .mapa-nota { margin-left: -7px; } }
+@media (max-width: 640px) { .mapa-lote.mapa-3d .mapa-nota { right: 180px; left: 13px; } }
+@keyframes nota-3d-entra { from { opacity: 0; } }
 .mapa-placeholder { position: absolute; inset: 0; width: 100%; height: 100%; padding: 90px 40px 110px; box-sizing: border-box; }
 /* nota única, pequena, no pé do mapa (substitui a legenda) */
 .mapa-nota {
@@ -2063,10 +2076,10 @@ nav .links .nav-apoio:hover { text-decoration: underline; text-underline-offset:
   :root[data-tema="escuro"] .pot-card-destaque { background: var(--terra-fundo); }
   :root[data-tema="escuro"] .mapa-lote::after {
     background:
-      linear-gradient(to bottom, var(--papel) 0, rgba(20,20,20,0) 24%),
-      linear-gradient(to top, var(--papel) 0, rgba(20,20,20,0) 36%),
-      linear-gradient(to right, var(--papel) 0, rgba(20,20,20,0) 16%),
-      linear-gradient(to left, var(--papel) 0, rgba(20,20,20,0) 16%);
+      linear-gradient(to bottom, var(--papel) 0, rgba(20,20,20,0) var(--veu-cima)),
+      linear-gradient(to top, var(--papel) 0, rgba(20,20,20,0) var(--veu-baixo)),
+      linear-gradient(to right, var(--papel) 0, rgba(20,20,20,0) var(--veu-lado)),
+      linear-gradient(to left, var(--papel) 0, rgba(20,20,20,0) var(--veu-lado));
   }
   :root[data-tema="escuro"] .sk { background-image: linear-gradient(90deg, #232323 25%, #2C2C2C 50%, #232323 75%); }
 }
@@ -2236,10 +2249,10 @@ dialog.info-dialog.fechando::backdrop { animation: dialogo-fundo-sai .2s ease bo
 /* ---- Modo escuro: linhas claras dos blocos escuros (filetes de 20-28 por cento de creme viram ~10-14 por cento de branco) ---- */
 @media screen {
   :root[data-tema="escuro"] .mapa-lote::after { background:
-    linear-gradient(to bottom, var(--papel) 0, rgba(255,255,255,0.040) 24%),
-    linear-gradient(to top, var(--papel) 0, rgba(255,255,255,0.040) 36%),
-    linear-gradient(to right, var(--papel) 0, rgba(255,255,255,0.040) 16%),
-    linear-gradient(to left, var(--papel) 0, rgba(255,255,255,0.040) 16%); }
+    linear-gradient(to bottom, var(--papel) 0, rgba(255,255,255,0.040) var(--veu-cima)),
+    linear-gradient(to top, var(--papel) 0, rgba(255,255,255,0.040) var(--veu-baixo)),
+    linear-gradient(to right, var(--papel) 0, rgba(255,255,255,0.040) var(--veu-lado)),
+    linear-gradient(to left, var(--papel) 0, rgba(255,255,255,0.040) var(--veu-lado)); }
   :root[data-tema="escuro"] .calc-controles { border: 1.5px solid rgba(255,255,255,0.140); }
   :root[data-tema="escuro"] .calc-controles input[type="range"] { background: rgba(255,255,255,0.175); }
   :root[data-tema="escuro"] .zona { background: rgba(255,255,255,0.040); border: 1.5px solid rgba(255,255,255,0.150); }
