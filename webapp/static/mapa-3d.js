@@ -236,7 +236,7 @@
     /* ---------- giro ---------- */
     // "parado" é definitivo (desmontou, ou o aparelho não aguenta); "capado" é só a pausa do celular
     // (ao voltar para a página o giro recomeça)
-    var girando = false, capado = false, podeGirar = false, zerar = function () {};
+    var girando = false, capado = false, podeGirar = false, zerar = function () {}, arrastando = false;
     function parar() {
       parado = true;
       girando = false;
@@ -251,7 +251,7 @@
         if (parado) return;
         quadro = requestAnimationFrame(passo);
         // fora da tela, ou durante um zoom: espera (e não conta para a medida de fluidez)
-        if (!visivel || map.isMoving() || !antes) { antes = agora; ultimo = 0; return; }
+        if (!visivel || map.isMoving() || arrastando || !antes) { antes = agora; ultimo = 0; return; }
         // guarda de fluidez: o intervalo entre quadros da página, em média móvel. Se o aparelho está
         // arrastando (< 22 quadros/s) por uns 4 s seguidos, o giro cai para 8/s; se continuar, para de vez
         // (o 3D fica parado e inclinado). Nunca deixar a página pesada por causa de um enfeite.
@@ -363,6 +363,33 @@
       // (foi o que cortou a passagem suave para o 3D no navegador do dono)
       map.easeTo({ pitch: alvo, duration: DURACAO_INCLINAR_MS, essential: true });
     }
+
+    /* girar com o dedo (ou o mouse): arrastar na horizontal gira o mapa, como na animação da home. O arrasto na
+       vertical continua rolando a página (touch-action: pan-y no CSS). Enquanto a pessoa gira, o giro automático espera. */
+    (function () {
+      var ini = null, GRAUS_POR_PX = 0.4;
+      el.addEventListener("pointerdown", function (e) {
+        if (!podeGirar || morto || (e.pointerType === "mouse" && e.button !== 0)) return;
+        if (e.target.closest && e.target.closest("button, a, .maplibregl-ctrl, .exportar-fundo")) return;
+        ini = { x: e.clientX, y: e.clientY, b: map.getBearing(), id: e.pointerId, ativo: false };
+      });
+      el.addEventListener("pointermove", function (e) {
+        if (!ini || e.pointerId !== ini.id) return;
+        var dx = e.clientX - ini.x, dy = e.clientY - ini.y;
+        if (!ini.ativo) {
+          if (Math.abs(dx) < 6 || Math.abs(dx) < Math.abs(dy)) return;   // ainda não é um giro
+          ini.ativo = true; arrastando = true;
+          try { el.setPointerCapture(e.pointerId); } catch (x) {}
+        }
+        map.setBearing(ini.b + dx * GRAUS_POR_PX);
+      });
+      function soltar(e) {
+        if (!ini || e.pointerId !== ini.id) return;
+        ini = null; arrastando = false;
+      }
+      el.addEventListener("pointerup", soltar);
+      el.addEventListener("pointercancel", soltar);
+    })();
 
     // (o giro não para mais com clique, toque ou rolagem: nesta ficha o mapa não arrasta, então rolar a página
     // com o dedo ou o mouse em cima dele parava o giro para sempre, sem a pessoa ter pedido)

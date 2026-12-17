@@ -2384,3 +2384,8 @@ html { scrollbar-width: thin; scrollbar-color: var(--linha, #C9C2B0) var(--papel
 .exportar-rodape { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--linha, #D9D1BD); }
 .exportar-rodape .exportar-tam { margin: 8px 0; }
 .exportar-grade .exportar-aviso { margin-top: 12px; }
+
+/* 3D ligado: arrastar na horizontal gira o mapa (mapa-3d.js); na vertical a página continua rolando */
+.mapa-3d, .mapa-3d .maplibregl-canvas-container, .mapa-3d canvas { touch-action: pan-y; }
+.mapa-3d canvas { cursor: grab; }
+.mapa-3d canvas:active { cursor: grabbing; }
