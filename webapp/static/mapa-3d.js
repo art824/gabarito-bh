@@ -330,7 +330,23 @@
         realcar();
         inclinar();
         evento("ligado");
+        exportador();
       } catch (e) { desmontar("falha"); }
+    }
+
+    /* botão "Baixar entorno 3D" (mapa-exportar.js): carregado só depois que o 3D liga; se falhar, o mapa segue igual */
+    function exportador() {
+      try {
+        var js = (el.getAttribute("data-3d-js") || "/static/mapa-3d.js").replace("mapa-3d.js", "mapa-exportar.js");
+        var sc = document.createElement("script");
+        sc.src = js; sc.async = true;
+        sc.onload = function () {
+          try {
+            if (window.GabaritoExportar && !morto) window.GabaritoExportar.abrir({ map: map, el: el, lote: lote, cod: cod, meta: meta, base: base, centro: [cx, cy] });
+          } catch (e) { /* sem o botão, o resto continua */ }
+        };
+        document.head.appendChild(sc);
+      } catch (e) { /* idem */ }
     }
 
     /* inclina a câmera e só então gira (girar durante a inclinação a interromperia). Se um clique no

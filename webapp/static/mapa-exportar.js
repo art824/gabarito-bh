@@ -1,0 +1,438 @@
+/* Gabarito: "Baixar entorno 3D" (lote, prédios do entorno e, no futuro, terreno) em OBJ ou DXF.
+   Tudo é montado no navegador, a partir dos mesmos pedaços de prédios do mapa 3D (/predios/14/x/y.pbf):
+   o servidor não faz nada e nada é enviado. Carregado por mapa-3d.js só depois que o 3D liga.
+   As funções puras ficam em GabaritoExportar.nucleo (testadas em Node, ver notas/gabarito/mapa3d-local). */
+(function () {
+  "use strict";
+
+  /* ---------- coordenadas: lon/lat -> UTM SIRGAS 2000, fuso 23 S (o mesmo do DXF do lote) ---------- */
+  var A = 6378137, F = 1 / 298.257222101, K0 = 0.9996, E0 = 500000, N0 = 10000000, LON0 = -45;
+  function utm(lon, lat) {
+    var n = F / (2 - F), n2 = n * n, n3 = n2 * n, n4 = n3 * n;
+    var Ar = A / (1 + n) * (1 + n2 / 4 + n4 / 64);
+    var al = [n / 2 - 2 * n2 / 3 + 5 * n3 / 16, 13 * n2 / 48 - 3 * n3 / 5, 61 * n3 / 240];
+    var p = lat * Math.PI / 180, l = (lon - LON0) * Math.PI / 180;
+    var s = 2 * Math.sqrt(n) / (1 + n);
+    var t = Math.sinh(Math.atanh(Math.sin(p)) - s * Math.atanh(s * Math.sin(p)));
+    var xi = Math.atan2(t, Math.cos(l)), eta = Math.atanh(Math.sin(l) / Math.sqrt(1 + t * t));
+    var X = xi, Y = eta;
+    for (var j = 1; j <= 3; j++) {
+      X += al[j - 1] * Math.sin(2 * j * xi) * Math.cosh(2 * j * eta);
+      Y += al[j - 1] * Math.cos(2 * j * xi) * Math.sinh(2 * j * eta);
+    }
+    return [E0 + K0 * Ar * Y, N0 + K0 * Ar * X];
+  }
+
+  /* ---------- pedaços de prédios (vector tiles do Mapbox, sem biblioteca) ---------- */
+  function tileDe(lon, lat, z) {
+    var n = Math.pow(2, z), r = lat * Math.PI / 180;
+    return [Math.floor((lon + 180) / 360 * n), Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n)];
+  }
+  function lonLatDoPonto(z, x, y, px, py, ext) {
+    var n = Math.pow(2, z);
+    var lon = (x + px / ext) / n * 360 - 180;
+    var m = Math.PI - 2 * Math.PI * (y + py / ext) / n;
+    return [lon, 180 / Math.PI * Math.atan(Math.sinh(m))];
+  }
+  // leitor mínimo de protobuf
+  function Leitor(buf) { this.b = buf; this.p = 0; }
+  Leitor.prototype.varint = function () {
+    var r = 0, mul = 1, byte;
+    do { byte = this.b[this.p++]; r += (byte & 127) * mul; mul *= 128; } while (byte & 128);
+    return r;
+  };
+  Leitor.prototype.fim = function () { return this.p >= this.b.length; };
+  Leitor.prototype.pular = function (tipo) {
+    if (tipo === 0) this.varint();
+    else if (tipo === 1) this.p += 8;
+    else if (tipo === 2) { var n = this.varint(); this.p += n; }   // (this.p += this.varint() leria p antes de avançar)
+    else if (tipo === 5) this.p += 4;
+    else throw new Error("tipo protobuf " + tipo);
+  };
+  Leitor.prototype.bytes = function () { var n = this.varint(), s = this.b.subarray(this.p, this.p + n); this.p += n; return s; };
+  function valorDe(b) {
+    var l = new Leitor(b), v = null;
+    while (!l.fim()) {
+      var k = l.varint(), campo = k >> 3, tipo = k & 7;
+      if (campo === 1) { var u = l.bytes(); v = new TextDecoder().decode(u); }
+      else if (campo === 2 && tipo === 5) { v = new DataView(l.b.buffer, l.b.byteOffset + l.p, 4).getFloat32(0, true); l.p += 4; }
+      else if (campo === 3 && tipo === 1) { v = new DataView(l.b.buffer, l.b.byteOffset + l.p, 8).getFloat64(0, true); l.p += 8; }
+      else if (campo === 4 || campo === 5) v = l.varint();
+      else if (campo === 6) { var z = l.varint(); v = (z % 2 ? -(z + 1) / 2 : z / 2); }
+      else if (campo === 7) v = !!l.varint();
+      else l.pular(tipo);
+    }
+    return v;
+  }
+  function decodificarPedaco(buf, z, x, y) {
+    var out = [], t = new Leitor(buf);
+    while (!t.fim()) {
+      var k = t.varint();
+      if ((k >> 3) !== 3 || (k & 7) !== 2) { t.pular(k & 7); continue; }
+      var camada = new Leitor(t.bytes()), chaves = [], valores = [], feicoes = [], ext = 4096;
+      while (!camada.fim()) {
+        var kc = camada.varint(), c = kc >> 3, tp = kc & 7;
+        if (c === 2 && tp === 2) feicoes.push(camada.bytes());
+        else if (c === 3 && tp === 2) chaves.push(new TextDecoder().decode(camada.bytes()));
+        else if (c === 4 && tp === 2) valores.push(valorDe(camada.bytes()));
+        else if (c === 5 && tp === 0) ext = camada.varint();
+        else camada.pular(tp);
+      }
+      feicoes.forEach(function (fb) {
+        var f = new Leitor(fb), id = null, tags = [], tipo = 0, geo = [];
+        while (!f.fim()) {
+          var kf = f.varint(), cf = kf >> 3, tf = kf & 7;
+          if (cf === 1) id = f.varint();
+          else if (cf === 2 && tf === 2) { var s = new Leitor(f.bytes()); while (!s.fim()) tags.push(s.varint()); }
+          else if (cf === 3) tipo = f.varint();
+          else if (cf === 4 && tf === 2) { var g = new Leitor(f.bytes()); while (!g.fim()) geo.push(g.varint()); }
+          else f.pular(tf);
+        }
+        if (tipo !== 3) return;                              // só polígonos
+        var props = {};
+        for (var i = 0; i + 1 < tags.length; i += 2) props[chaves[tags[i]]] = valores[tags[i + 1]];
+        // geometria: MoveTo/LineTo/ClosePath com deslocamentos em zigue-zague
+        var aneis = [], atual = null, px = 0, py = 0, i2 = 0;
+        function zz(v) { return v % 2 ? -(v + 1) / 2 : v / 2; }
+        while (i2 < geo.length) {
+          var cmd = geo[i2] & 7, cnt = geo[i2] >> 3; i2++;
+          if (cmd === 7) { if (atual) { aneis.push(atual); atual = null; } continue; }
+          for (var q = 0; q < cnt; q++) {
+            px += zz(geo[i2++]); py += zz(geo[i2++]);
+            if (cmd === 1) { if (atual) aneis.push(atual); atual = []; }
+            atual.push(lonLatDoPonto(z, x, y, px, py, ext));
+          }
+        }
+        if (atual) aneis.push(atual);
+        out.push({ id: id, props: props, aneis: aneis });
+      });
+    }
+    return out;
+  }
+
+  /* ---------- geometria ---------- */
+  function areaAssinada(r) {
+    var a = 0;
+    for (var i = 0, n = r.length; i < n; i++) { var p = r[i], q = r[(i + 1) % n]; a += p[0] * q[1] - q[0] * p[1]; }
+    return a / 2;
+  }
+  function limpar(r) {                                       // tira ponto repetido e fechamento duplicado
+    var o = [];
+    r.forEach(function (p) { var u = o[o.length - 1]; if (!u || Math.abs(u[0] - p[0]) > 1e-6 || Math.abs(u[1] - p[1]) > 1e-6) o.push(p); });
+    if (o.length > 1) { var a = o[0], b = o[o.length - 1]; if (Math.abs(a[0] - b[0]) < 1e-6 && Math.abs(a[1] - b[1]) < 1e-6) o.pop(); }
+    return o;
+  }
+  // triangulação de polígono simples (orelhas); anel anti-horário. Devolve trios de índices.
+  function triangular(r) {
+    var n = r.length, idx = [], tri = [], i;
+    if (n < 3) return tri;
+    for (i = 0; i < n; i++) idx.push(i);
+    function cruz(a, b, c) { return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]); }
+    function dentro(p, a, b, c) { return cruz(a, b, p) >= -1e-9 && cruz(b, c, p) >= -1e-9 && cruz(c, a, p) >= -1e-9; }
+    var guarda = 0;
+    while (idx.length > 3 && guarda++ < 10000) {
+      var cortou = false;
+      for (i = 0; i < idx.length; i++) {
+        var ia = idx[(i + idx.length - 1) % idx.length], ib = idx[i], ic = idx[(i + 1) % idx.length];
+        var a = r[ia], b = r[ib], c = r[ic];
+        if (cruz(a, b, c) <= 1e-9) continue;                 // vértice reflexo ou colinear
+        var ok = true;
+        for (var j = 0; j < idx.length; j++) {
+          var k = idx[j]; if (k === ia || k === ib || k === ic) continue;
+          if (dentro(r[k], a, b, c)) { ok = false; break; }
+        }
+        if (!ok) continue;
+        tri.push([ia, ib, ic]); idx.splice(i, 1); cortou = true; break;
+      }
+      if (!cortou) { tri.push([idx[0], idx[1], idx[2]]); idx.splice(1, 1); }   // anel torto: segue, sem travar
+    }
+    if (idx.length === 3) tri.push([idx[0], idx[1], idx[2]]);
+    return tri;
+  }
+
+  /* ---------- malha: lista de grupos, cada um com vértices [x,y,z] e faces (3 ou 4 índices) ---------- */
+  function Malha() { this.v = []; this.f = []; }
+  Malha.prototype.ponto = function (x, y, z) { this.v.push([x, y, z]); return this.v.length - 1; };
+  Malha.prototype.prisma = function (anel, h) {            // anel em metros, qualquer sentido
+    var r = limpar(anel);
+    if (r.length < 3) return;
+    if (areaAssinada(r) < 0) r = r.slice().reverse();
+    var i, n = r.length, base = [], topo = [];
+    for (i = 0; i < n; i++) { base.push(this.ponto(r[i][0], r[i][1], 0)); topo.push(this.ponto(r[i][0], r[i][1], h)); }
+    for (i = 0; i < n; i++) { var j = (i + 1) % n; this.f.push([base[i], base[j], topo[j], topo[i]]); }
+    triangular(r).forEach(function (t) { this.f.push([topo[t[0]], topo[t[1]], topo[t[2]]]); }, this);
+  };
+  Malha.prototype.placa = function (anel, z) {              // lote: chapa plana
+    var r = limpar(anel);
+    if (r.length < 3) return;
+    if (areaAssinada(r) < 0) r = r.slice().reverse();
+    var ids = r.map(function (p) { return this.ponto(p[0], p[1], z); }, this);
+    triangular(r).forEach(function (t) { this.f.push([ids[t[0]], ids[t[1]], ids[t[2]]]); }, this);
+  };
+
+  /* ---------- escritores ---------- */
+  function escreverOBJ(grupos, cabecalho) {
+    var L = cabecalho.map(function (s) { return "# " + s; }), off = 0;
+    grupos.forEach(function (g) {
+      if (!g.malha.f.length) return;
+      L.push("o " + g.nome);
+      g.malha.v.forEach(function (p) { L.push("v " + p[0].toFixed(3) + " " + p[1].toFixed(3) + " " + p[2].toFixed(3)); });
+      g.malha.f.forEach(function (f) { L.push("f " + f.map(function (i) { return i + 1 + off; }).join(" ")); });
+      off += g.malha.v.length;
+    });
+    return L.join("\n") + "\n";
+  }
+  function escreverDXF(grupos) {
+    var L = ["0", "SECTION", "2", "ENTITIES"];
+    grupos.forEach(function (g) {
+      g.malha.f.forEach(function (f) {
+        var p = f.map(function (i) { return g.malha.v[i]; });
+        if (p.length === 3) p.push(p[2]);                    // 3DFACE tem sempre 4 cantos
+        L.push("0", "3DFACE", "8", g.camada);
+        for (var k = 0; k < 4; k++) {
+          L.push(String(10 + k), p[k][0].toFixed(3), String(20 + k), p[k][1].toFixed(3), String(30 + k), p[k][2].toFixed(3));
+        }
+      });
+    });
+    L.push("0", "ENDSEC", "0", "EOF");
+    return L.join("\n") + "\n";
+  }
+
+  /* ---------- montagem do entorno ---------- */
+  // pedaços: lista de {id, props, aneis(lon/lat)}; lote: GeoJSON do lote; opcoes: raio, lotePlaca, predios, origem
+  function montar(pedacos, lote, cod, centro, op) {
+    var cu = utm(centro[0], centro[1]);
+    var ox = op.utmReal ? 0 : Math.round(cu[0]), oy = op.utmReal ? 0 : Math.round(cu[1]);
+    function proj(p) { var u = utm(p[0], p[1]); return [u[0] - ox, u[1] - oy]; }
+    var gl = { nome: "lote", camada: "LOTE", malha: new Malha() };
+    var gp = { nome: "predio_do_lote", camada: "PREDIO_DO_LOTE", malha: new Malha() };
+    var ge = { nome: "predios_entorno", camada: "PREDIOS_ENTORNO", malha: new Malha() };
+    var R2 = op.raio * op.raio, vistos = {}, n = { lote: 0, entorno: 0, semAltura: 0 };
+    if (op.lotePlaca) {
+      var g = lote.geometry, aneis = g.type === "Polygon" ? [g.coordinates[0]] : g.coordinates.map(function (q) { return q[0]; });
+      aneis.forEach(function (a) { gl.malha.placa(a.map(proj), 0.05); });
+    }
+    if (op.predios) {
+      pedacos.forEach(function (f) {
+        f.aneis.forEach(function (a, k) {
+          // anel de furo (sentido oposto ao do primeiro) é ignorado: pátio interno sai preenchido
+          var ref = f.aneis[0];
+          if (k > 0 && areaAssinada(a) * areaAssinada(ref) < 0) return;
+          var m = a.map(proj), perto = false;
+          for (var i = 0; i < m.length; i++) {
+            var dx = m[i][0] - (op.utmReal ? cu[0] : cu[0] - ox), dy = m[i][1] - (op.utmReal ? cu[1] : cu[1] - oy);
+            if (dx * dx + dy * dy <= R2) { perto = true; break; }
+          }
+          if (!perto) return;
+          var chave = (f.id || 0) + ":" + m.length + ":" + m[0][0].toFixed(1) + ":" + m[0][1].toFixed(1);
+          if (vistos[chave]) return;
+          vistos[chave] = true;
+          var h = f.props.h > 0 ? f.props.h : 6;
+          if (f.props.f === 3) n.semAltura++;
+          if (f.id === cod) { gp.malha.prisma(m, h); n.lote++; } else { ge.malha.prisma(m, h); n.entorno++; }
+        });
+      });
+    }
+    return { grupos: [gl, gp, ge], origem: [ox, oy], contagem: n };
+  }
+
+  var nucleo = { utm: utm, tileDe: tileDe, decodificarPedaco: decodificarPedaco, triangular: triangular, Malha: Malha, montar: montar, escreverOBJ: escreverOBJ, escreverDXF: escreverDXF, areaAssinada: areaAssinada };
+  if (typeof module !== "undefined" && module.exports) { module.exports = nucleo; return; }
+  window.GabaritoExportar = { nucleo: nucleo, abrir: abrir };
+
+  /* ---------- interface ---------- */
+  function tamanho(b) { return b < 1024 * 1024 ? Math.max(1, Math.round(b / 1024)) + " KB" : (b / 1048576).toFixed(1).replace(".", ",") + " MB"; }
+
+  function abrir(ctx) {
+    var map = ctx.map, el = ctx.el, lote = ctx.lote, cod = ctx.cod, meta = ctx.meta, base = ctx.base;
+    var cx = ctx.centro[0], cy = ctx.centro[1];
+    var dxf = document.getElementById("baixar-dxf-mapa");
+    if (!dxf || document.getElementById("baixar-3d-mapa")) return;
+    var estado = { raio: 300, lote: true, predios: true, terreno: false, formato: "obj", utmReal: false, aberto: false };
+    var pctSem = meta && meta.por_fonte && meta.predios ? Math.round(100 * (meta.por_fonte["3"] || 0) / meta.predios) : 0;
+    var RAIO_MAX = 500;
+
+    var botao = document.createElement("button");
+    botao.type = "button"; botao.id = "baixar-3d-mapa"; botao.className = "mapa-dxf mapa-exportar";
+    botao.setAttribute("aria-haspopup", "dialog");
+    botao.innerHTML = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3zm0 9l8-4.5M12 12v9M12 12L4 7.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg> Baixar entorno 3D';
+    el.appendChild(botao);
+
+    /* popup centralizado, como o aviso de carregamento; vai no body para nunca ficar por baixo da ficha */
+    var fundo = document.createElement("div");
+    fundo.className = "exportar-fundo"; fundo.hidden = true;
+    fundo.innerHTML =
+      '<div class="exportar-painel" id="painel-3d" role="dialog" aria-modal="true" aria-label="Baixar entorno 3D">' +
+      '<div class="exportar-topo"><strong>Baixar entorno 3D</strong><button type="button" class="exportar-fechar" aria-label="Fechar">×</button></div>' +
+      '<fieldset><legend>O que baixar</legend>' +
+      '<label class="exportar-chave"><input type="checkbox" data-k="lote" checked><span>Lote (contorno)</span></label>' +
+      '<label class="exportar-chave"><input type="checkbox" data-k="predios" checked><span>Prédios do entorno</span></label>' +
+      '<label class="exportar-chave exportar-off"><input type="checkbox" data-k="terreno" disabled><span>Terreno <em>em breve</em></span></label>' +
+      '<div class="exportar-sub exportar-off" aria-hidden="true"><span>Curvas de nível do terreno</span><div class="exportar-seg"><button type="button" tabindex="-1" disabled>1 m (mais fiel)</button><button type="button" tabindex="-1" disabled>5 m (mais leve)</button></div></div></fieldset>' +
+      '<fieldset><legend>Raio em volta do lote</legend><div class="exportar-seg" data-g="raio">' +
+      '<button type="button" data-v="150">150 m</button><button type="button" data-v="300" class="on">300 m</button><button type="button" data-v="500">500 m</button></div></fieldset>' +
+      '<fieldset><legend>Formato <button type="button" class="exportar-ajuda">Qual escolher?</button></legend><div class="exportar-seg" data-g="formato">' +
+      '<button type="button" data-v="obj" class="on">OBJ</button><button type="button" data-v="dxf">DXF 3D</button></div></fieldset>' +
+      '<fieldset><legend>Coordenadas</legend><div class="exportar-seg" data-g="coord">' +
+      '<button type="button" data-v="local" class="on">Perto de zero</button><button type="button" data-v="utm">UTM real</button></div></fieldset>' +
+      '<p class="exportar-nota" data-nota></p>' +
+      '<p class="exportar-aviso">' + (pctSem ? pctSem + '% dos prédios da cidade não têm altura medida e saem com 2 andares. ' : '') +
+      'Os prédios são blocos, sem telhado nem detalhe. O volume construível continua no botão do DXF.</p>' +
+      '<p class="exportar-cred">Prédios: Overture Maps e OpenStreetMap; altura: Prefeitura de Belo Horizonte (BHMap, 2015).</p>' +
+      '<p class="exportar-tam" data-tam aria-live="polite">Calculando o tamanho…</p>' +
+      '<button type="button" class="exportar-baixar">Baixar</button><p class="exportar-erro" role="alert" hidden></p></div>' +
+      '<div class="exportar-painel exportar-formatos" id="painel-formatos" role="dialog" aria-modal="true" aria-label="Qual formato escolher" hidden>' +
+      '<div class="exportar-topo"><strong>Qual formato é melhor para você?</strong><button type="button" class="exportar-fechar" data-fecha-ajuda aria-label="Voltar">×</button></div>' +
+      '<div class="exportar-tabela-caixa"><table class="exportar-tabela"><thead><tr><th></th><th>OBJ</th><th>DXF 3D</th></tr></thead><tbody>' +
+      '<tr><th>Camadas</th><td>Não tem. Traz 3 grupos (lote, prédio do lote, entorno)</td><td>Sim: LOTE, PREDIO_DO_LOTE e PREDIOS_ENTORNO</td></tr>' +
+      '<tr><th>Ligar e desligar partes</th><td>Como grupos ou objetos, conforme o programa</td><td>Pelo gerenciador de camadas</td></tr>' +
+      '<tr><th>Cores</th><td>Não guarda</td><td>Não guarda (tudo na cor padrão da camada)</td></tr>' +
+      '<tr><th>Bom para</th><td>SketchUp, Blender, Rhino e programas de modelagem 3D</td><td>AutoCAD, ArchiCAD, Revit, Rhino e programas de CAD</td></tr>' +
+      '<tr><th>Alinha com o DXF do lote</th><td>Sim, se escolher "UTM real"</td><td>Sim, se escolher "UTM real"</td></tr>' +
+      '<tr><th>Tamanho</th><td>Menor</td><td>Maior (cada face é escrita por extenso)</td></tr>' +
+      '<tr><th>Se aparecer deitado</th><td>Troque Y por Z ao importar</td><td>Não costuma acontecer</td></tr>' +
+      '</tbody></table></div>' +
+      '<p class="exportar-aviso">Regra prática: vai trabalhar em CAD ou separar o que quer ver? Use DXF. Quer só um volume para modelar em cima? Use OBJ. Não testei os arquivos dentro de cada programa; a compatibilidade depende da versão.</p>' +
+      '<button type="button" class="exportar-baixar" data-fecha-ajuda>Entendi</button></div>';
+    document.body.appendChild(fundo);
+
+    var painel = fundo.querySelector("#painel-3d"), ajuda = fundo.querySelector("#painel-formatos");
+    var notaEl = painel.querySelector("[data-nota]"), erroEl = painel.querySelector(".exportar-erro"), baixar = painel.querySelector(".exportar-baixar"), tamEl = painel.querySelector("[data-tam]");
+    function nota() {
+      notaEl.textContent = estado.utmReal
+        ? "UTM real: coincide com o DXF do lote. Alguns programas (SketchUp) trabalham mal com números tão grandes."
+        : "Origem no centro do lote. Para alinhar com o DXF do lote, use UTM real.";
+    }
+    nota();
+
+    /* círculo do que será exportado, desenhado no mapa enquanto o popup está aberto */
+    function circulo() {
+      var kx = 111320 * Math.cos(cy * Math.PI / 180), ky = 110540, pts = [];
+      for (var i = 0; i <= 72; i++) { var a = i / 72 * 2 * Math.PI; pts.push([cx + estado.raio * Math.cos(a) / kx, cy + estado.raio * Math.sin(a) / ky]); }
+      return { type: "Feature", geometry: { type: "LineString", coordinates: pts } };
+    }
+    function mostrarRaio(on) {
+      try {
+        if (!on) { if (map.getLayer("exportar-raio")) map.setPaintProperty("exportar-raio", "line-opacity", 0); return; }
+        if (!map.getSource("exportar-raio")) {
+          map.addSource("exportar-raio", { type: "geojson", data: circulo() });
+          map.addLayer({ id: "exportar-raio", type: "line", source: "exportar-raio",
+            paint: { "line-color": "#B0402C", "line-width": 2, "line-dasharray": [2, 2], "line-opacity": 0, "line-opacity-transition": { duration: 300 } } });
+        } else map.getSource("exportar-raio").setData(circulo());
+        map.setPaintProperty("exportar-raio", "line-opacity", 0.9);
+      } catch (e) { /* o círculo é só um auxílio */ }
+    }
+
+    /* pedaços que cobrem o raio máximo: baixados uma vez ao abrir (vêm do cache do navegador quando o mapa já os usou) */
+    var carga = null;
+    function carregar() {
+      if (carga) return carga;
+      var kx = 111320 * Math.cos(cy * Math.PI / 180), ky = 110540, z = meta.zoom;
+      var a = tileDe(cx - RAIO_MAX / kx, cy + RAIO_MAX / ky, z), b = tileDe(cx + RAIO_MAX / kx, cy - RAIO_MAX / ky, z), pedidos = [];
+      for (var x = a[0]; x <= b[0]; x++) for (var y = a[1]; y <= b[1]; y++) {
+        (function (x, y) {
+          pedidos.push(fetch(base + "/" + z + "/" + x + "/" + y + ".pbf?v=" + encodeURIComponent(meta.versao || "1"))
+            .then(function (r) { return r.ok ? r.arrayBuffer() : (r.status === 404 ? null : Promise.reject(new Error("pedaço " + r.status))); })
+            .then(function (buf) { return buf ? decodificarPedaco(new Uint8Array(buf), z, x, y) : []; }));
+        })(x, y);
+      }
+      carga = Promise.all(pedidos).then(function (l) { return [].concat.apply([], l); });
+      carga.catch(function () { carga = null; });
+      return carga;
+    }
+
+    /* monta o arquivo da escolha atual; o mesmo texto serve para estimar o tamanho e para baixar */
+    var memo = { chave: "", texto: "", n: null };
+    function gerar() {
+      var chave = [estado.raio, estado.lote, estado.predios, estado.formato, estado.utmReal].join("|");
+      if (memo.chave === chave) return Promise.resolve(memo);
+      return (estado.predios ? carregar() : Promise.resolve([])).then(function (pedacos) {
+        var r = montar(pedacos, lote, cod, [cx, cy], { raio: estado.raio, lotePlaca: estado.lote, predios: estado.predios, utmReal: estado.utmReal });
+        var cab = [
+          "Gabarito (gabaritoarq.com.br): entorno 3D do lote, raio de " + estado.raio + " m",
+          "Unidade: metro. Z para cima. Sistema: SIRGAS 2000 / UTM 23S (EPSG:31983)",
+          estado.utmReal ? "Coordenadas em UTM real (mesmas do DXF do lote)" : "Origem deslocada: some E=" + r.origem[0] + " e N=" + r.origem[1] + " para voltar ao UTM",
+          "Prédios: Overture Maps e OpenStreetMap; altura: Prefeitura de Belo Horizonte (BHMap, 2015); " + (pctSem || 0) + "% sem altura medida = 2 andares",
+          "Prédios são blocos (sem telhado nem detalhe). Se o modelo aparecer deitado, troque Y por Z na importação."
+        ];
+        var texto = estado.formato === "dxf" ? escreverDXF(r.grupos) : escreverOBJ(r.grupos, cab);
+        memo = { chave: chave, texto: texto, n: r.contagem, bytes: new Blob([texto]).size };
+        return memo;
+      });
+    }
+    var tempo = 0, versao = 0;
+    function estimar() {
+      clearTimeout(tempo);
+      var vazio = !(estado.lote || estado.predios || estado.terreno);
+      baixar.disabled = vazio;
+      if (vazio) { tamEl.textContent = "Escolha ao menos um item."; return; }
+      tamEl.textContent = "Calculando o tamanho…";
+      var minha = ++versao;
+      tempo = setTimeout(function () {
+        gerar().then(function (m) {
+          if (minha !== versao) return;
+          var partes = [];
+          if (estado.predios) partes.push((m.n.lote + m.n.entorno) + " prédios");
+          tamEl.textContent = "Arquivo estimado: " + tamanho(m.bytes) + (partes.length ? " (" + partes.join(", ") + ")" : "");
+        }).catch(function () { if (minha === versao) tamEl.textContent = "Não consegui estimar o tamanho."; });
+      }, 120);
+    }
+
+    function alternar(abrirPainel) {
+      estado.aberto = abrirPainel;
+      if (abrirPainel) {
+        fundo.hidden = false;
+        requestAnimationFrame(function () { fundo.classList.add("aberto"); });
+        estimar();
+      } else {
+        fundo.classList.remove("aberto");
+        ajuda.hidden = true; painel.hidden = false;
+        setTimeout(function () { if (!estado.aberto) fundo.hidden = true; }, 260);
+      }
+      mostrarRaio(abrirPainel);
+    }
+    function ajudaAberta(on) { painel.hidden = on; ajuda.hidden = !on; }
+    botao.addEventListener("click", function () { alternar(true); });
+    painel.querySelector(".exportar-fechar").addEventListener("click", function () { alternar(false); botao.focus(); });
+    fundo.addEventListener("click", function (e) { if (e.target === fundo) alternar(false); });
+    painel.querySelector(".exportar-ajuda").addEventListener("click", function () { ajudaAberta(true); });
+    fundo.querySelectorAll("[data-fecha-ajuda]").forEach(function (b) { b.addEventListener("click", function () { ajudaAberta(false); }); });
+    document.addEventListener("keydown", function (e) {
+      if (e.key !== "Escape" || !estado.aberto) return;
+      if (!ajuda.hidden) ajudaAberta(false); else alternar(false);
+    });
+
+    painel.querySelectorAll("input[type=checkbox]").forEach(function (c) {
+      c.addEventListener("change", function () { estado[c.getAttribute("data-k")] = c.checked; estimar(); });
+    });
+    painel.querySelectorAll(".exportar-seg[data-g]").forEach(function (grupo) {
+      grupo.addEventListener("click", function (e) {
+        var b = e.target.closest("button"); if (!b) return;
+        grupo.querySelectorAll("button").forEach(function (x) { x.classList.toggle("on", x === b); });
+        var v = b.getAttribute("data-v"), g = grupo.getAttribute("data-g");
+        if (g === "raio") { estado.raio = +v; mostrarRaio(true); }
+        else if (g === "formato") estado.formato = v;
+        else { estado.utmReal = v === "utm"; nota(); }
+        estimar();
+      });
+    });
+
+    baixar.addEventListener("click", function () {
+      erroEl.hidden = true;
+      baixar.disabled = true; baixar.textContent = "Preparando…";
+      gerar().then(function (m) {
+        if (!m.n.lote && !m.n.entorno && !estado.lote) throw new Error("Nenhum prédio dentro do raio escolhido.");
+        var blob = new Blob([m.texto], { type: "text/plain;charset=utf-8" });
+        var a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "gabarito-entorno-3d-" + estado.raio + "m." + estado.formato;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+        try { if (typeof window.gtag === "function") window.gtag("event", "baixar_entorno_3d", { formato: estado.formato, raio: estado.raio, lote: estado.lote, predios: estado.predios }); } catch (e) { /* analytics é opcional */ }
+      }).catch(function (e) {
+        erroEl.textContent = "Não consegui montar o arquivo (" + (e && e.message ? e.message : "erro") + "). Tente de novo.";
+        erroEl.hidden = false;
+      }).then(function () { baixar.disabled = false; baixar.textContent = "Baixar"; });
+    });
+  }
+})();

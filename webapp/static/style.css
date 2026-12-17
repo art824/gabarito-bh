@@ -2301,3 +2301,60 @@ html { scrollbar-width: thin; scrollbar-color: var(--linha, #C9C2B0) var(--papel
 }
 
 .frente-estimada { font-size: 13px; line-height: 1.45; margin: 0; padding: 10px 16px; border-top: 1px solid var(--linha); color: var(--tinta-2); }
+
+/* ---------- "Baixar entorno 3D" (mapa-exportar.js): botão em cima do .mapa-dxf e popup ---------- */
+/* os dois botões do mapa têm o mesmo tamanho, a mesma grade e o mesmo canto direito */
+.mapa-dxf, .mapa-exportar { box-sizing: border-box; width: 188px; min-height: 40px; justify-content: center; line-height: 1.2; }
+.mapa-exportar { bottom: calc(var(--faixa-b, 98px) + 14px + 48px); cursor: pointer; }
+.exportar-fundo {
+  position: fixed; inset: 0; z-index: 1001; display: flex; align-items: center; justify-content: center; padding: 14px;
+  background: rgba(20, 32, 44, .38); opacity: 0; transition: opacity .25s ease;
+}
+.exportar-fundo[hidden] { display: none; }
+.exportar-fundo.aberto { opacity: 1; }
+.exportar-painel {
+  width: min(380px, 100%); max-height: calc(100vh - 28px); overflow-y: auto;
+  background: var(--papel-vivo, #FBF8F0); color: var(--tinta); border: 1.5px solid var(--tinta); padding: 16px 18px 18px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, .35); font-family: var(--sans); font-size: 13px; line-height: 1.45;
+  transform: translateY(10px) scale(.985); transition: transform .25s ease;
+}
+.exportar-fundo.aberto .exportar-painel { transform: none; }
+.exportar-painel[hidden] { display: none; }
+.exportar-formatos { width: min(560px, 100%); }
+:root[data-tema="escuro"] .exportar-painel { background: var(--elevado); border-color: var(--linha, #3A3A3A); }
+.exportar-topo { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; font-size: 15px; }
+.exportar-fechar { background: none; border: 0; color: var(--tinta); font-size: 22px; line-height: 1; cursor: pointer; padding: 2px 6px; }
+.exportar-painel fieldset { border: 0; margin: 0 0 12px; padding: 0; min-width: 0; }
+.exportar-painel legend { display: flex; justify-content: space-between; align-items: baseline; width: 100%; font-family: var(--mono); font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--grafite); padding: 0; margin-bottom: 6px; }
+.exportar-ajuda { font: inherit; font-size: 11px; letter-spacing: 0; text-transform: none; color: var(--terra); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.exportar-chave { display: flex; align-items: center; gap: 9px; padding: 4px 0; cursor: pointer; }
+.exportar-chave input { accent-color: var(--terra); width: 16px; height: 16px; margin: 0; }
+.exportar-chave em { font-style: normal; font-size: 11px; color: var(--grafite); margin-left: 4px; }
+.exportar-off { opacity: .55; cursor: not-allowed; }
+.exportar-sub { margin: 4px 0 0 25px; font-size: 12px; color: var(--grafite); }
+.exportar-sub .exportar-seg { margin-top: 4px; }
+.exportar-seg { display: flex; }
+.exportar-seg button {
+  flex: 1; font: inherit; font-weight: 600; padding: 7px 6px; cursor: pointer; color: var(--tinta); background: transparent;
+  border: 1.5px solid var(--tinta); margin-left: -1.5px; transition: background-color .2s ease, color .2s ease;
+}
+.exportar-seg button:first-child { margin-left: 0; }
+.exportar-seg button.on { background: var(--tinta); color: var(--papel); }
+.exportar-seg button:disabled { cursor: not-allowed; }
+.exportar-nota, .exportar-aviso, .exportar-cred { margin: 0 0 8px; color: var(--grafite); font-size: 12px; }
+.exportar-cred { font-size: 11px; }
+.exportar-tam { margin: 10px 0 8px; font-weight: 600; }
+.exportar-baixar {
+  width: 100%; font: inherit; font-weight: 700; padding: 11px; cursor: pointer; color: #FFF4EC; background: var(--acao, #B0402C);
+  border: 1.5px solid var(--acao, #B0402C); transition: background-color .2s ease, opacity .2s ease;
+}
+.exportar-baixar:hover { background: #8F3322; border-color: #8F3322; }
+.exportar-baixar:disabled { opacity: .55; cursor: default; }
+.exportar-erro { margin: 8px 0 0; color: var(--terra); font-size: 12px; }
+.exportar-tabela-caixa { overflow-x: auto; margin-bottom: 10px; }
+.exportar-tabela { overflow-wrap: anywhere; width: 100%; border-collapse: collapse; font-size: 12px; }
+.exportar-tabela th, .exportar-tabela td { border: 1px solid var(--linha, #D9D1BD); padding: 7px 8px; text-align: left; vertical-align: top; }
+.exportar-tabela thead th { background: var(--tinta); color: var(--papel); }
+.exportar-tabela tbody th { font-weight: 600; width: 28%; }
+@media (max-width: 640px) { .mapa-dxf, .mapa-exportar { width: 170px; min-height: 38px; } .mapa-exportar { bottom: calc(var(--faixa-b, 98px) + 14px + 46px); } }
+@media print { .mapa-exportar, .exportar-fundo { display: none !important; } }
