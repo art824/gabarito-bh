@@ -2381,3 +2381,6 @@ html { scrollbar-width: thin; scrollbar-color: var(--linha, #C9C2B0) var(--papel
 .guia-destaque { margin: 26px 0 8px; padding: 18px 20px 6px; border: 1.5px solid var(--terra); background: rgba(176, 64, 44, .06); }
 .guia-destaque h2 { font-family: var(--serif); font-size: 24px; line-height: 1.2; margin: 0 0 10px; }
 .guia-novo { display: inline-block; margin: 0 0 8px; padding: 2px 8px; font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: #FFF4EC; background: var(--terra); }
+.exportar-rodape { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--linha, #D9D1BD); }
+.exportar-rodape .exportar-tam { margin: 8px 0; }
+.exportar-grade .exportar-aviso { margin-top: 12px; }

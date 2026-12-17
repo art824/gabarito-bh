@@ -1244,9 +1244,10 @@
       '<fieldset><legend>Coordenadas</legend><p class="exportar-nota">UTM real (SIRGAS 2000 / 23S), o mesmo sistema das plantas da Prefeitura. O desenho entra na posição certa sobre um levantamento topográfico, sem girar nada.</p></fieldset>' +
       (soContorno ? '<p class="exportar-aviso">Para este lote não foi possível calcular o envelope construtivo com segurança, então o arquivo leva só o contorno oficial (e as construções existentes, quando houver).</p>' : '') +
       '</div></div>' +
-      '<p class="exportar-aviso">É um estudo preliminar: não substitui o projeto nem a consulta oficial à Prefeitura.</p>' +
+      '<div class="exportar-rodape">' +
+      '<p class="exportar-cred">É um estudo preliminar: não substitui o projeto nem a consulta oficial à Prefeitura.</p>' +
       '<p class="exportar-tam" data-tam aria-live="polite"></p>' +
-      '<button type="button" class="exportar-baixar">Baixar arquivo .dxf</button></div>';
+      '<button type="button" class="exportar-baixar">Baixar arquivo .dxf</button></div></div>';
     document.body.appendChild(fundo);
     var botao = fundo.querySelector(".exportar-baixar"), tam = fundo.querySelector("[data-tam]");
     function marcadas() {
