@@ -14,6 +14,7 @@
 
   var INCLINACAO = 55, INCLINACAO_CEL = 50;
   var GRAUS_POR_S = 2.2;
+  var FPS_GIRO_PC = 20, FPS_GIRO_CEL = 15;   // a 2,2°/s o giro move menos de 1 pixel por quadro: 20/s parece liso e gasta 1/3 menos que 30/s
   var PAUSA_ANTES_MS = 500;           // espera depois do mapa pronto e do aviso de carregamento sumir
   var DURACAO_INCLINAR_MS = 3150;     // era 1800: 75% mais longa (pedido do dono, 17/12/2026)
   var DURACAO_APARECER_MS = 1575;     // era 900: os prédios surgem no mesmo compasso
@@ -106,28 +107,25 @@
     }
 
     /* ---------- o que a nota do mapa e as fontes passam a dizer ---------- */
-    var spanNota = null;
+    // (a nota no pé do mapa saiu a pedido do dono; o aviso e os créditos ficam em "De onde vêm estes dados?")
+    var fonteLi = null, avisoSpan = null;
     function nota() {
-      var p = el.querySelector(".mapa-nota");
-      if (!p || spanNota) return;
-      spanNota = document.createElement("span");
-      spanNota.className = "nota-3d";
-      spanNota.textContent = "Prédios: Overture · sem altura medida: 2 andares";
-      p.appendChild(spanNota);
-      var fonte = document.getElementById("fonte-predios");
-      if (!fonte) return;
-      var pct = fonte.querySelector("[data-pct-sem-altura]");
+      if (fonteLi) return;
+      fonteLi = document.getElementById("fonte-predios");
+      if (!fonteLi) return;
+      avisoSpan = fonteLi.querySelector("[data-aviso-lote]");
+      var pct = fonteLi.querySelector("[data-pct-sem-altura]");
       if (pct && meta.por_fonte && meta.predios) pct.textContent = Math.round(100 * (meta.por_fonte["3"] || 0) / meta.predios);
-      fonte.hidden = false;
+      fonteLi.hidden = false;
     }
-    /* se a altura do prédio DESTE lote não foi medida, a nota diz */
+    /* se a altura do prédio DESTE lote não foi medida, a lista de fontes diz */
     function avisoDoLote(origens) {
-      if (!spanNota || !origens.length) return;
+      if (!avisoSpan || !origens.length) return;
       var medida = origens.some(function (o) { return o === 0 || o === 1; });
       var estimada = origens.some(function (o) { return o === 2; });
-      spanNota.textContent = medida ? "Prédios: Overture · sem altura medida: 2 andares"
-        : estimada ? "Prédios: Overture · altura deste lote estimada (IPTU)"
-          : "Prédios: Overture · este lote sem altura medida: 2 andares";
+      avisoSpan.textContent = medida ? ""
+        : estimada ? "A altura do prédio deste lote é uma estimativa pela área construída do IPTU."
+          : "O prédio deste lote não tem altura medida e aparece com 2 andares.";
     }
 
     /* ---------- camadas ---------- */
@@ -189,28 +187,55 @@
     }
 
     /* ---------- giro ---------- */
+    // "parado" é definitivo (desmontou, ou o aparelho não aguenta); "capado" é só a pausa do celular
+    // (ao voltar para a página o giro recomeça)
+    var girando = false, capado = false, podeGirar = false, zerar = function () {};
     function parar() {
       parado = true;
+      girando = false;
       cancelAnimationFrame(quadro);
     }
     function girar() {
-      if (parado || semAnimacao) return;
-      var antes = 0, girou = 0;
+      if (parado || girando) return;
+      girando = true;
+      var antes = 0, girou = 0, ultimo = 0, media = 16.7, ruins = 0, nivel = 0, passoMin = 1 / (celular ? FPS_GIRO_CEL : FPS_GIRO_PC);
+      zerar = function () { antes = 0; ultimo = 0; media = 16.7; ruins = 0; girou = 0; };
       function passo(agora) {
         if (parado) return;
         quadro = requestAnimationFrame(passo);
-        // fora da tela, ou durante um zoom pedido pela pessoa: espera
-        if (!visivel || map.isMoving() || !antes) { antes = agora; return; }
+        // fora da tela, ou durante um zoom: espera (e não conta para a medida de fluidez)
+        if (!visivel || map.isMoving() || !antes) { antes = agora; ultimo = 0; return; }
+        // guarda de fluidez: o intervalo entre quadros da página, em média móvel. Se o aparelho está
+        // arrastando (< 22 quadros/s) por uns 4 s seguidos, o giro cai para 8/s; se continuar, para de vez
+        // (o 3D fica parado e inclinado). Nunca deixar a página pesada por causa de um enfeite.
+        if (ultimo) { var gap = agora - ultimo; if (gap < 250) media += (gap - media) * 0.08; }
+        ultimo = agora;
+        if (girou > 3) {
+          if (media > 45) ruins++; else if (ruins > 0) ruins--;
+          if (ruins > 90) {
+            ruins = 0;
+            if (nivel === 0) { nivel = 1; passoMin = 1 / 8; } else { evento("leve"); parar(); return; }
+          }
+        }
         var dt = (agora - antes) / 1000;
-        if (dt < 1 / 32) return;          // ~30 quadros por segundo bastam e poupam bateria
+        if (dt < passoMin) return;
         antes = agora;
-        dt = Math.min(dt, 0.1);
+        dt = Math.min(dt, 0.25);
         map.setBearing(map.getBearing() + dt * GRAUS_POR_S);
         girou += dt;
-        if (celular && girou >= GIRO_CEL_S) parar();
+        if (celular && girou >= GIRO_CEL_S) { cancelAnimationFrame(quadro); girando = false; capado = true; }
       }
       quadro = requestAnimationFrame(passo);
     }
+    // voltar para a aba, para a página (cache do navegador) ou para a janela: o giro recomeça (e a conta do celular zera)
+    function retomar() {
+      if (document.visibilityState === "hidden" || parado || !podeGirar) return;
+      capado = false;
+      if (girando) zerar(); else girar();
+    }
+    document.addEventListener("visibilitychange", retomar);
+    window.addEventListener("pageshow", retomar);
+    window.addEventListener("focus", retomar);
 
     /* ---------- entrada em cena ---------- */
     function iniciar() {
@@ -226,13 +251,18 @@
       } catch (e) { desmontar("falha"); }
     }
 
+    // espera o aviso "Desenhando o mapa" sair (mapa.js avisa com o evento "gabarito-veu-fora"), sem ficar perguntando
     function depoisDoVeu(fazer) {
-      var limite = Date.now() + 10000;
-      (function olhar() {
-        if (morto) return;
-        if (!document.getElementById("overlay-mapa") || Date.now() > limite) return void setTimeout(fazer, PAUSA_ANTES_MS);
-        setTimeout(olhar, 100);
-      })();
+      var feito = false;
+      function ir() {
+        if (feito) return;
+        feito = true;
+        document.removeEventListener("gabarito-veu-fora", ir);
+        setTimeout(function () { if (!morto) fazer(); }, PAUSA_ANTES_MS);
+      }
+      if (!document.getElementById("overlay-mapa")) return ir();
+      document.addEventListener("gabarito-veu-fora", ir);
+      setTimeout(ir, 8000);                  // segurança: o aviso nunca prende o 3D
     }
 
     function entrar() {
@@ -264,17 +294,15 @@
       map.once("moveend", function () {
         if (morto) return;
         if (map.getPitch() < alvo - 1) setTimeout(inclinar, 50);
-        else girar();
+        else { podeGirar = true; girar(); }
       });
       // essential: sem isso o MapLibre zera a duração quando o sistema pede "reduzir movimento"
       // (foi o que cortou a passagem suave para o 3D no navegador do dono)
       map.easeTo({ pitch: alvo, duration: DURACAO_INCLINAR_MS, essential: true });
     }
 
-    // um clique, toque ou rolagem no mapa é a pessoa olhando: o giro para e não volta
-    ["pointerdown", "wheel", "keydown"].forEach(function (tipo) {
-      el.addEventListener(tipo, parar, { passive: true });
-    });
+    // (o giro não para mais com clique, toque ou rolagem: nesta ficha o mapa não arrasta, então rolar a página
+    // com o dedo ou o mouse em cima dele parava o giro para sempre, sem a pessoa ter pedido)
     if ("IntersectionObserver" in window) {
       new IntersectionObserver(function (v) { visivel = v[v.length - 1].intersectionRatio > 0.15; },
         { threshold: [0, 0.15, 0.5] }).observe(el);

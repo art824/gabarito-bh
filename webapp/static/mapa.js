@@ -35,7 +35,11 @@
     if (!veu) return;
     var v = veu; veu = null;
     v.classList.add("saindo");
-    setTimeout(function () { if (v.parentNode) v.parentNode.removeChild(v); }, 1500);
+    setTimeout(function () {
+      if (v.parentNode) v.parentNode.removeChild(v);
+      // o mapa 3D espera este aviso: a passagem para o 3D começa 0,5 s depois que ele sai
+      document.dispatchEvent(new Event("gabarito-veu-fora"));
+    }, 1500);
   }
   setTimeout(soltarVeu, 5000); // teto: o véu nunca fica mais que 5 s
   function revelar() {
@@ -314,8 +318,9 @@
       // só depois do enquadramento final: o primeiro "idle" costuma vir antes dele
       map.once("idle", function () { liberar("idle"); revelar(); });
       setTimeout(revelar, 3000); // teto: mesmo que o "idle" demore, o fundo entra após 3 s
-      // 3D: só com o mapa plano já pronto e a página carregada (nunca atrasa a ficha)
-      if (lote) map.once("idle", function () { depoisDaPagina(function () { carregar3D(map, lote); }); });
+      // 3D: começa a carregar já (junto com o fundo plano, escondido pelo aviso), mas só depois de a página
+      // carregar (nunca atrasa a ficha). Assim os prédios já estão prontos quando o aviso sai.
+      if (lote) depoisDaPagina(function () { carregar3D(map, lote); });
       }).catch(function (e) { desistir(e.message); });
     });
   }
@@ -327,7 +332,9 @@
 
   /* prédios em 3D (mapa-3d.js). Quem pediu economia de dados fica no mapa plano. */
   function carregar3D(map, lote) {
-    if (navigator.connection && navigator.connection.saveData) return;
+    var rede = navigator.connection;
+    if (rede && (rede.saveData || /^(slow-)?2g$/.test(rede.effectiveType || ""))) return;
+    if (navigator.deviceMemory && navigator.deviceMemory <= 1) return;   // aparelho muito fraco: fica no plano
     carregarJs(el.getAttribute("data-3d-js") || "/static/mapa-3d.js", function () {
       if (window.GabaritoMapa3D) {
         window.GabaritoMapa3D({ map: map, el: el, lote: lote, base: el.getAttribute("data-predios") || "/predios" });

@@ -948,7 +948,7 @@
     var campoIndice = document.getElementById("campo-indice");
     var dicaBusca = document.getElementById("dica-busca");
     var DICAS = {
-      endereco: "Aceita variações de escrita (com ou sem número, bairro, abreviações). Confira sempre o endereço confirmado no carimbo da ficha.",
+      endereco: "",   // sem dica no modo endereço
       indice: "Índice cadastral do IPTU (ex.: no carnê ou no site do SIURBE). Aceita com ou sem espaços."
     };
     modosBusca.querySelectorAll(".modo").forEach(function (btn) {
@@ -967,6 +967,7 @@
           campoEndereco.focus();
         }
         dicaBusca.textContent = DICAS[modo];
+        dicaBusca.hidden = !DICAS[modo];
       });
     });
   }
