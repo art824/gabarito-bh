@@ -32,7 +32,9 @@
     var map = op.map, el = op.el, lote = op.lote, base = op.base;
     var cod = lote.properties && lote.properties.cod ? lote.properties.cod : -1;
     var celular = window.matchMedia("(pointer: coarse)").matches || window.innerWidth <= 780;
-    var semAnimacao = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // decisão do dono (igual ao botão de tema): anima mesmo com "reduzir movimento" ligado no sistema.
+    // O giro continua parando sozinho ao primeiro toque, roda ou tecla.
+    var semAnimacao = false;
     var t0 = performance.now();
     var iniciado = false, morto = false, parado = false, visivel = true, quadro = 0, chave = null, meta = null;
     var fundoEscondido = [], relogio = 0;
