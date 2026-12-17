@@ -49,6 +49,8 @@
     function noite() { return document.documentElement.getAttribute("data-tema") === "escuro"; }
 
     function evento(estado) {
+      // o aviso "Desenhando o mapa" espera o 3D: se ele não vai ligar, libera o aviso na hora
+      if (estado !== "ligado" && estado !== "leve") document.dispatchEvent(new Event("gabarito-3d-fora"));
       try {
         if (typeof window.gtag === "function") window.gtag("event", "mapa_3d", { estado: estado, ms: Math.round(performance.now() - t0) });
       } catch (e) { /* analytics é opcional */ }
@@ -292,6 +294,7 @@
         iniciado = true;
         clearTimeout(relogio);
         realcar();
+        document.dispatchEvent(new Event("gabarito-3d-pronto"));   // prédios carregados: o aviso pode sair
         // a passagem do plano para o 3D só começa 0,5 s depois do mapa pronto e do aviso
         // "Desenhando o mapa" já ter saído: antes disso ninguém está olhando
         depoisDoVeu(entrar);

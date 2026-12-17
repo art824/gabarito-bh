@@ -31,17 +31,23 @@
   var revelado = false;
   /* véu "Desenhando o mapa": some devagar (CSS .saindo) junto com a entrada do mapa real */
   var veu = document.getElementById("overlay-mapa");
+  /* O aviso também espera o 3D ficar pronto (prédios carregados e desenhados), para a passagem do plano
+     para o 3D começar logo que ele sai (pedido do dono, 17/12/2026). Não espera para sempre: o 3D avisa
+     ("gabarito-3d-pronto" ou "gabarito-3d-fora") ou, no pior caso, o teto de 11 s libera. */
+  var esperando3d = !!veu;
+  function liberarVeu3D() { esperando3d = false; soltarVeu(); }
+  document.addEventListener("gabarito-3d-pronto", liberarVeu3D);
+  document.addEventListener("gabarito-3d-fora", liberarVeu3D);
+  setTimeout(liberarVeu3D, 11000);
   function soltarVeu() {
-    if (!veu) return;
+    if (!veu || esperando3d) return;
     var v = veu; veu = null;
     v.classList.add("saindo");
-    setTimeout(function () {
-      if (v.parentNode) v.parentNode.removeChild(v);
-      // o mapa 3D espera este aviso: a passagem para o 3D começa 0,5 s depois que ele sai
-      document.dispatchEvent(new Event("gabarito-veu-fora"));
-    }, 1500);
+    // o mapa 3D espera este aviso: a passagem para o 3D começa 0,5 s depois que ele sai (a dissolução dura 1,3 s;
+    // o evento sai aos 0,9 s, quando o véu já está quase transparente, para o 3D começar junto com o fim dele)
+    setTimeout(function () { document.dispatchEvent(new Event("gabarito-veu-fora")); }, 900);
+    setTimeout(function () { if (v.parentNode) v.parentNode.removeChild(v); }, 1500);
   }
-  setTimeout(soltarVeu, 5000); // teto: o véu nunca fica mais que 5 s
   function revelar() {
     soltarVeu();
     if (revelado) return;
@@ -71,7 +77,7 @@
   if (!isFinite(lat) || !isFinite(lon)) return desistir("coordenadas ausentes");
 
   function desistir(motivo) {
-    soltarVeu();
+    liberarVeu3D();
     liberar("falha");
     if (desistiu) return;
     desistiu = true;
@@ -197,6 +203,20 @@
      Medimos no navegador (não por conta no CSS) para centrar o lote e posicionar nota, zoom e botão
      CAD nos cantos do que a pessoa realmente vê. Guardado em --faixa-t / --faixa-b no elemento. */
   function faixa() {
+    // o mapa sobe por trás da caixa de busca e para seco embaixo da barra do topo (sem desvanecer em cima):
+    // estica o bloco para cima até a barra, sem mexer onde o pé dele fica
+    el.style.marginTop = ""; el.style.height = ""; el.style.removeProperty("--extra-t");
+    if (el.classList.contains("cheio")) return { t: 0, b: 0 };
+    var barra = document.querySelector("nav");
+    if (barra) {
+      var d = Math.round(el.getBoundingClientRect().top + window.pageYOffset - barra.offsetHeight);
+      if (d > 0 && d < 600) {
+        var cs = getComputedStyle(el);
+        el.style.marginTop = (parseFloat(cs.marginTop) - d) + "px";
+        el.style.height = (parseFloat(cs.height) + d) + "px";
+        el.style.setProperty("--extra-t", d + "px");
+      }
+    }
     var m = el.getBoundingClientRect(), ficha = document.querySelector(".ficha");
     var acima = el.previousElementSibling;
     while (acima) {
@@ -283,7 +303,7 @@
         var zd = Math.max(14, (cam && typeof cam.zoom === "number" ? cam.zoom : 18.6) - 1);
         map.jumpTo({ center: centroLote, zoom: zd, padding: { top: f.t, bottom: f.b, left: 0, right: 0 } });
         map.setMinZoom(zd); // até a vizinhança larga chegar, não afasta além da visão padrão
-        window.addEventListener("resize", function () { f = faixa(); map.setPadding({ top: f.t, bottom: f.b, left: 0, right: 0 }); });
+        window.addEventListener("resize", function () { if (el.classList.contains("cheio")) return; f = faixa(); map.setPadding({ top: f.t, bottom: f.b, left: 0, right: 0 }); });
 
         // vizinhança larga: busca DEPOIS de o lote já estar na tela, cobrindo a faixa visível mesmo no
         // máximo afastamento (2 cliques além da visão padrão); só então libera o zoom para longe
@@ -321,6 +341,8 @@
       // 3D: começa a carregar já (junto com o fundo plano, escondido pelo aviso), mas só depois de a página
       // carregar (nunca atrasa a ficha). Assim os prédios já estão prontos quando o aviso sai.
       if (lote) depoisDaPagina(function () { carregar3D(map, lote); });
+      else liberarVeu3D();
+      telaCheia(map);
       }).catch(function (e) { desistir(e.message); });
     });
   }
@@ -333,13 +355,54 @@
   /* prédios em 3D (mapa-3d.js). Quem pediu economia de dados fica no mapa plano. */
   function carregar3D(map, lote) {
     var rede = navigator.connection;
-    if (rede && (rede.saveData || /^(slow-)?2g$/.test(rede.effectiveType || ""))) return;
-    if (navigator.deviceMemory && navigator.deviceMemory <= 1) return;   // aparelho muito fraco: fica no plano
+    if (rede && (rede.saveData || /^(slow-)?2g$/.test(rede.effectiveType || ""))) return liberarVeu3D();
+    if (navigator.deviceMemory && navigator.deviceMemory <= 1) return liberarVeu3D();   // aparelho muito fraco: fica no plano
     carregarJs(el.getAttribute("data-3d-js") || "/static/mapa-3d.js", function () {
       if (window.GabaritoMapa3D) {
         window.GabaritoMapa3D({ map: map, el: el, lote: lote, base: el.getAttribute("data-predios") || "/predios" });
-      }
-    }, function () { /* sem o arquivo, o mapa segue plano */ });
+      } else liberarVeu3D();
+    }, function () { liberarVeu3D(); /* sem o arquivo, o mapa segue plano */ });
+  }
+
+  /* modo "tela cheia" (vizu): o mapa ocupa a janela inteira, a página não rola e só o endereço fica no canto
+     de cima à esquerda. Não é a tela cheia nativa do navegador (o iPhone não tem): é o próprio bloco fixo. */
+  function telaCheia(map) {
+    var end = el.getAttribute("data-endereco") || "";
+    var bt = document.createElement("button");
+    bt.type = "button"; bt.className = "mapa-tela-cheia";
+    var ICONE_ENTRAR = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    var ICONE_SAIR = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    function rotulo(cheio) { bt.innerHTML = (cheio ? ICONE_SAIR : ICONE_ENTRAR) + (cheio ? "Sair da tela cheia" : "Tela cheia"); }
+    rotulo(false);
+    el.appendChild(bt);
+    var rotulado = null;
+    if (end) {
+      rotulado = document.createElement("div");
+      rotulado.className = "mapa-endereco"; rotulado.textContent = end;
+      el.appendChild(rotulado);
+    }
+    var cheio = false, ocupado = false, rolou = 0;
+    function alternar() {
+      if (ocupado) return;
+      ocupado = true;
+      el.classList.add("trocando");                 // esmaece, troca e volta: nada de salto
+      setTimeout(function () {
+        cheio = !cheio;
+        if (cheio) rolou = window.pageYOffset;
+        document.documentElement.classList.toggle("mapa-cheio", cheio);
+        el.classList.toggle("cheio", cheio);
+        rotulo(cheio);
+        bt.setAttribute("aria-label", cheio ? "Sair da tela cheia" : "Tela cheia");
+        if (cheio) { map.scrollZoom.enable(); } else { map.scrollZoom.disable(); window.scrollTo(0, rolou); }
+        map.resize();
+        var f = faixa();
+        map.setPadding(cheio ? { top: 0, bottom: 0, left: 0, right: 0 } : { top: f.t, bottom: f.b, left: 0, right: 0 });
+        el.classList.remove("trocando");
+        setTimeout(function () { ocupado = false; }, 350);
+      }, 260);
+    }
+    bt.addEventListener("click", alternar);
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && cheio) alternar(); });
   }
 
   carregarCss(LIB_CSS);

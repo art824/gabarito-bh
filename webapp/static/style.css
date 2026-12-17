@@ -224,7 +224,7 @@ section.faixa { padding: 80px 0; }
 @property --veu-baixo { syntax: "<percentage>"; inherits: true; initial-value: 36%; }
 @property --veu-lado { syntax: "<percentage>"; inherits: true; initial-value: 16%; }
 .mapa-lote {
-  --veu-cima: 24%; --veu-baixo: 36%; --veu-lado: 16%;
+  --veu-cima: 0%; --veu-baixo: 36%; --veu-lado: 0%;   /* nos lados também não: só desvanece embaixo; em cima não desvanece: o mapa vai até a barra do topo */
   --borda: max(32px, calc(50vw - 508px)); /* mesmo recuo lateral da ficha (container 1080 px, 32 px de padding) */
   position: relative; z-index: 0;
   height: 380px;
@@ -248,8 +248,8 @@ section.faixa { padding: 80px 0; }
 .mapa-lote.mapa-pronto { opacity: 1; }
 .mapa-lote.mapa-falhou { display: none; }
 /* 3D (mapa-3d.js): a película recua um pouco para os prédios aparecerem */
-.mapa-lote.mapa-3d { --veu-cima: 14%; --veu-baixo: 24%; --veu-lado: 9%; }
-.mapa-placeholder { position: absolute; inset: 0; width: 100%; height: 100%; padding: 90px 40px 110px; box-sizing: border-box; }
+.mapa-lote.mapa-3d { --veu-cima: 0%; --veu-baixo: 24%; --veu-lado: 0%; }
+.mapa-placeholder { position: absolute; inset: 0; width: 100%; height: 100%; padding: calc(90px + var(--extra-t, 0px)) 40px 110px; box-sizing: border-box; }
 /* (a nota "Contorno: ... Fundo: ..." saiu do mapa a pedido do dono em 17/12/2026; os créditos seguem em "De onde vêm estes dados?") */
 .mapa-lote .maplibregl-canvas { outline: none; }
 /* botão "Baixar CAD" no canto inferior direito do mapa, acima da atribuição */
@@ -1393,7 +1393,7 @@ input[type="range"]::-moz-range-thumb {
 .overlay-mapa {
   backdrop-filter: blur(6px);
   transition: opacity 1.3s ease, backdrop-filter 1.3s ease;
-  animation: veu-solta .6s ease 6s forwards;
+  animation: veu-solta .6s ease 13s forwards;
 }
 .overlay-mapa .carregando-caixa { animation: none; }
 .overlay-mapa.saindo { opacity: 0; backdrop-filter: blur(0); pointer-events: none; }
@@ -2237,10 +2237,10 @@ dialog.info-dialog.fechando::backdrop { animation: dialogo-fundo-sai .2s ease bo
 /* ---- Modo escuro: linhas claras dos blocos escuros (filetes de 20-28 por cento de creme viram ~10-14 por cento de branco) ---- */
 @media screen {
   :root[data-tema="escuro"] .mapa-lote::after { background:
-    linear-gradient(to bottom, var(--papel) 0, rgba(255,255,255,0.040) var(--veu-cima)),
+    linear-gradient(to bottom, var(--papel) 0, rgba(255,255,255,0) var(--veu-cima)),
     linear-gradient(to top, var(--papel) 0, rgba(255,255,255,0.040) var(--veu-baixo)),
-    linear-gradient(to right, var(--papel) 0, rgba(255,255,255,0.040) var(--veu-lado)),
-    linear-gradient(to left, var(--papel) 0, rgba(255,255,255,0.040) var(--veu-lado)); }
+    linear-gradient(to right, var(--papel) 0, rgba(255,255,255,0) var(--veu-lado)),
+    linear-gradient(to left, var(--papel) 0, rgba(255,255,255,0) var(--veu-lado)); }
   :root[data-tema="escuro"] .calc-controles { border: 1.5px solid rgba(255,255,255,0.140); }
   :root[data-tema="escuro"] .calc-controles input[type="range"] { background: rgba(255,255,255,0.175); }
   :root[data-tema="escuro"] .zona { background: rgba(255,255,255,0.040); border: 1.5px solid rgba(255,255,255,0.150); }
@@ -2301,6 +2301,37 @@ html { scrollbar-width: thin; scrollbar-color: var(--linha, #C9C2B0) var(--papel
 }
 
 .frente-estimada { font-size: 13px; line-height: 1.45; margin: 0; padding: 10px 16px; border-top: 1px solid var(--linha); color: var(--tinta-2); }
+
+/* ---------- modo "tela cheia" do mapa da ficha (mapa.js, telaCheia) ---------- */
+.mapa-tela-cheia {
+  position: absolute; z-index: 2; right: var(--borda-d, var(--borda)); bottom: calc(var(--faixa-b, 98px) + 14px + 48px);
+  box-sizing: border-box; width: 188px; min-height: 40px; display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  font-family: var(--sans); font-size: 12.5px; font-weight: 600; letter-spacing: .01em; line-height: 1.2; cursor: pointer;
+  padding: 9px 14px; color: var(--papel); background: var(--tinta); border: 1.5px solid var(--tinta);
+  transition: background-color .2s ease, border-color .2s ease, bottom .6s ease;
+}
+.mapa-tela-cheia:hover { background: #2C3E50; border-color: #2C3E50; }
+:root[data-tema="escuro"] .mapa-tela-cheia { background: var(--acao); color: #FFF4EC; border-color: var(--acao); }
+:root[data-tema="escuro"] .mapa-tela-cheia:hover { background: #CF5A41; border-color: #CF5A41; }
+.mapa-lote.mapa-3d .mapa-tela-cheia { bottom: calc(var(--faixa-b, 98px) + 14px + 96px); }   /* o botão do 3D entra embaixo dele */
+.mapa-endereco { display: none; }
+.mapa-lote.trocando { opacity: 0 !important; transition: opacity .25s ease; }
+html.mapa-cheio, html.mapa-cheio body { overflow: hidden; }
+.mapa-lote.cheio {
+  position: fixed; inset: 0; z-index: 3000; margin: 0; width: 100vw; height: 100vh; height: 100dvh;
+}
+.mapa-lote.cheio::after { display: none; }
+.mapa-lote.cheio .mapa-dxf, .mapa-lote.cheio .mapa-exportar { display: none; }
+.mapa-lote.cheio .mapa-tela-cheia { bottom: 22px; right: 22px; width: auto; padding: 9px 16px; }
+.mapa-lote.cheio .maplibregl-ctrl-bottom-right { bottom: 70px; right: 12px; }
+.mapa-lote.cheio .maplibregl-ctrl-top-right { top: 18px; right: 12px; }
+.mapa-lote.cheio .mapa-endereco {
+  display: block; position: absolute; z-index: 2; top: 22px; left: 22px; max-width: min(520px, calc(100vw - 100px));
+  font-family: var(--sans); font-size: 14px; font-weight: 600; line-height: 1.35; color: var(--tinta);
+  background: var(--papel); border: 1.5px solid var(--tinta); padding: 9px 14px;
+}
+.mapa-lote.cheio { touch-action: none; }
+@media print { .mapa-tela-cheia { display: none; } }
 
 /* ---------- "Baixar entorno 3D" (mapa-exportar.js): botão em cima do .mapa-dxf e popup ---------- */
 /* os dois botões do mapa têm o mesmo tamanho, a mesma grade e o mesmo canto direito */

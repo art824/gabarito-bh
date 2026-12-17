@@ -93,6 +93,7 @@
   <div class="mapa-lote" id="mapa-lote"
        data-lat="{{ '%.6f'|format(resultado.entrada.lat) }}" data-lon="{{ '%.6f'|format(resultado.entrada.lon) }}"
        data-3d-js="{{ asset('mapa-3d.js') }}"
+       data-endereco="{{ (identificacao.endereco_iptu if identificacao and identificacao.endereco_iptu else endereco) or '' }}"
        aria-label="Mapa do lote consultado e dos lotes vizinhos" role="img">
     {% if resultado.lote_real %}
     {# mesmo arquivo do botão do estudo, na altura inicial (o script acompanha o controle de altura). Sem desenho calculado
