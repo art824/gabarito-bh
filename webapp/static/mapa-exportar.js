@@ -262,8 +262,9 @@
     var fundo = document.createElement("div");
     fundo.className = "exportar-fundo"; fundo.hidden = true;
     fundo.innerHTML =
-      '<div class="exportar-painel" id="painel-3d" role="dialog" aria-modal="true" aria-label="Baixar entorno 3D">' +
+      '<div class="exportar-painel exportar-largo" id="painel-3d" role="dialog" aria-modal="true" aria-label="Baixar entorno 3D">' +
       '<div class="exportar-topo"><strong>Baixar entorno 3D</strong><button type="button" class="exportar-fechar" aria-label="Fechar">×</button></div>' +
+      '<div class="exportar-grade"><div>' +
       '<fieldset><legend>O que baixar</legend>' +
       '<label class="exportar-chave"><input type="checkbox" data-k="lote" checked><span>Lote (contorno)</span></label>' +
       '<label class="exportar-chave"><input type="checkbox" data-k="predios" checked><span>Prédios do entorno</span></label>' +
@@ -271,11 +272,13 @@
       '<div class="exportar-sub exportar-off" aria-hidden="true"><span>Curvas de nível do terreno</span><div class="exportar-seg"><button type="button" tabindex="-1" disabled>1 m (mais fiel)</button><button type="button" tabindex="-1" disabled>5 m (mais leve)</button></div></div></fieldset>' +
       '<fieldset><legend>Raio em volta do lote</legend><div class="exportar-seg" data-g="raio">' +
       '<button type="button" data-v="150">150 m</button><button type="button" data-v="300" class="on">300 m</button><button type="button" data-v="500">500 m</button></div></fieldset>' +
+      '</div><div>' +
       '<fieldset><legend>Formato <button type="button" class="exportar-ajuda">Qual escolher?</button></legend><div class="exportar-seg" data-g="formato">' +
       '<button type="button" data-v="obj" class="on">OBJ</button><button type="button" data-v="dxf">DXF 3D</button></div></fieldset>' +
       '<fieldset><legend>Coordenadas</legend><div class="exportar-seg" data-g="coord">' +
       '<button type="button" data-v="local" class="on">Perto de zero</button><button type="button" data-v="utm">UTM real</button></div></fieldset>' +
       '<p class="exportar-nota" data-nota></p>' +
+      '</div></div>' +
       '<p class="exportar-aviso">' + (pctSem ? pctSem + '% dos prédios da cidade não têm altura medida e saem com 2 andares. ' : '') +
       'Os prédios são blocos, sem telhado nem detalhe. O volume construível continua no botão do DXF.</p>' +
       '<p class="exportar-cred">Prédios: Overture Maps e OpenStreetMap; altura: Prefeitura de Belo Horizonte (BHMap, 2015).</p>' +

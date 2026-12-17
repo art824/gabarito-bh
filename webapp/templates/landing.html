@@ -22,7 +22,7 @@
       <p class="apoio">
         Zoneamento, coeficientes, afastamentos, proteção cultural e altura do
         CINDACTA, direto das camadas oficiais da Prefeitura. Com o desenho do
-        lote e o arquivo para o CAD.
+        lote, o entorno em 3D e o arquivo para o CAD.
       </p>
       <div class="hero-modos" id="hero-modos">
         <button type="button" class="hm mono ativo" data-modo="endereco">Endereço</button>
@@ -117,11 +117,33 @@
 
 <section class="faixa-escura" id="baixar-cad">
   <div class="container reveal">
-    <p class="rotulo-secao">Para o CAD</p>
-    <h2 class="titulo-secao">Baixe o lote em DXF, pronto para abrir no AutoCAD.</h2>
-    <p>Um arquivo .dxf com o contorno oficial do lote, o envelope construtivo, a projeção máxima, a faixa permeável e as construções existentes, cada um em uma camada. As coordenadas vêm em UTM real (SIRGAS 2000 / 23S), então o desenho entra na posição certa sobre o levantamento. Funciona no AutoCAD, Revit, SketchUp e na maioria dos programas de CAD. Grátis e sem cadastro.</p>
-    <div class="cta-meio">
-      <a class="botao botao-claro" href="/baixar-lote-dxf-bh" data-ga="cta_dxf" data-ga-onde="home_baixar_cad">Ver o que vem no arquivo →</a>
+    <div class="card3d" id="baixar-3d">
+      <div class="card3d-texto">
+        <p class="rotulo-secao">Novo · Entorno em 3D</p>
+        <h2 class="titulo-secao">Baixe o lote com a volumetria do entorno, em 3D.</h2>
+        <p>Além do lote, você leva os prédios em volta, num raio de 150, 300 ou 500 m, com a altura de cada um. É o que falta para estudar insolação, vista, gabarito da rua e o impacto de um volume novo, direto no SketchUp, Rhino, Blender, ArchiCAD ou AutoCAD.</p>
+        <ul class="card3d-lista">
+          <li><b>Você escolhe o que baixar.</b> Lote, prédios do entorno e, em breve, o terreno (relevo).</li>
+          <li><b>OBJ ou DXF 3D.</b> E coordenadas em UTM real, para alinhar com o DXF do lote.</li>
+          <li><b>Mostra o tamanho do arquivo</b> antes de baixar. Grátis e sem cadastro.</li>
+        </ul>
+        <div class="cta-meio">
+          <a class="botao botao-claro" href="/baixar-lote-dxf-bh#entorno-3d" data-ga="cta_3d" data-ga-onde="home_baixar_3d">Ver como funciona →</a>
+        </div>
+      </div>
+      <figure class="card3d-fig">
+        <canvas id="home-3d-canvas" data-url="{{ asset('home-3d-dados.json') }}" role="img" aria-label="Modelo 3D girando: prédios de um trecho de Belo Horizonte sobre o relevo do terreno, com o lote em destaque"></canvas>
+        <figcaption class="mono">Modelo real de um lote de BH, raio de 300 m. Arraste para girar. O relevo é a prévia do terreno que vem em breve. Prédios: Overture Maps e OpenStreetMap; altura e curvas de nível: Prefeitura de BH (2015).</figcaption>
+      </figure>
+    </div>
+
+    <div class="card-cad">
+      <p class="rotulo-secao">Para o CAD</p>
+      <h2 class="titulo-secao">Baixe o lote em DXF, pronto para abrir no AutoCAD.</h2>
+      <p>Um arquivo .dxf com o contorno oficial do lote, o envelope construtivo, a projeção máxima, a faixa permeável e as construções existentes, cada um em uma camada, e você liga só as que quer. As coordenadas vêm em UTM real (SIRGAS 2000 / 23S), então o desenho entra na posição certa sobre o levantamento. Funciona no AutoCAD, Revit, SketchUp e na maioria dos programas de CAD. Grátis e sem cadastro.</p>
+      <div class="cta-meio">
+        <a class="botao botao-claro" href="/baixar-lote-dxf-bh" data-ga="cta_dxf" data-ga-onde="home_baixar_cad">Ver o que vem no arquivo →</a>
+      </div>
     </div>
   </div>
 </section>
@@ -208,4 +230,5 @@
 </div>
 {% endif %}
 
+<script src="{{ asset('home-3d.js') }}" defer></script>
 {% endblock %}

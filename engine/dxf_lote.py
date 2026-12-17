@@ -89,7 +89,10 @@ def _validar(f, contorno_desenho, poly_original, tol=0.05):
     return True
 
 
-def gerar_dxf(desenho: dict, poly_original, meta: dict | None = None) -> bytes:
+CAMADAS = tuple(_COR)  # nomes válidos para o parâmetro `camadas`
+
+
+def gerar_dxf(desenho: dict, poly_original, meta: dict | None = None, camadas=None) -> bytes:
     """Monta o DXF a partir do dicionário que `_calcular_desenho` devolve.
 
     `desenho` traz os anéis já calculados (contorno, envelope, faixa_tp,
@@ -97,6 +100,8 @@ def gerar_dxf(desenho: dict, poly_original, meta: dict | None = None) -> bytes:
     como está no Cadastro Técnico, usado pra devolver tudo ao UTM real.
     """
     meta = meta or {}
+    # `camadas`: quais camadas entram no arquivo (None = todas, o comportamento de sempre)
+    quer = set(CAMADAS) if camadas is None else {c for c in camadas if c in _COR}
     f = _transformacao_para_utm(desenho.get("contorno"), poly_original)
     georreferenciado = _validar(f, desenho.get("contorno") or [], poly_original)
     if not georreferenciado:
@@ -106,11 +111,11 @@ def gerar_dxf(desenho: dict, poly_original, meta: dict | None = None) -> bytes:
     doc.header["$INSUNITS"] = 6  # 6 = metros; faz o CAD saber a escala
     msp = doc.modelspace()
     for nome, cor in _COR.items():
-        if nome not in doc.layers:
+        if nome in quer and nome not in doc.layers:
             doc.layers.add(nome, color=cor)
 
     def poli(coords, camada):
-        if not coords:
+        if not coords or camada not in quer:
             return
         pts = [f(float(p[0]), float(p[1])) for p in coords]
         msp.add_lwpolyline(pts, close=True, dxfattribs={"layer": camada})
@@ -149,6 +154,8 @@ def gerar_dxf(desenho: dict, poly_original, meta: dict | None = None) -> bytes:
         "nem consulta oficial a Prefeitura de Belo Horizonte.",
     ]
     try:
+        if "INFO" not in quer:
+            raise StopIteration  # sem a camada INFO, não escreve a legenda
         minx, miny, _, _ = poly_original.bounds if georreferenciado else (0, 0, 0, 0)
         if not georreferenciado:
             xs = [p[0] for p in (desenho.get("contorno") or [[0, 0]])]
@@ -161,6 +168,8 @@ def gerar_dxf(desenho: dict, poly_original, meta: dict | None = None) -> bytes:
                 dxfattribs={"layer": "INFO", "height": 1.0},
             ).set_placement((minx, y))
             y -= 1.6
+    except StopIteration:
+        pass
     except Exception:
         pass  # o desenho importa; a legenda é acessório
 

@@ -1212,24 +1212,78 @@
 
   /* "Baixar para o CAD": os dois botões (mapa e estudo) abrem antes uma janela que explica o que vem no
      arquivo; o download só acontece no botão da janela. Sem JS, os links baixam direto. */
+  /* A janela segue o mesmo modelo do "Baixar entorno 3D" (classes exportar-*): duas colunas, chaves de liga/desliga
+     por camada, e o arquivo sai só com o que foi marcado (?camadas= no /consulta/dxf). */
+  var CAMADAS_CAD = [
+    ["LOTE", "Lote (contorno)", "contorno oficial, do Cadastro Técnico da Prefeitura", false],
+    ["ENVELOPE", "Envelope construtivo", "área onde dá para construir depois dos afastamentos, na altura do estudo", true],
+    ["PROJECAO_MAXIMA", "Projeção máxima", "limitada pela taxa de ocupação e pela taxa de permeabilidade", true],
+    ["TAXA_PERMEAVEL", "Faixa permeável", "o que precisa ficar permeável, quando a ficha calcula", true],
+    ["EDIFICACAO_2015", "Construções existentes", "levantamento aéreo da Prefeitura de 2015, quando há", false],
+    ["INFO", "Textos de referência", "lote, áreas, data e avisos dentro do desenho", false]
+  ];
+  function abrirPopupCad(a) {
+    var fundo = document.getElementById("popup-cad");
+    var soContorno = a.hasAttribute("data-so-contorno");
+    var onde = a.id === "baixar-dxf-mapa" ? "mapa" : "estudo";
+    var m = /[?&]altura=([0-9.]+)/.exec(a.href), alt = m ? String(parseFloat(m[1])).replace(".", ",") + " m" : "";
+    if (fundo) fundo.remove();
+    fundo = document.createElement("div");
+    fundo.className = "exportar-fundo"; fundo.id = "popup-cad"; fundo.hidden = true;
+    var chaves = CAMADAS_CAD.map(function (c) {
+      var off = soContorno && c[3];
+      return '<label class="exportar-chave' + (off ? ' exportar-off' : '') + '"><input type="checkbox" data-c="' + c[0] + '"' +
+        (off ? ' disabled' : ' checked') + '><span>' + c[1] + (off ? ' <em>indisponível neste lote</em>' : '') +
+        '<em style="display:block;margin:0">' + c[2].replace("na altura do estudo", alt ? "na altura do estudo (" + alt + ")" : "na altura do estudo") + '</em></span></label>';
+    }).join("");
+    fundo.innerHTML =
+      '<div class="exportar-painel exportar-largo" role="dialog" aria-modal="true" aria-label="Baixar para o CAD">' +
+      '<div class="exportar-topo"><strong>Baixar para o CAD (.dxf)</strong><button type="button" class="exportar-fechar" aria-label="Fechar">×</button></div>' +
+      '<div class="exportar-grade"><div><fieldset><legend>O que baixar</legend>' + chaves + '</fieldset></div><div>' +
+      '<fieldset><legend>Formato</legend><p class="exportar-nota">DXF, para AutoCAD, Revit, SketchUp, ArchiCAD ou qualquer programa de CAD. Cada item marcado vira uma camada (layer) própria: dá para ligar, desligar e recolorir.</p></fieldset>' +
+      '<fieldset><legend>Coordenadas</legend><p class="exportar-nota">UTM real (SIRGAS 2000 / 23S), o mesmo sistema das plantas da Prefeitura. O desenho entra na posição certa sobre um levantamento topográfico, sem girar nada.</p></fieldset>' +
+      (soContorno ? '<p class="exportar-aviso">Para este lote não foi possível calcular o envelope construtivo com segurança, então o arquivo leva só o contorno oficial (e as construções existentes, quando houver).</p>' : '') +
+      '</div></div>' +
+      '<p class="exportar-aviso">É um estudo preliminar: não substitui o projeto nem a consulta oficial à Prefeitura.</p>' +
+      '<p class="exportar-tam" data-tam aria-live="polite"></p>' +
+      '<button type="button" class="exportar-baixar">Baixar arquivo .dxf</button></div>';
+    document.body.appendChild(fundo);
+    var botao = fundo.querySelector(".exportar-baixar"), tam = fundo.querySelector("[data-tam]");
+    function marcadas() {
+      return Array.prototype.filter.call(fundo.querySelectorAll("input[data-c]"), function (c) { return c.checked; })
+        .map(function (c) { return c.getAttribute("data-c"); });
+    }
+    function atualizar() {
+      var n = marcadas().length;
+      botao.disabled = !n;
+      /* medido em um lote real: o arquivo completo tem 35 KB e cada camada pesa de 0,2 a 1,8 KB, então quase não muda com a escolha */
+      tam.textContent = n ? "Arquivo pequeno: cerca de 35 KB (" + n + (n === 1 ? " camada)" : " camadas)") : "Escolha ao menos um item.";
+    }
+    function fechar() {
+      fundo.classList.remove("aberto");
+      document.removeEventListener("keydown", tecla);
+      setTimeout(function () { fundo.remove(); }, 260);
+    }
+    function tecla(e) { if (e.key === "Escape") fechar(); }
+    fundo.addEventListener("change", atualizar);
+    fundo.addEventListener("click", function (e) { if (e.target === fundo) fechar(); });
+    fundo.querySelector(".exportar-fechar").addEventListener("click", fechar);
+    document.addEventListener("keydown", tecla);
+    botao.addEventListener("click", function () {
+      var lista = marcadas(); if (!lista.length) return;
+      var link = document.createElement("a");
+      link.href = a.href + (a.href.indexOf("?") < 0 ? "?" : "&") + "camadas=" + lista.join(",");
+      link.download = ""; document.body.appendChild(link); link.click(); link.remove();
+      ga("baixou_dxf", { onde: onde, camadas: lista.length });
+      setTimeout(fechar, 250);
+    });
+    atualizar();
+    fundo.hidden = false;
+    requestAnimationFrame(function () { fundo.classList.add("aberto"); });
+  }
   document.addEventListener("click", function (e) {
     var a = e.target.closest ? e.target.closest("#baixar-dxf-mapa, #baixar-dxf") : null;
-    var dlg = document.getElementById("dlg-dxf"), go = document.getElementById("dxf-confirmar");
-    if (a && dlg && go) {
-      e.preventDefault();
-      go.href = a.href; go.setAttribute("data-onde", a.id === "baixar-dxf-mapa" ? "mapa" : "estudo");
-      var m = /[?&]altura=([0-9.]+)/.exec(a.href), el = document.getElementById("dxf-altura");
-      if (el && m) el.textContent = String(parseFloat(m[1])).replace(".", ",") + " m";
-      var av = document.getElementById("dxf-aviso-contorno");
-      if (av) av.hidden = !a.hasAttribute("data-so-contorno");
-      abrirDialog("dlg-dxf");
-      return;
-    }
-    if (e.target.closest && e.target.closest("#dxf-confirmar")) {
-      var d = document.getElementById("dlg-dxf");
-      ga("baixou_dxf", { onde: document.getElementById("dxf-confirmar").getAttribute("data-onde") || "estudo" });
-      setTimeout(function () { fecharSuave(d); }, 250);
-    }
+    if (a) { e.preventDefault(); abrirPopupCad(a); }
   });
 
   // Mapa do topo: nota, zoom e botão CAD seguem as bordas REAIS da ficha (medidas no navegador), então ficam

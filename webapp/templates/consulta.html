@@ -880,31 +880,6 @@
     </dialog>
     {% endif %}
 
-    {% if resultado.lote_real %}
-    <dialog class="info-dialog" id="dlg-dxf" aria-labelledby="dlg-dxf-t">
-      <div class="info-dialog-caixa">
-        <div class="info-dialog-cab"><h4 id="dlg-dxf-t">Baixar para o CAD (.dxf)</h4><button type="button" class="info-dialog-x" data-fechar-dialog aria-label="Fechar">×</button></div>
-        <div class="info-dialog-corpo">
-          <p>Você vai baixar um arquivo <b>.dxf</b> deste lote, para abrir no AutoCAD, Revit, SketchUp ou qualquer programa de CAD. Cada elemento vem em uma camada (layer) própria, então dá para ligar, desligar e recolorir:</p>
-          <ul>
-            <li><b>LOTE</b>: o contorno oficial do lote, do Cadastro Técnico da Prefeitura.</li>
-            <li><b>ENVELOPE</b>: a área onde dá para construir depois dos afastamentos, para a altura do estudo interativo (<span id="dxf-altura">9 m</span>).</li>
-            <li><b>PROJECAO_MAXIMA</b>: a projeção máxima da edificação, já limitada pela taxa de ocupação e pela taxa de permeabilidade.</li>
-            <li><b>TAXA_PERMEAVEL</b>: a faixa que precisa ficar permeável, quando a ficha a calcula.</li>
-            <li><b>EDIFICACAO_2015</b>: o contorno das construções existentes, do levantamento aéreo da Prefeitura de 2015, quando há.</li>
-            <li><b>INFO</b>: textos de referência (lote, áreas, data e avisos).</li>
-          </ul>
-          <p class="sub" id="dxf-aviso-contorno" hidden>Para este lote não foi possível calcular o envelope construtivo com segurança, então o arquivo leva só o contorno oficial do lote (e as construções existentes, quando houver).</p>
-          <p>As coordenadas estão em UTM real (SIRGAS 2000 / 23S), o mesmo sistema das plantas da Prefeitura. O desenho entra na posição certa sobre um levantamento topográfico, sem precisar girar nada.</p>
-          <p class="sub">É um estudo preliminar: não substitui o projeto nem a consulta oficial à Prefeitura.</p>
-          <div class="info-dialog-acao dxf-acoes">
-            <a id="dxf-confirmar" class="botao botao-mini" href="#" download>Baixar arquivo .dxf</a>
-            <button type="button" class="link-btn" data-fechar-dialog>Cancelar</button>
-          </div>
-        </div>
-      </div>
-    </dialog>
-    {% endif %}
 
     <dialog class="info-dialog" id="dlg-fontes" aria-labelledby="dlg-fontes-t">
       <div class="info-dialog-caixa">

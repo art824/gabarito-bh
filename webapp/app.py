@@ -1256,11 +1256,18 @@ def consulta_dxf():
 
     indice = (request.args.get("indice") or "").strip()
     nulot = str(achado.get("row", {}).get("NULOTCTM") or "").strip()
+    # ?camadas=LOTE,ENVELOPE,... escolhe o que entra no arquivo; sem o parâmetro, vão todas (link antigo continua valendo)
+    camadas = None
+    if request.args.get("camadas") is not None:
+        validas = {"LOTE", "ENVELOPE", "PROJECAO_MAXIMA", "TAXA_PERMEAVEL", "EDIFICACAO_2015", "INFO"}
+        camadas = {c for c in request.args.get("camadas", "").upper().split(",") if c in validas}
+        if not camadas:
+            return "escolha ao menos uma camada", 400
     conteudo = gerar_dxf(desenho, achado["poly"], {
         "indice": indice or nulot,
         "endereco": (request.args.get("endereco") or "").strip(),
         "data": date.today().strftime("%d/%m/%Y"),
-    })
+    }, camadas=camadas)
 
     rotulo = re.sub(r"[^0-9A-Za-z]+", "", indice or nulot) or "lote"
     nome = (f"gabarito_{rotulo}_contorno.dxf" if desenho.get("so_contorno")

@@ -1,18 +1,31 @@
 {% extends "base.html" %}
-{% block titulo %}Baixar o lote em DXF (CAD) em Belo Horizonte: contorno, envelope e construções{% endblock %}
+{% block titulo %}Baixar o lote em DXF (CAD) e o entorno em 3D em Belo Horizonte{% endblock %}
 {% block descricao %}Baixe o lote de Belo Horizonte em DXF para AutoCAD, Revit, SketchUp e outros CAD: contorno oficial, envelope construtivo, taxas e construções existentes, em camadas e em UTM real (SIRGAS 2000 / 23S). Grátis, sem cadastro.{% endblock %}
 {% block og_titulo %}Baixar o lote em DXF (CAD) em BH | Gabarito{% endblock %}
 {% block og_descricao %}Arquivo .dxf do lote de Belo Horizonte, em camadas e em UTM real, para abrir no AutoCAD, Revit ou SketchUp. Grátis, sem cadastro.{% endblock %}
-{% block jsonld %}<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Article","@id":"https://gabaritoarq.com.br/baixar-lote-dxf-bh","url":"https://gabaritoarq.com.br/baixar-lote-dxf-bh","headline":"Como baixar o lote de Belo Horizonte em DXF (CAD)","inLanguage":"pt-BR","datePublished":"2026-12-09","dateModified":"2026-12-09","author":{"@id":"https://gabaritoarq.com.br/sobre#arthur"},"isPartOf":{"@id":"https://gabaritoarq.com.br/#site"}},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Como baixar o lote de BH em DXF?","acceptedAnswer":{"@type":"Answer","text":"Digite o endereço ou o índice cadastral no Gabarito, abra a ficha do lote e clique em Baixar para o CAD (.dxf). Não precisa de cadastro nem de CPF."}},{"@type":"Question","name":"Em que sistema de coordenadas vem o DXF?","acceptedAnswer":{"@type":"Answer","text":"Em UTM real, SIRGAS 2000 / 23S, o mesmo sistema das plantas da Prefeitura de Belo Horizonte. O desenho entra na posição certa sobre um levantamento topográfico, sem girar nada."}},{"@type":"Question","name":"O arquivo abre no AutoCAD, Revit e SketchUp?","acceptedAnswer":{"@type":"Answer","text":"O DXF é um formato aberto de CAD: abre no AutoCAD, Revit, SketchUp e na maioria dos programas de desenho. Quem precisa de DWG pode abrir o DXF no AutoCAD e salvar como DWG."}},{"@type":"Question","name":"O DXF do lote é oficial?","acceptedAnswer":{"@type":"Answer","text":"Não. É uma base para o estudo preliminar, feita a partir do Cadastro Técnico da Prefeitura. Não substitui o levantamento topográfico, o projeto nem a consulta oficial."}}]}]}</script>{% endblock %}
+{% block jsonld %}<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Article","@id":"https://gabaritoarq.com.br/baixar-lote-dxf-bh","url":"https://gabaritoarq.com.br/baixar-lote-dxf-bh","headline":"Como baixar o lote de Belo Horizonte em DXF (CAD)","inLanguage":"pt-BR","datePublished":"2026-12-09","dateModified":"2026-12-17","author":{"@id":"https://gabaritoarq.com.br/sobre#arthur"},"isPartOf":{"@id":"https://gabaritoarq.com.br/#site"}},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Como baixar o lote de BH em DXF?","acceptedAnswer":{"@type":"Answer","text":"Digite o endereço ou o índice cadastral no Gabarito, abra a ficha do lote e clique em Baixar para o CAD (.dxf). Não precisa de cadastro nem de CPF."}},{"@type":"Question","name":"Em que sistema de coordenadas vem o DXF?","acceptedAnswer":{"@type":"Answer","text":"Em UTM real, SIRGAS 2000 / 23S, o mesmo sistema das plantas da Prefeitura de Belo Horizonte. O desenho entra na posição certa sobre um levantamento topográfico, sem girar nada."}},{"@type":"Question","name":"O arquivo abre no AutoCAD, Revit e SketchUp?","acceptedAnswer":{"@type":"Answer","text":"O DXF é um formato aberto de CAD: abre no AutoCAD, Revit, SketchUp e na maioria dos programas de desenho. Quem precisa de DWG pode abrir o DXF no AutoCAD e salvar como DWG."}},{"@type":"Question","name":"O DXF do lote é oficial?","acceptedAnswer":{"@type":"Answer","text":"Não. É uma base para o estudo preliminar, feita a partir do Cadastro Técnico da Prefeitura. Não substitui o levantamento topográfico, o projeto nem a consulta oficial."}}]}]}</script>{% endblock %}
 {% block conteudo %}
 <div class="consulta-topo" style="padding-bottom:72px">
   <div class="container" style="max-width:760px">
     <p class="mono" style="letter-spacing:.16em; font-size:12px; text-transform:uppercase; margin:0 0 12px">Guia</p>
-    <h1>Baixar o lote em DXF (CAD) em Belo Horizonte</h1>
+    <h1>Baixar o lote em DXF (CAD) e o entorno em 3D em Belo Horizonte</h1>
     <p>Quem começa um estudo preliminar costuma precisar da mesma coisa: o contorno do terreno dentro do CAD, na posição certa. No Gabarito você digita o endereço ou o índice cadastral e baixa o lote em <b>.dxf</b> para abrir no AutoCAD, Revit, SketchUp ou em qualquer programa de desenho, sem cadastro e sem CPF.</p>
 
-    <h3>O que vem no arquivo</h3>
-    <p>Cada elemento fica em uma camada (layer) própria, então dá para ligar, desligar e recolorir:</p>
+    <div class="guia-destaque" id="entorno-3d">
+      <p class="mono guia-novo">Novo</p>
+      <h2>Entorno em 3D: o lote e os prédios em volta</h2>
+      <p>Além do lote, agora dá para baixar a <b>volumetria do entorno</b>: os prédios num raio de 150, 300 ou 500 m, cada um com a sua altura. Serve para estudar insolação, vista, a altura da rua e o encaixe de um volume novo, direto no SketchUp, Rhino, Blender, ArchiCAD ou AutoCAD. É o que um estudo preliminar mais usa, e o que dava mais trabalho de levantar à mão.</p>
+      <ul>
+        <li><b>Você escolhe o que baixar:</b> o lote (contorno), os prédios do entorno e, em breve, o terreno (relevo, em curvas de nível de 1 m ou 5 m).</li>
+        <li><b>Dois formatos:</b> OBJ (para modelagem 3D, sem camadas) e DXF 3D (para CAD, com as camadas LOTE, PREDIO_DO_LOTE e PREDIOS_ENTORNO). A janela de download tem uma tabela que ajuda a escolher.</li>
+        <li><b>Coordenadas:</b> "perto de zero" (mais leve para programas de modelagem) ou UTM real, que alinha com o DXF do lote.</li>
+        <li><b>Mostra o tamanho do arquivo</b> antes de baixar: num lote de teste, 300 m de raio deram cerca de 240 KB em OBJ.</li>
+      </ul>
+      <p class="sub">Os prédios vêm do Overture Maps e do OpenStreetMap, com a altura medida pela Prefeitura em 2015. Cerca de 37% dos prédios da cidade não têm altura medida e saem com 2 andares. São blocos, sem telhado nem detalhe: um estudo preliminar, não um levantamento. Para baixar, abra a ficha de um lote e use o botão <b>Baixar entorno 3D</b>, no canto do mapa.</p>
+    </div>
+
+    <h3>O que vem no arquivo do lote (DXF)</h3>
+    <p>Cada elemento fica em uma camada (layer) própria, então dá para ligar, desligar e recolorir. Na janela de download você marca só as camadas que quer, e o arquivo sai com elas:</p>
     <ul>
       <li><b>LOTE</b>: o contorno oficial do lote, do Cadastro Técnico da Prefeitura.</li>
       <li><b>ENVELOPE</b>: a área onde dá para construir depois dos afastamentos, para a altura escolhida no estudo.</li>
@@ -30,7 +43,7 @@
     <ol>
       <li>Digite o endereço ou o índice cadastral do lote na <a href="/consulta">busca</a>.</li>
       <li>Na ficha, ajuste a altura do estudo se quiser (o envelope acompanha).</li>
-      <li>Clique em <b>Baixar para o CAD (.dxf)</b>.</li>
+      <li>Clique em <b>Baixar para o CAD (.dxf)</b> e marque as camadas que quer. Para o entorno em 3D, clique em <b>Baixar entorno 3D</b>.</li>
     </ol>
 
     <h3>Perguntas frequentes</h3>
@@ -40,7 +53,7 @@
     <p><b>Para onde vai a ficha completa?</b> O mesmo lote mostra zoneamento, ADEs, coeficientes, afastamentos e altura do CINDACTA. Veja também o guia <a href="/como-consultar-zoneamento-bh">como consultar o zoneamento de um lote em BH</a>.</p>
 
     <p style="margin-top:28px"><a class="botao" href="/consulta" data-ga="cta_consultar" data-ga-onde="guia_dxf">Consultar um lote e baixar o DXF →</a></p>
-    <p class="sub" style="margin-top:28px">Última atualização desta página: 09/12/2026.</p>
+    <p class="sub" style="margin-top:28px">Última atualização desta página: 17/12/2026.</p>
   </div>
 </div>
 {% endblock %}
