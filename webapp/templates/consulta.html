@@ -73,23 +73,12 @@
     </p>
   </div>
 
-  <!-- esqueleto de carregamento: aparece no submit (o POST recarrega a página;
-       o esqueleto fica visível enquanto o servidor processa — importante no
-       cold-start do Render, que pode levar 30-60s). -->
-  <div class="skeleton-ficha" id="skeleton-carregando" hidden aria-hidden="true">
-    <p class="skeleton-msg">Consultando o lote nas bases oficiais…</p>
-    <div class="sk-carimbo">
-      <span class="sk sk-linha" style="width:38%"></span>
-      <span class="sk sk-linha" style="width:22%"></span>
-    </div>
-    <div class="sk-bloco">
-      <span class="sk sk-cel"></span><span class="sk sk-cel"></span>
-      <span class="sk sk-cel"></span><span class="sk sk-cel"></span>
-      <span class="sk sk-cel"></span><span class="sk sk-cel"></span>
-    </div>
-    <div class="sk-bloco">
-      <span class="sk sk-cel"></span><span class="sk sk-cel"></span>
-      <span class="sk sk-cel"></span><span class="sk sk-cel"></span>
+  <!-- aviso de carregamento: o mesmo da home (popup sobre a tela toda). Aparece no submit; o POST
+       recarrega a página e ele fica enquanto o servidor processa (cold-start do Render: 30-60 s). -->
+  <div class="carregando-overlay" id="carregando-overlay" hidden aria-hidden="true" role="status">
+    <div class="carregando-caixa">
+      <span class="carregando-spinner"></span>
+      <p>Consultando o lote nas bases oficiais…</p>
     </div>
   </div>
 

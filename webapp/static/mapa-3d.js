@@ -14,6 +14,9 @@
 
   var INCLINACAO = 55, INCLINACAO_CEL = 50;
   var GRAUS_POR_S = 2.2;
+  var PAUSA_ANTES_MS = 500;           // espera depois do mapa pronto e do aviso de carregamento sumir
+  var DURACAO_INCLINAR_MS = 3150;     // era 1800: 75% mais longa (pedido do dono, 17/12/2026)
+  var DURACAO_APARECER_MS = 1575;     // era 900: os prédios surgem no mesmo compasso
   var GIRO_CEL_S = 30;        // no celular o giro para sozinho, para não gastar bateria
   var ZOOM_MINIMO = 15;       // mais de longe os prédios não aparecem: o mapa fica plano
   var RAIO_VIZINHO_M = 35;    // além do "raio" do próprio lote: prédios colados, transparentes
@@ -149,7 +152,7 @@
           filter: id === "predios-3d" ? ["has", "h"] : ["==", ID, -1],
           paint: {
             "fill-extrusion-height": ["get", "h"], "fill-extrusion-base": 0, "fill-extrusion-vertical-gradient": true,
-            "fill-extrusion-opacity": 0, "fill-extrusion-opacity-transition": { duration: semAnimacao ? 0 : 900 }
+            "fill-extrusion-opacity": 0, "fill-extrusion-opacity-transition": { duration: DURACAO_APARECER_MS }
           }
         });
       });
@@ -217,6 +220,24 @@
         iniciado = true;
         clearTimeout(relogio);
         realcar();
+        // a passagem do plano para o 3D só começa 0,5 s depois do mapa pronto e do aviso
+        // "Desenhando o mapa" já ter saído: antes disso ninguém está olhando
+        depoisDoVeu(entrar);
+      } catch (e) { desmontar("falha"); }
+    }
+
+    function depoisDoVeu(fazer) {
+      var limite = Date.now() + 10000;
+      (function olhar() {
+        if (morto) return;
+        if (!document.getElementById("overlay-mapa") || Date.now() > limite) return void setTimeout(fazer, PAUSA_ANTES_MS);
+        setTimeout(olhar, 100);
+      })();
+    }
+
+    function entrar() {
+      if (morto) return;
+      try {
         // somem os prédios chapados do fundo (senão sobram sombras tortas) e as placas de rodovia,
         // que no 3D caíam na frente do lote
         (map.getStyle().layers || []).forEach(function (l) {
@@ -245,7 +266,9 @@
         if (map.getPitch() < alvo - 1) setTimeout(inclinar, 50);
         else girar();
       });
-      map.easeTo({ pitch: alvo, duration: 1800 });
+      // essential: sem isso o MapLibre zera a duração quando o sistema pede "reduzir movimento"
+      // (foi o que cortou a passagem suave para o 3D no navegador do dono)
+      map.easeTo({ pitch: alvo, duration: DURACAO_INCLINAR_MS, essential: true });
     }
 
     // um clique, toque ou rolagem no mapa é a pessoa olhando: o giro para e não volta
