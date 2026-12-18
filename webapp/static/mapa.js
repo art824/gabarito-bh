@@ -20,6 +20,24 @@
   var lat = parseFloat(el.getAttribute("data-lat"));
   var lon = parseFloat(el.getAttribute("data-lon"));
 
+  /* Chegada ao lote (parte 2; a parte 1 é chegada.js, na home): se a busca veio da página inicial agora há pouco, esta
+     página abriu coberta pelo mesmo mapa de BH visto de longe (html.chegando). Aqui a câmera continua a descida até o lote,
+     o mapa volta ao lugar dele e a ficha sobe de baixo. Sem a câmera guardada, ou em aparelho fraco, é a ficha de sempre. */
+  var html = document.documentElement;
+  var chegada = null;
+  if (html.classList.contains("chegando")) {
+    try { chegada = JSON.parse(sessionStorage.getItem("gab-chegada") || "null"); sessionStorage.removeItem("gab-chegada"); } catch (e) { chegada = null; }
+    var redeC = navigator.connection;
+    if (!chegada || !isFinite(chegada.z) || !chegada.c || !isFinite(chegada.c[0]) || !isFinite(chegada.c[1]) ||
+        (redeC && (redeC.saveData || /^(slow-)?2g$/.test(redeC.effectiveType || ""))) ||
+        (navigator.deviceMemory && navigator.deviceMemory <= 1)) {
+      chegada = null; html.classList.remove("chegando");
+    }
+  }
+  var chegando = !!chegada;
+  var Z_PRE = 15.4, DURACAO_DESCIDA_MS = 6000;
+  var fase1ok = false, dadosOk = false, pronto3d = false, fase2feita = false, fimFeito = false, pediu3d = false, camada3d = false;
+  var mapaC = null, loteC = null, alvoC = null, dadosC = null, t0Chegada = performance.now();
   var tempoLimite = setTimeout(function () { desistir("tempo esgotado"); }, 15000);
   var desistiu = false;
 
@@ -31,11 +49,12 @@
   var revelado = false;
   /* véu "Desenhando o mapa": some devagar (CSS .saindo) junto com a entrada do mapa real */
   var veu = document.getElementById("overlay-mapa");
+  if (chegando && veu) { if (veu.parentNode) veu.parentNode.removeChild(veu); veu = null; }   // o mapa que desce no lugar do aviso
   /* O aviso também espera o 3D ficar pronto (prédios carregados e desenhados), para a passagem do plano
      para o 3D começar logo que ele sai (pedido do dono, 17/12/2026). Não espera para sempre: o 3D avisa
      ("gabarito-3d-pronto" ou "gabarito-3d-fora") ou, no pior caso, o teto de 11 s libera. */
   var esperando3d = !!veu;
-  function liberarVeu3D() { esperando3d = false; soltarVeu(); }
+  function liberarVeu3D() { esperando3d = false; pronto3d = true; soltarVeu(); if (chegando) fase2(); }
   document.addEventListener("gabarito-3d-pronto", liberarVeu3D);
   document.addEventListener("gabarito-3d-fora", liberarVeu3D);
   setTimeout(liberarVeu3D, 11000);
@@ -77,6 +96,7 @@
   if (!isFinite(lat) || !isFinite(lon)) return desistir("coordenadas ausentes");
 
   function desistir(motivo) {
+    if (chegando && !fimFeito) { fimFeito = true; el.classList.remove("chegada"); html.classList.remove("chegando"); }   // nunca deixa a tela coberta
     liberarVeu3D();
     liberar("falha");
     if (desistiu) return;
@@ -206,7 +226,7 @@
     // o mapa sobe por trás da caixa de busca e para seco embaixo da barra do topo (sem desvanecer em cima):
     // estica o bloco para cima até a barra, sem mexer onde o pé dele fica
     el.style.marginTop = ""; el.style.height = ""; el.style.removeProperty("--extra-t");
-    if (el.classList.contains("cheio")) return { t: 0, b: 0 };
+    if (el.classList.contains("cheio") || el.classList.contains("chegada")) return { t: 0, b: 0 };
     var barra = document.querySelector("nav");
     if (barra) {
       var d = Math.round(el.getBoundingClientRect().top + window.pageYOffset - barra.offsetHeight);
@@ -233,6 +253,142 @@
   faixa();
   window.addEventListener("resize", faixa);
   window.addEventListener("load", faixa);
+  // chegada: o bloco do mapa vira uma tela inteira fixa até a descida acabar (medido ANTES, no lugar normal dele)
+  var legendaC = null;
+  if (chegando) {
+    el.classList.add("chegada", "mapa-pronto"); try { window.scrollTo(0, 0); } catch (e) {}
+    // o mesmo aviso do pé da cobertura da home, para a passagem de uma página à outra não ter emenda
+    legendaC = document.createElement("div");
+    legendaC.className = "chegada-legenda"; legendaC.setAttribute("role", "status");
+    legendaC.innerHTML = '<span class="carregando-spinner"></span><span>Desenhando o mapa do lote…</span>';
+    el.appendChild(legendaC);
+  }
+
+  /* faixa visível do mapa em coordenadas da janela (como ficará quando voltar ao lugar), com o bloco fora da tela cheia */
+  function banda() {
+    el.classList.remove("chegada");
+    var f = faixa(), m = el.getBoundingClientRect();
+    var r = { f: f, ya: m.top + f.t, yb: m.bottom - f.b };
+    el.classList.add("chegada");
+    return r;
+  }
+
+  /* a câmera final (a "visão padrão" da ficha) para uma faixa dada: o mesmo enquadramento do código antigo */
+  function calcularAlvo(map, lote, padTop, padBottom) {
+    var caixa = [Infinity, Infinity, -Infinity, -Infinity];
+    estenderCaixa(caixa, lote.geometry.coordinates);
+    var lado = Math.max(40, Math.round(el.clientWidth / 2 - 160));
+    var cam = map.cameraForBounds([[caixa[0], caixa[1]], [caixa[2], caixa[3]]],
+      { padding: { top: padTop + 24, bottom: padBottom + 24, left: lado, right: lado }, maxZoom: 18.6 });
+    return { zd: Math.max(14, (cam && typeof cam.zoom === "number" ? cam.zoom : 18.6) - 1), centro: [(caixa[0] + caixa[2]) / 2, (caixa[1] + caixa[3]) / 2] };
+  }
+
+  function tentar3D(map) {
+    if (!chegando || pediu3d || !camada3d || !loteC) return;
+    pediu3d = true;
+    carregar3D(map, loteC);
+  }
+
+  /* Curva de movimento "Hermite": parte já com a velocidade v0 (níveis de zoom por segundo) e termina parada se v1 = 0.
+     Assim a câmera NUNCA fica parada na passagem de um trecho para o outro (pedido do dono, 18/12/2026). */
+  function hermite(v0, v1, dur, dz) {
+    var s0 = Math.min(1.6, Math.abs(v0) * dur / Math.max(0.5, Math.abs(dz))), s1 = Math.min(1.6, Math.abs(v1) * dur / Math.max(0.5, Math.abs(dz)));
+    return function (t) { return (t * t * t - 2 * t * t + t) * s0 + (-2 * t * t * t + 3 * t * t) + (t * t * t - t * t) * s1; };
+  }
+  var VEL_HOME = 0.06, VEL_ESPERA = 0.1;      // níveis de zoom por segundo: o ritmo lento da home e o da espera
+
+  /* 1ª metade: do mapa de BH de longe até perto do lote, devagar, junto com o carregamento da ficha e dos prédios.
+     Chegando perto sem os prédios prontos, segue descendo ainda mais devagar (nunca para). */
+  function fase1(map) {
+    var olha = function () { if (map.getZoom() >= 15.05) { map.off("zoom", olha); camada3d = true; tentar3D(map); } };
+    map.on("zoom", olha);
+    // até o fundo chegar, o que aparece é o esboço do contorno de BH (CSS, instantâneo); o mapa de verdade entra por fade
+    // quando termina de carregar (mínimo 0,7 s, para não entrar vazio), ou no teto de 2,2 s
+    var visivel = false, tVisivel = performance.now();
+    var mostrar = function () { if (visivel) return; visivel = true; map.off("render", quando); el.classList.add("mapa-visivel"); };
+    var quando = function () { if (performance.now() - tVisivel > 700 && map.loaded()) mostrar(); };
+    map.on("render", quando);
+    setTimeout(mostrar, 2200);
+    var dz = Z_PRE - map.getZoom();
+    map.easeTo({ center: [lon, lat], zoom: Z_PRE, duration: DURACAO_DESCIDA_MS, easing: hermite(VEL_HOME, VEL_ESPERA, DURACAO_DESCIDA_MS / 1000, dz), essential: true });
+    map.once("moveend", function () {
+      fase1ok = true;
+      if (fase2feita || fimFeito) return;
+      map.easeTo({ center: [lon, lat], zoom: Z_PRE + 2, duration: 30000, easing: function (t) { return t; }, essential: true });   // espera descendo
+    });
+  }
+
+  /* 2ª metade: tudo pronto (ficha e prédios do 3D, ou o teto de 11 s) => ACELERA: o último "boom" até o enquadramento do lote.
+     Se estiver pronto antes de a descida lenta chegar, a câmera acelera de onde estiver. */
+  function fase2() {
+    if (!chegando || fase2feita || fimFeito || !mapaC || !dadosOk || !pronto3d) return;
+    fase2feita = true;
+    if (!loteC) return fimChegada();
+    var b = banda(), pad = { top: Math.round(b.ya), bottom: Math.max(0, Math.round(el.clientHeight - b.yb)), left: 0, right: 0 };
+    alvoC = calcularAlvo(mapaC, loteC, pad.top, pad.bottom);
+    var dz = alvoC.zd - mapaC.getZoom();
+    var dur = Math.round(Math.min(2600, Math.max(1100, 900 + Math.abs(dz) * 260)));
+    mapaC.easeTo({ center: alvoC.centro, zoom: alvoC.zd, padding: pad, duration: dur, easing: hermite(fase1ok ? VEL_ESPERA : 0.3, 0, dur / 1000, dz), essential: true });
+    // só DEPOIS do easeTo: ele interrompe o movimento anterior e esse "moveend" não conta
+    mapaC.once("moveend", fimChegada);
+    setTimeout(fimChegada, dur + 1500);
+  }
+
+  /* o mapa volta ao lugar dele (sem salto: mesma faixa, mesmo zoom) e a ficha sobe de baixo */
+  function fimChegada() {
+    if (fimFeito) return;
+    fimFeito = true;
+    var map = mapaC;
+    // mede a faixa com o bloco já no lugar mas ANTES de a ficha começar a subir (senão ela conta como se já estivesse longe)
+    el.classList.remove("chegada");
+    var f = faixa();
+    if (legendaC) { legendaC.classList.add("saindo"); var lg = legendaC; setTimeout(function () { if (lg.parentNode) lg.parentNode.removeChild(lg); }, 600); }
+    html.classList.add("chegada-sobe");
+    el.classList.add("chegada-fim");
+    html.classList.remove("chegando");
+    if (map) {
+      try { map.stop(); } catch (e) {}
+      map.resize();
+      // chegou por teto de tempo, no meio da descida: vai direto ao enquadramento final
+      if (!alvoC && loteC) {
+        alvoC = calcularAlvo(map, loteC, f.t, f.b);
+        map.jumpTo({ center: alvoC.centro, zoom: alvoC.zd, padding: { top: f.t, bottom: f.b, left: 0, right: 0 } });
+      }
+      map.setPadding({ top: f.t, bottom: f.b, left: 0, right: 0 });
+      if (alvoC && dadosC) { map.setMinZoom(alvoC.zd); posEnquadramento(map, dadosC, alvoC.zd); }
+      telaCheia(map);
+    }
+    setTimeout(function () { html.classList.remove("chegada-sobe"); el.classList.remove("chegada-fim"); }, 1500);
+    // o 3D espera este aviso: começa a inclinar 0,5 s depois da ficha começar a subir
+    document.dispatchEvent(new Event("gabarito-veu-fora"));
+    try {
+      if (typeof window.gtag === "function") window.gtag("event", "chegada_lote", { ms: Math.round(performance.now() - t0Chegada) });
+    } catch (e) { /* analytics é opcional */ }
+  }
+  if (chegando) setTimeout(function () { if (!fimFeito) fimChegada(); }, 14000);   // teto: a tela nunca fica coberta para sempre
+
+  /* depois de enquadrar: o zoom não afasta além da visão padrão até a vizinhança larga chegar; só então libera 2 níveis a mais */
+  function posEnquadramento(map, dados, zd) {
+    window.addEventListener("resize", function () {
+      if (el.classList.contains("cheio")) return;
+      var f = faixa(); map.setPadding({ top: f.t, bottom: f.b, left: 0, right: 0 });
+    });
+    var zLonge = Math.max(15, zd - 2);
+    var mpp = function (z) { return 78271.517 * Math.cos(lat * Math.PI / 180) / Math.pow(2, z); };
+    var rx = Math.min(1000, Math.ceil(el.clientWidth / 2 * mpp(zLonge) * 1.08));
+    var ry = Math.min(450, Math.ceil(el.clientHeight / 2 * mpp(zLonge) * 1.15));
+    fetch("/consulta/mapa?lat=" + lat.toFixed(6) + "&lon=" + lon.toFixed(6) + "&rx=" + rx + "&ry=" + ry)
+      .then(function (r) { if (!r.ok) throw new Error("vizinhança larga: " + r.status); return r.json(); })
+      .then(function (larga) {
+        if (desistiu || !larga.features || !larga.features.length) return;
+        var soLote = (dados.features || []).filter(function (x) { return x.properties.papel === "lote"; });
+        map.getSource("ctm").setData({ type: "FeatureCollection", features: soLote.concat(larga.features) });
+        // se a caixa bateu no teto do servidor, limita o afastamento para a borda nunca aparecer
+        var zx = Math.log2(78271.517 * Math.cos(lat * Math.PI / 180) * (el.clientWidth / 2) * 1.08 / rx);
+        var zy = Math.log2(78271.517 * Math.cos(lat * Math.PI / 180) * (el.clientHeight / 2) * 1.15 / ry);
+        map.setMinZoom(Math.min(zd, Math.max(zLonge, zx, zy)));
+      }).catch(function () { /* sem a vizinhança larga o mapa segue como estava */ });
+  }
 
   function montar() {
     var toque = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
@@ -241,8 +397,8 @@
       map = new maplibregl.Map({
         container: el,
         style: ESTILO,
-        center: [lon, lat],
-        zoom: 17.2,
+        center: chegando ? chegada.c : [lon, lat],
+        zoom: chegando ? chegada.z : 17.2,
         // crédito próprio na legenda (sempre visível, uma linha): o do MapLibre
         // se abria sozinho e cobria a faixa do mapa no celular
         attributionControl: false,
@@ -251,9 +407,14 @@
         interactive: true, scrollZoom: false, dragPan: false, dragRotate: false,
         touchZoomRotate: false, doubleClickZoom: false, boxZoom: false, keyboard: false,
         touchPitch: false, pitchWithRotate: false,
-        maxZoom: 19.5, minZoom: 13
+        maxZoom: 19.5, minZoom: chegando ? 9 : 13
       });
     } catch (e) { return desistir("WebGL indisponível"); }
+    if (chegando) {
+      mapaC = map;
+      // a descida começa assim que o fundo chega, sem esperar o contorno do lote
+      map.once("style.load", function () { try { aquecerFundo(map); } catch (e) {} fase1(map); });
+    }
 
     var montado = false;
     map.on("error", function (ev) {
@@ -287,7 +448,12 @@
 
       // enquadra o lote no meio da faixa visível (a máscara apaga as bordas)
       var lote = (dados.features || []).filter(function (f) { return f.properties.papel === "lote"; })[0];
-      if (lote) {
+      if (chegando) {
+        // a câmera continua descendo (fase1/fase2); o enquadramento final e o resto vêm em fimChegada
+        loteC = lote || null; dadosC = dados; dadosOk = true;
+        if (!lote) { new maplibregl.Marker({ color: "#B0402C" }).setLngLat([lon, lat]).addTo(map); liberarVeu3D(); }
+        tentar3D(map); fase2();
+      } else if (lote) {
         var caixa = [Infinity, Infinity, -Infinity, -Infinity];
         estenderCaixa(caixa, lote.geometry.coordinates);
         // o lote vai para o centro da faixa VISÍVEL (a busca cobre o topo e a ficha o pé)
@@ -303,25 +469,9 @@
         var zd = Math.max(14, (cam && typeof cam.zoom === "number" ? cam.zoom : 18.6) - 1);
         map.jumpTo({ center: centroLote, zoom: zd, padding: { top: f.t, bottom: f.b, left: 0, right: 0 } });
         map.setMinZoom(zd); // até a vizinhança larga chegar, não afasta além da visão padrão
-        window.addEventListener("resize", function () { if (el.classList.contains("cheio")) return; f = faixa(); map.setPadding({ top: f.t, bottom: f.b, left: 0, right: 0 }); });
-
         // vizinhança larga: busca DEPOIS de o lote já estar na tela, cobrindo a faixa visível mesmo no
         // máximo afastamento (2 cliques além da visão padrão); só então libera o zoom para longe
-        var zLonge = Math.max(15, zd - 2);
-        var mpp = function (z) { return 78271.517 * Math.cos(lat * Math.PI / 180) / Math.pow(2, z); };
-        var rx = Math.min(1000, Math.ceil(el.clientWidth / 2 * mpp(zLonge) * 1.08));
-        var ry = Math.min(450, Math.ceil(el.clientHeight / 2 * mpp(zLonge) * 1.15));
-        fetch("/consulta/mapa?lat=" + lat.toFixed(6) + "&lon=" + lon.toFixed(6) + "&rx=" + rx + "&ry=" + ry)
-          .then(function (r) { if (!r.ok) throw new Error("vizinhança larga: " + r.status); return r.json(); })
-          .then(function (larga) {
-            if (desistiu || !larga.features || !larga.features.length) return;
-            var soLote = (dados.features || []).filter(function (x) { return x.properties.papel === "lote"; });
-            map.getSource("ctm").setData({ type: "FeatureCollection", features: soLote.concat(larga.features) });
-            // se a caixa bateu no teto do servidor, limita o afastamento para a borda nunca aparecer
-            var zx = Math.log2(78271.517 * Math.cos(lat * Math.PI / 180) * (el.clientWidth / 2) * 1.08 / rx);
-            var zy = Math.log2(78271.517 * Math.cos(lat * Math.PI / 180) * (el.clientHeight / 2) * 1.15 / ry);
-            map.setMinZoom(Math.min(zd, Math.max(zLonge, zx, zy)));
-          }).catch(function () { /* sem a vizinhança larga o mapa segue como estava */ });
+        posEnquadramento(map, dados, zd);
       } else {
         // lote não identificado: marca só o ponto pesquisado
         new maplibregl.Marker({ color: "#B0402C" }).setLngLat([lon, lat]).addTo(map);
@@ -340,9 +490,12 @@
       setTimeout(revelar, 3000); // teto: mesmo que o "idle" demore, o fundo entra após 3 s
       // 3D: começa a carregar já (junto com o fundo plano, escondido pelo aviso), mas só depois de a página
       // carregar (nunca atrasa a ficha). Assim os prédios já estão prontos quando o aviso sai.
-      if (lote) depoisDaPagina(function () { carregar3D(map, lote); });
-      else liberarVeu3D();
-      telaCheia(map);
+      // (na chegada o 3D já foi pedido durante a descida e a tela cheia nasce em fimChegada)
+      if (!chegando) {
+        if (lote) depoisDaPagina(function () { carregar3D(map, lote); });
+        else liberarVeu3D();
+        telaCheia(map);
+      }
       }).catch(function (e) { desistir(e.message); });
     });
   }
@@ -408,7 +561,7 @@
   carregarCss(LIB_CSS);
   var dadosPromessa = fetch("/consulta/mapa?lat=" + lat.toFixed(6) + "&lon=" + lon.toFixed(6))
     .then(function (r) { if (!r.ok) throw new Error("rota do mapa: " + r.status); return r.json(); })
-    .then(function (d) { if (!desistiu) placeholder(d); return d; });
+    .then(function (d) { if (!desistiu && !chegando) placeholder(d); return d; });
   dadosPromessa.catch(function (e) { desistir(e.message); });
 
   carregarJs(LIB_JS, function () {

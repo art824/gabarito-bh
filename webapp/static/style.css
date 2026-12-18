@@ -157,7 +157,7 @@ nav .links a.destaque:hover {
 }
 .prancha-hero svg { display: block; width: 100%; height: auto; }
 /* tela larga e baixa (notebook): o mapa encolhe para o cartao caber inteiro na primeira tela */
-@media (min-width: 901px) { .prancha-hero svg { max-height: max(320px, calc(100vh - 250px)); } }
+@media (min-width: 901px) { .prancha-hero svg { max-height: max(320px, calc(100vh - 250px)); } .hero .prancha-hero { justify-self: end; margin-right: 0; } }  /* borda direita alinhada à do cartão do Campus Mobile */
 .prancha-hero .legenda {
   display: flex; justify-content: space-between;
   border-top: 1px solid var(--linha);
@@ -2449,3 +2449,56 @@ html.mapa-cheio, html.mapa-cheio body { overflow: hidden; }
   .confianca-logo img { height: 38px; max-width: 100%; }
   .confianca-logo:last-child img { height: 22px; }
 }
+
+/* ---------- chegada ao lote: do mapa de BH de longe até a ficha (chegada.js na home, mapa.js na ficha) ---------- */
+/* parte 1, na página inicial: a tela se cobre com o mapa de BH enquanto a ficha é calculada */
+.chegada-home { position: fixed; inset: 0; z-index: 2000; background: var(--papel); opacity: 0; pointer-events: none; transition: opacity .18s ease; }   /* já montada, escondida, desde que a página carrega */
+.chegada-home.aberta { opacity: 1; pointer-events: auto; }
+.chegada-mapa { position: absolute; inset: 0; opacity: 0; transition: opacity .9s ease; }
+.chegada-home.com-mapa .chegada-mapa { opacity: 1; }
+.chegada-legenda {
+  position: absolute; z-index: 2; left: 50%; bottom: max(28px, env(safe-area-inset-bottom)); transform: translateX(-50%);
+  display: flex; align-items: center; gap: 12px; box-sizing: border-box; max-width: calc(100vw - 32px);
+  padding: 11px 18px; background: var(--papel); border: 2px solid var(--tinta); box-shadow: var(--sombra3d, 6px 6px 0 rgba(0,0,0,.25));
+  font-family: var(--mono); font-size: 12.5px; letter-spacing: .04em; color: var(--tinta);
+}
+.chegada-legenda .carregando-spinner { width: 20px; height: 20px; border-width: 2.5px; flex-shrink: 0; }
+/* parte 2, na ficha: a página abre coberta pelo mesmo mapa; o que não é mapa espera escondido (continua ocupando o lugar,
+   para o mapa medir a faixa dele) e só aparece quando a descida acaba. Tudo depende de html.chegando: tirando a classe, a tela se libera. */
+html.chegando, html.chegando body { overflow: hidden; }
+html.chegando nav, html.chegando footer, html.chegando .consulta-topo > *:not(.mapa-lote) { opacity: 0 !important; pointer-events: none !important; }
+html.chegando .mapa-lote.chegada {
+  position: fixed !important; inset: 0; z-index: 3000; margin: 0 !important; width: 100vw; height: 100vh !important; height: 100dvh !important;
+  opacity: 1 !important; touch-action: none;
+}
+html.chegando .mapa-lote.chegada::after { display: none; }
+html.chegando .mapa-lote.chegada .maplibregl-canvas-container { animation: none; }
+html.chegando .mapa-lote.chegada .maplibregl-control-container,
+html.chegando .mapa-lote.chegada .mapa-dxf, html.chegando .mapa-lote.chegada .mapa-exportar,
+html.chegando .mapa-lote.chegada .mapa-tela-cheia, html.chegando .mapa-lote.chegada .mapa-endereco { display: none !important; }
+/* o fim: o mapa volta ao lugar dele (a película de baixo entra devagar) e a ficha sobe de baixo */
+@keyframes chegada-sobe { from { opacity: 0; transform: translateY(62vh); } to { opacity: 1; transform: none; } }
+@keyframes chegada-aparece { from { opacity: 0; } to { opacity: 1; } }
+html.chegada-sobe, html.chegada-sobe body { overflow: hidden; }
+html.chegada-sobe .consulta-topo .ficha { animation: chegada-sobe 1.05s cubic-bezier(.2, .75, .2, 1) both; }
+html.chegada-sobe nav, html.chegada-sobe footer, html.chegada-sobe .consulta-topo > .modos, html.chegada-sobe .consulta-topo > .caixa-busca,
+html.chegada-sobe .consulta-topo > .dica { animation: chegada-aparece .9s ease .3s both; }
+.mapa-lote.chegada-fim::after { animation: chegada-aparece 1.2s ease both; }
+.chegada-legenda { transition: opacity .5s ease; }
+.chegada-legenda.saindo { opacity: 0; }
+
+/* ---------- esboço do contorno de BH: o que aparece NA HORA, antes de o mapa de verdade chegar (18/12/2026) ---------- */
+/* a posição vem de --esb-* (script do cabeçalho do base.html), na mesma câmera do mapa; o desenho é o contorno real de BH da home */
+:root { --esboco-bh: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='42.1 18 335.8 484' preserveAspectRatio='none'%3E%3Cpath d='M 101.5,448.7 L 92.9,438.1 L 84.8,436.2 L 78.6,416.1 L 66.6,396.1 L 57.2,395.7 L 55.0,392.6 L 51.3,365.8 L 46.6,358.7 L 42.4,359.7 L 42.1,357.2 L 43.1,354.2 L 52.5,356.1 L 65.1,353.0 L 72.2,355.3 L 82.0,370.8 L 86.8,371.5 L 95.4,359.1 L 106.3,351.9 L 121.5,347.7 L 125.5,335.7 L 122.2,324.8 L 135.3,322.0 L 129.8,318.6 L 130.4,315.2 L 125.8,308.6 L 108.0,304.8 L 101.2,292.0 L 105.6,285.4 L 105.5,273.9 L 111.6,270.0 L 100.1,259.5 L 99.5,253.6 L 104.4,243.3 L 103.5,226.5 L 114.7,218.6 L 113.8,215.9 L 120.0,213.9 L 124.5,197.6 L 115.0,180.0 L 115.8,175.2 L 109.8,172.5 L 114.9,159.6 L 119.2,157.2 L 121.8,161.0 L 127.8,155.3 L 123.5,150.1 L 132.3,148.6 L 119.9,137.6 L 113.5,120.7 L 119.2,108.9 L 125.1,107.8 L 124.3,101.0 L 127.1,100.8 L 129.2,101.0 L 129.5,100.9 L 131.1,95.1 L 136.9,92.0 L 132.2,80.6 L 145.4,65.4 L 145.3,56.1 L 161.0,48.5 L 163.5,30.2 L 167.8,31.9 L 179.0,26.2 L 186.8,26.5 L 200.5,42.0 L 204.1,42.5 L 202.6,30.8 L 214.5,19.2 L 235.2,18.0 L 231.4,34.1 L 232.2,44.6 L 237.0,53.0 L 247.2,55.9 L 249.8,49.5 L 255.0,49.5 L 275.7,62.0 L 279.0,55.4 L 285.9,52.6 L 290.2,54.9 L 293.1,62.0 L 300.8,61.7 L 306.2,65.9 L 310.5,61.8 L 313.4,64.1 L 312.2,74.3 L 319.0,75.6 L 320.0,81.7 L 326.5,85.9 L 331.6,83.8 L 335.4,85.7 L 336.2,82.3 L 346.8,80.5 L 349.7,92.4 L 357.6,91.9 L 360.3,101.9 L 371.0,103.5 L 364.4,113.2 L 369.9,122.8 L 362.4,125.7 L 360.5,131.3 L 365.8,144.7 L 377.9,154.9 L 373.5,156.7 L 368.9,153.8 L 362.5,156.6 L 361.9,160.0 L 344.6,175.6 L 337.8,164.2 L 324.8,166.7 L 320.9,170.7 L 316.2,168.6 L 312.2,176.8 L 313.1,183.2 L 307.6,189.8 L 290.3,185.6 L 298.6,205.8 L 303.2,203.6 L 314.3,204.6 L 318.0,208.3 L 323.2,206.2 L 324.6,216.9 L 329.1,216.1 L 333.6,232.0 L 338.4,232.6 L 337.0,240.5 L 346.0,248.6 L 345.5,254.2 L 349.2,258.8 L 355.2,262.7 L 356.7,277.4 L 340.6,293.7 L 336.8,293.1 L 331.0,301.0 L 327.0,300.6 L 324.2,309.2 L 316.5,310.7 L 311.9,317.3 L 305.0,319.7 L 290.7,333.3 L 258.7,350.7 L 252.0,358.8 L 247.2,356.3 L 241.6,359.3 L 229.6,370.3 L 228.0,377.8 L 214.6,388.6 L 214.3,393.9 L 211.4,394.1 L 204.9,403.9 L 184.3,415.2 L 174.7,424.1 L 164.9,444.1 L 155.8,450.5 L 154.9,458.0 L 146.8,466.4 L 144.7,474.3 L 149.7,477.5 L 144.7,483.5 L 146.3,488.5 L 139.3,499.4 L 123.4,502.0 L 114.3,493.2 L 115.5,485.2 L 125.7,478.0 L 128.7,469.5 L 101.5,448.7 Z' fill='rgba(120,110,80,0.07)' stroke='%23A39B84' stroke-width='1.6' stroke-linejoin='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E"); }
+:root[data-tema="escuro"] { --esboco-bh: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='42.1 18 335.8 484' preserveAspectRatio='none'%3E%3Cpath d='M 101.5,448.7 L 92.9,438.1 L 84.8,436.2 L 78.6,416.1 L 66.6,396.1 L 57.2,395.7 L 55.0,392.6 L 51.3,365.8 L 46.6,358.7 L 42.4,359.7 L 42.1,357.2 L 43.1,354.2 L 52.5,356.1 L 65.1,353.0 L 72.2,355.3 L 82.0,370.8 L 86.8,371.5 L 95.4,359.1 L 106.3,351.9 L 121.5,347.7 L 125.5,335.7 L 122.2,324.8 L 135.3,322.0 L 129.8,318.6 L 130.4,315.2 L 125.8,308.6 L 108.0,304.8 L 101.2,292.0 L 105.6,285.4 L 105.5,273.9 L 111.6,270.0 L 100.1,259.5 L 99.5,253.6 L 104.4,243.3 L 103.5,226.5 L 114.7,218.6 L 113.8,215.9 L 120.0,213.9 L 124.5,197.6 L 115.0,180.0 L 115.8,175.2 L 109.8,172.5 L 114.9,159.6 L 119.2,157.2 L 121.8,161.0 L 127.8,155.3 L 123.5,150.1 L 132.3,148.6 L 119.9,137.6 L 113.5,120.7 L 119.2,108.9 L 125.1,107.8 L 124.3,101.0 L 127.1,100.8 L 129.2,101.0 L 129.5,100.9 L 131.1,95.1 L 136.9,92.0 L 132.2,80.6 L 145.4,65.4 L 145.3,56.1 L 161.0,48.5 L 163.5,30.2 L 167.8,31.9 L 179.0,26.2 L 186.8,26.5 L 200.5,42.0 L 204.1,42.5 L 202.6,30.8 L 214.5,19.2 L 235.2,18.0 L 231.4,34.1 L 232.2,44.6 L 237.0,53.0 L 247.2,55.9 L 249.8,49.5 L 255.0,49.5 L 275.7,62.0 L 279.0,55.4 L 285.9,52.6 L 290.2,54.9 L 293.1,62.0 L 300.8,61.7 L 306.2,65.9 L 310.5,61.8 L 313.4,64.1 L 312.2,74.3 L 319.0,75.6 L 320.0,81.7 L 326.5,85.9 L 331.6,83.8 L 335.4,85.7 L 336.2,82.3 L 346.8,80.5 L 349.7,92.4 L 357.6,91.9 L 360.3,101.9 L 371.0,103.5 L 364.4,113.2 L 369.9,122.8 L 362.4,125.7 L 360.5,131.3 L 365.8,144.7 L 377.9,154.9 L 373.5,156.7 L 368.9,153.8 L 362.5,156.6 L 361.9,160.0 L 344.6,175.6 L 337.8,164.2 L 324.8,166.7 L 320.9,170.7 L 316.2,168.6 L 312.2,176.8 L 313.1,183.2 L 307.6,189.8 L 290.3,185.6 L 298.6,205.8 L 303.2,203.6 L 314.3,204.6 L 318.0,208.3 L 323.2,206.2 L 324.6,216.9 L 329.1,216.1 L 333.6,232.0 L 338.4,232.6 L 337.0,240.5 L 346.0,248.6 L 345.5,254.2 L 349.2,258.8 L 355.2,262.7 L 356.7,277.4 L 340.6,293.7 L 336.8,293.1 L 331.0,301.0 L 327.0,300.6 L 324.2,309.2 L 316.5,310.7 L 311.9,317.3 L 305.0,319.7 L 290.7,333.3 L 258.7,350.7 L 252.0,358.8 L 247.2,356.3 L 241.6,359.3 L 229.6,370.3 L 228.0,377.8 L 214.6,388.6 L 214.3,393.9 L 211.4,394.1 L 204.9,403.9 L 184.3,415.2 L 174.7,424.1 L 164.9,444.1 L 155.8,450.5 L 154.9,458.0 L 146.8,466.4 L 144.7,474.3 L 149.7,477.5 L 144.7,483.5 L 146.3,488.5 L 139.3,499.4 L 123.4,502.0 L 114.3,493.2 L 115.5,485.2 L 125.7,478.0 L 128.7,469.5 L 101.5,448.7 Z' fill='rgba(255,255,255,0.035)' stroke='%235E5E5E' stroke-width='1.6' stroke-linejoin='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E"); }
+.chegada-home, html.chegando body::before {
+  background-color: var(--papel); background-image: var(--esboco-bh); background-repeat: no-repeat;
+  background-size: var(--esb-w, 350px) var(--esb-h, 480px); background-position: var(--esb-l, 40%) var(--esb-t, 10%);
+}
+html.chegando body::before { content: ""; position: fixed; inset: 0; z-index: 2999; pointer-events: none; }
+/* na ficha, o mapa de verdade nasce transparente e entra por fade quando termina de carregar (mapa.js põe .esboco-fora) */
+html.chegando .mapa-lote.chegada { background: transparent; }
+html.chegando .mapa-lote.chegada .maplibregl-canvas-container { opacity: 0; transition: opacity .9s ease; }
+html.chegando .mapa-lote.chegada.mapa-visivel .maplibregl-canvas-container { opacity: 1; }
+/* celular: o mapa da home ocupa a mesma largura do cartão do Campus Mobile logo abaixo (sem a margem lateral de 40 px) */
+@media (max-width: 900px) { .hero .prancha-hero { margin-left: 0; margin-right: 0; } }

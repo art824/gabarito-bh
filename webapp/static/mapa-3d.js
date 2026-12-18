@@ -310,7 +310,8 @@
         document.removeEventListener("gabarito-veu-fora", ir);
         setTimeout(function () { if (!morto) fazer(); }, PAUSA_ANTES_MS);
       }
-      if (!document.getElementById("overlay-mapa")) return ir();
+      // sem aviso na tela e sem chegada em andamento (html.chegando, mapa.js): não há o que esperar
+      if (!document.getElementById("overlay-mapa") && !document.documentElement.classList.contains("chegando")) return ir();
       document.addEventListener("gabarito-veu-fora", ir);
       setTimeout(ir, 8000);                  // segurança: o aviso nunca prende o 3D
     }

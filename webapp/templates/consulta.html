@@ -75,6 +75,8 @@
       <p>Consultando o lote nas bases oficiais…</p>
     </div>
   </div>
+  {# a busca padrão do site: cobre a tela com o mapa de BH descendo (a mesma da home) #}
+  <script src="{{ asset('chegada.js') }}" defer></script>
 
   {% if erro %}
   <div class="erro" data-tipo="{{ tipo_erro or 'outro' }}">{{ erro }}</div>

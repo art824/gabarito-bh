@@ -409,6 +409,11 @@
      esqueleto da ficha — só um "consultando..." cobrindo a tela até a nova
      página chegar (a consulta pode levar alguns segundos: geocodificação +
      motor + a consulta ao vivo do CINDACTA). */
+  // chegada ao lote: se a página nova não tem mapa de lote (erro de busca, lote não achado), solta a tela na hora
+  if (document.documentElement.classList.contains("chegando") && !document.getElementById("mapa-lote")) {
+    document.documentElement.classList.remove("chegando");
+    try { sessionStorage.removeItem("gab-chegada"); } catch (e) {}
+  }
   var buscaHero = document.querySelector(".busca-hero");
   var overlayCarregando = document.getElementById("carregando-overlay");
   if (buscaHero && overlayCarregando) {
@@ -416,10 +421,12 @@
       var modo = document.getElementById("hero-modo").value;
       var campo = modo === "indice" ? document.getElementById("busca-indice") : document.getElementById("busca-input");
       if (!campo || !campo.value.trim()) return;
-      overlayCarregando.hidden = false;
-      overlayCarregando.setAttribute("aria-hidden", "false");
       var btn = buscaHero.querySelector('button[type="submit"]');
       if (btn) { btn.disabled = true; btn.textContent = "Consultando…"; }
+      // chegada.js: a tela se cobre com um mapa de BH que vai se aproximando (no lugar do aviso). Se não puder, o aviso de sempre.
+      if (window.GabaritoChegada && window.GabaritoChegada.comecar()) return;
+      overlayCarregando.hidden = false;
+      overlayCarregando.setAttribute("aria-hidden", "false");
       // passou de 25 s: provavelmente o servidor grátis estava dormindo; diz a verdade em vez de girar mudo
       var msg = overlayCarregando.querySelector("p");
       if (msg) setTimeout(function () {
@@ -984,11 +991,13 @@
         ? document.getElementById("campo-indice")
         : document.getElementById("campo-endereco");
       if (!campo || !campo.value.trim()) return;  // deixa o navegador validar vazio
-      // o mesmo popup da home, por cima de tudo (a ficha e o mapa antigos ficam borrados embaixo, sem mexer no layout)
-      avisoBusca.hidden = false;
-      avisoBusca.setAttribute("aria-hidden", "false");
       var btn = formBusca.querySelector('button[type="submit"]');
       if (btn) { btn.disabled = true; btn.textContent = "Consultando…"; }
+      // chegada.js: a tela se cobre com o mapa de BH que vai descendo (a busca padrão do site, igual à da home)
+      if (window.GabaritoChegada && window.GabaritoChegada.comecar()) return;
+      // sem a chegada: o mesmo popup da home, por cima de tudo (a ficha e o mapa antigos ficam borrados embaixo, sem mexer no layout)
+      avisoBusca.hidden = false;
+      avisoBusca.setAttribute("aria-hidden", "false");
       var avisoMsg = avisoBusca.querySelector("p");
       if (avisoMsg) setTimeout(function () {
         if (!avisoBusca.hidden) avisoMsg.textContent = "O servidor estava dormindo e está acordando. A primeira busca do dia pode levar até 1 minuto.";
