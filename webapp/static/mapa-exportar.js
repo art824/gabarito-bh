@@ -277,7 +277,7 @@
       '<button type="button" data-v="150">150 m</button><button type="button" data-v="300" class="on">300 m</button><button type="button" data-v="500">500 m</button></div></fieldset>' +
       '<fieldset><legend>Formato <button type="button" class="exportar-ajuda">Qual escolher?</button></legend><div class="exportar-seg" data-g="formato">' +
       '<button type="button" data-v="obj" class="on">OBJ</button><button type="button" data-v="dxf">DXF 3D</button></div></fieldset>' +
-      '<fieldset><legend>Coordenadas</legend><div class="exportar-seg" data-g="coord">' +
+      '<fieldset><legend>Coordenadas <button type="button" class="exportar-ajuda exportar-ajuda-coord">Qual escolher?</button></legend><div class="exportar-seg" data-g="coord">' +
       '<button type="button" data-v="local" class="on">Perto de zero</button><button type="button" data-v="utm">UTM real</button></div></fieldset>' +
       '<p class="exportar-nota" data-nota></p>' +
       '</div></div>' +
@@ -297,10 +297,21 @@
       '<tr><th>Se aparecer deitado</th><td>Troque Y por Z ao importar</td><td>Não costuma acontecer</td></tr>' +
       '</tbody></table></div>' +
       '<p class="exportar-aviso">Regra prática: vai trabalhar em CAD ou separar o que quer ver? Use DXF. Quer só um volume para modelar em cima? Use OBJ. Não testei os arquivos dentro de cada programa; a compatibilidade depende da versão.</p>' +
+      '<button type="button" class="exportar-baixar" data-fecha-ajuda>Entendi</button></div>' +
+      '<div class="exportar-painel exportar-formatos" id="painel-coord" role="dialog" aria-modal="true" aria-label="Qual coordenada escolher" hidden>' +
+      '<div class="exportar-topo"><strong>Qual coordenada é melhor para você?</strong><button type="button" class="exportar-fechar" data-fecha-ajuda aria-label="Voltar">×</button></div>' +
+      '<div class="exportar-tabela-caixa"><table class="exportar-tabela"><thead><tr><th></th><th>Perto de zero</th><th>UTM real</th></tr></thead><tbody>' +
+      '<tr><th>Onde fica a origem</th><td>No centro do lote</td><td>Na posição verdadeira (UTM SIRGAS 2000, zona 23S)</td></tr>' +
+      '<tr><th>Alinha com o DXF do lote</th><td>Não</td><td>Sim: os dois arquivos se encaixam sem mover nada</td></tr>' +
+      '<tr><th>Alinha com levantamento topográfico</th><td>Não</td><td>Sim, se ele também estiver em UTM</td></tr>' +
+      '<tr><th>Números</th><td>Pequenos: todo programa trabalha bem</td><td>Muito grandes (centenas de milhares e milhões): alguns programas, como o SketchUp, trabalham mal</td></tr>' +
+      '<tr><th>Bom para</th><td>Modelar e fazer maquete só com o entorno</td><td>Juntar com o DXF do lote ou com plantas da Prefeitura</td></tr>' +
+      '</tbody></table></div>' +
+      '<p class="exportar-aviso">Regra prática: vai só modelar em cima do volume? Use "Perto de zero". Vai sobrepor ao DXF do lote ou a um levantamento? Use "UTM real".</p>' +
       '<button type="button" class="exportar-baixar" data-fecha-ajuda>Entendi</button></div>';
     document.body.appendChild(fundo);
 
-    var painel = fundo.querySelector("#painel-3d"), ajuda = fundo.querySelector("#painel-formatos");
+    var painel = fundo.querySelector("#painel-3d"), ajuda = fundo.querySelector("#painel-formatos"), ajudaCoord = fundo.querySelector("#painel-coord");
     var notaEl = painel.querySelector("[data-nota]"), erroEl = painel.querySelector(".exportar-erro"), baixar = painel.querySelector(".exportar-baixar"), tamEl = painel.querySelector("[data-tam]");
     function nota() {
       notaEl.textContent = estado.utmReal
@@ -390,20 +401,21 @@
         estimar();
       } else {
         fundo.classList.remove("aberto");
-        ajuda.hidden = true; painel.hidden = false;
+        ajuda.hidden = true; ajudaCoord.hidden = true; painel.hidden = false;
         setTimeout(function () { if (!estado.aberto) fundo.hidden = true; }, 260);
       }
       mostrarRaio(abrirPainel);
     }
-    function ajudaAberta(on) { painel.hidden = on; ajuda.hidden = !on; }
+    function ajudaAberta(on, qual) { painel.hidden = on; ajuda.hidden = !(on && qual !== "coord"); ajudaCoord.hidden = !(on && qual === "coord"); }
     botao.addEventListener("click", function () { alternar(true); });
     painel.querySelector(".exportar-fechar").addEventListener("click", function () { alternar(false); botao.focus(); });
     fundo.addEventListener("click", function (e) { if (e.target === fundo) alternar(false); });
     painel.querySelector(".exportar-ajuda").addEventListener("click", function () { ajudaAberta(true); });
+    painel.querySelector(".exportar-ajuda-coord").addEventListener("click", function () { ajudaAberta(true, "coord"); });
     fundo.querySelectorAll("[data-fecha-ajuda]").forEach(function (b) { b.addEventListener("click", function () { ajudaAberta(false); }); });
     document.addEventListener("keydown", function (e) {
       if (e.key !== "Escape" || !estado.aberto) return;
-      if (!ajuda.hidden) ajudaAberta(false); else alternar(false);
+      if (!ajuda.hidden || !ajudaCoord.hidden) ajudaAberta(false); else alternar(false);
     });
 
     painel.querySelectorAll("input[type=checkbox]").forEach(function (c) {

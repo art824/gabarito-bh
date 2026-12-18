@@ -2369,7 +2369,7 @@ html.mapa-cheio, html.mapa-cheio body { overflow: hidden; }
 .exportar-chave input { accent-color: var(--terra); width: 16px; height: 16px; margin: 0; }
 .exportar-chave em { font-style: normal; font-size: 11px; color: var(--grafite); margin-left: 4px; }
 .exportar-off { opacity: .55; cursor: not-allowed; }
-.exportar-sub { margin: 4px 0 0 25px; font-size: 12px; color: var(--grafite); }
+.exportar-sub { margin: 8px 0 0 0; font-size: 12px; color: var(--grafite); }
 .exportar-sub .exportar-seg { margin-top: 4px; }
 .exportar-seg { display: flex; }
 .exportar-seg button {
@@ -2420,3 +2420,32 @@ html.mapa-cheio, html.mapa-cheio body { overflow: hidden; }
 .mapa-3d, .mapa-3d .maplibregl-canvas-container, .mapa-3d canvas { touch-action: pan-y; }
 .mapa-3d canvas { cursor: grab; }
 .mapa-3d canvas:active { cursor: grabbing; }
+
+/* ---------- faixa de confiança no topo da home: Campus Mobile (17/12/2026, refeita em 18/12) ---------- */
+/* um cartão só: o texto e os logos são a mesma peça (o cartão inteiro leva à lista oficial) */
+.hero-confianca { max-width: 1080px; margin: 44px auto 0; padding: 0 32px; box-sizing: border-box; }
+.confianca-card {
+  display: flex; align-items: stretch; justify-content: space-between; gap: 0;
+  background: var(--papel-vivo); border: 2px solid var(--tinta); color: inherit; text-decoration: none;
+  transition: transform .2s ease, box-shadow .2s ease;
+}
+.confianca-card:hover { background: #fff; text-decoration: none; }
+.confianca-corpo { display: flex; flex-direction: column; justify-content: center; gap: 6px; padding: 20px 28px; min-width: 0; }
+/* mesmo tipo do texto de apoio do topo: 15 px, cor de texto do site; só a frase principal em negrito */
+.confianca-texto { font-size: 15px; line-height: 1.55; color: var(--tinta-2); max-width: 520px; }
+.confianca-texto b { color: var(--tinta); font-weight: 700; }
+.confianca-link { font-size: 15px; color: var(--tinta-2); text-decoration: underline; text-underline-offset: 3px; }
+.confianca-card:hover .confianca-link { color: var(--tinta); }
+/* os logos são de tinta preta: faixa branca à direita, colada ao texto, para lerem bem no tema claro e no escuro */
+.confianca-logos { display: flex; align-items: center; gap: 22px; flex-shrink: 0; padding: 18px 28px; background: #fff; border-left: 2px solid var(--tinta); }
+.confianca-logo { display: flex; align-items: center; }
+.confianca-logo img { display: block; height: 46px; width: auto; }
+.confianca-logo:last-child img { height: 28px; }
+@media (max-width: 760px) {
+  .hero-confianca { padding: 0 20px; margin-top: 32px; }
+  .confianca-card { flex-direction: column; }
+  .confianca-corpo { padding: 16px 18px; }
+  .confianca-logos { border-left: 0; border-top: 2px solid var(--tinta); justify-content: space-between; gap: 14px; padding: 14px 18px; }
+  .confianca-logo img { height: 38px; max-width: 100%; }
+  .confianca-logo:last-child img { height: 22px; }
+}
