@@ -14,8 +14,34 @@ PASTA_PADRAO = Path(__file__).resolve().parent.parent / "data" / "predios"
 TIPO = "application/x-protobuf"
 
 
+def registrar_terreno(app, pasta=None):
+    """Altitude do chão para o "Baixar entorno 3D": um arquivo por quadrado de 1 km (scripts/gerar_terreno.py)."""
+    pasta = Path(pasta or os.environ.get("TERRENO_DIR") or PASTA_PADRAO.parent / "terreno")
+
+    @app.route("/terreno/meta.json")
+    def terreno_meta():
+        resp = send_from_directory(pasta, "meta.json", mimetype="application/json")
+        resp.headers["Cache-Control"] = "public, max-age=3600"
+        return resp
+
+    @app.route("/terreno/<int:e>_<int:n>.bin")
+    def terreno_quadrado(e, n):
+        nome = f"{e}_{n}.bin.gz"
+        if "gzip" in request.headers.get("Accept-Encoding", ""):
+            resp = send_from_directory(pasta, nome, mimetype="application/octet-stream")
+            resp.headers["Content-Encoding"] = "gzip"
+        elif (pasta / nome).is_file():
+            resp = Response(gzip.decompress((pasta / nome).read_bytes()), mimetype="application/octet-stream")
+        else:
+            return "", 404
+        resp.headers["Vary"] = "Accept-Encoding"
+        resp.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        return resp
+
+
 def registrar_predios(app, pasta=None):
     pasta = Path(pasta or os.environ.get("PREDIOS_DIR") or PASTA_PADRAO)
+    registrar_terreno(app)
 
     @app.route("/predios/meta.json")
     def predios_meta():

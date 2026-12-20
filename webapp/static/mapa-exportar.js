@@ -153,20 +153,21 @@
   /* ---------- malha: lista de grupos, cada um com vértices [x,y,z] e faces (3 ou 4 índices) ---------- */
   function Malha() { this.v = []; this.f = []; }
   Malha.prototype.ponto = function (x, y, z) { this.v.push([x, y, z]); return this.v.length - 1; };
-  Malha.prototype.prisma = function (anel, h) {            // anel em metros, qualquer sentido
+  Malha.prototype.prisma = function (anel, h, z0) {        // anel em metros, qualquer sentido; z0 = chão
+    z0 = z0 || 0;
     var r = limpar(anel);
     if (r.length < 3) return;
     if (areaAssinada(r) < 0) r = r.slice().reverse();
     var i, n = r.length, base = [], topo = [];
-    for (i = 0; i < n; i++) { base.push(this.ponto(r[i][0], r[i][1], 0)); topo.push(this.ponto(r[i][0], r[i][1], h)); }
+    for (i = 0; i < n; i++) { base.push(this.ponto(r[i][0], r[i][1], z0)); topo.push(this.ponto(r[i][0], r[i][1], z0 + h)); }
     for (i = 0; i < n; i++) { var j = (i + 1) % n; this.f.push([base[i], base[j], topo[j], topo[i]]); }
     triangular(r).forEach(function (t) { this.f.push([topo[t[0]], topo[t[1]], topo[t[2]]]); }, this);
   };
-  Malha.prototype.placa = function (anel, z) {              // lote: chapa plana
+  Malha.prototype.placa = function (anel, z) {              // lote: z fixo, ou função (x, y) que segue o chão
     var r = limpar(anel);
     if (r.length < 3) return;
     if (areaAssinada(r) < 0) r = r.slice().reverse();
-    var ids = r.map(function (p) { return this.ponto(p[0], p[1], z); }, this);
+    var ids = r.map(function (p) { return this.ponto(p[0], p[1], typeof z === "function" ? z(p[0], p[1]) : z); }, this);
     triangular(r).forEach(function (t) { this.f.push([ids[t[0]], ids[t[1]], ids[t[2]]]); }, this);
   };
 
@@ -198,19 +199,70 @@
     return L.join("\n") + "\n";
   }
 
+  /* ---------- terreno: quadrados de 1 km com a altitude em grade (scripts/gerar_terreno.py) ---------- */
+  // bytes já descompactados: diferenças int16 em decímetros, linha a linha de sul para norte
+  function decodificarTerreno(bytes) {
+    var v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), n = bytes.byteLength >> 1;
+    var out = new Int16Array(n), soma = 0;
+    for (var i = 0; i < n; i++) { soma = (soma + v.getInt16(2 * i, true)) << 16 >> 16; out[i] = soma; }
+    return out;
+  }
+  // quadrados: {"E_N": Int16Array ou null}. Devolve a função altitude(E, N) em metros, ou null sem dado
+  function amostrador(quadrados, meta) {
+    var P = meta.passo, L = meta.lado, px = meta.px;
+    function no(i, j) {                                     // nó (i, j) da grade global
+      var porq = L / P, e = Math.floor(i / porq), n = Math.floor(j / porq), q = quadrados[e + "_" + n];
+      if (!q) return null;
+      var v = q[(j - n * porq) * px + (i - e * porq)];
+      return v === meta.vazio ? null : v / 10;
+    }
+    return function (E, N) {
+      var x = E / P, y = N / P, i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j;
+      var c = [no(i, j), no(i + 1, j), no(i, j + 1), no(i + 1, j + 1)];
+      var peso = [(1 - fx) * (1 - fy), fx * (1 - fy), (1 - fx) * fy, fx * fy], s = 0, w = 0;
+      for (var k = 0; k < 4; k++) if (c[k] !== null) { s += c[k] * (peso[k] + 1e-9); w += peso[k] + 1e-9; }
+      return w ? s / w : null;
+    };
+  }
+  // grade do círculo pedido (nós alinhados ao UTM), duas faces triangulares por célula
+  function malhaTerreno(alt, cu, raio, passo, origem, z0) {
+    var m = new Malha(), ids = {}, R = raio + passo, R2 = R * R;
+    function no(i, j) {
+      var chave = i + "_" + j;
+      if (chave in ids) return ids[chave];
+      var E = i * passo, N = j * passo, dx = E - cu[0], dy = N - cu[1], z = dx * dx + dy * dy <= R2 ? alt(E, N) : null;
+      return (ids[chave] = z === null ? -1 : m.ponto(E - origem[0], N - origem[1], z - z0));
+    }
+    var i0 = Math.floor((cu[0] - R) / passo), i1 = Math.ceil((cu[0] + R) / passo);
+    var j0 = Math.floor((cu[1] - R) / passo), j1 = Math.ceil((cu[1] + R) / passo);
+    for (var i = i0; i < i1; i++) for (var j = j0; j < j1; j++) {
+      var mx = (i + 0.5) * passo - cu[0], my = (j + 0.5) * passo - cu[1];
+      if (mx * mx + my * my > raio * raio) continue;
+      var a = no(i, j), b = no(i + 1, j), c = no(i + 1, j + 1), d = no(i, j + 1);
+      if (a < 0 || b < 0 || c < 0 || d < 0) continue;
+      m.f.push([a, b, c]); m.f.push([a, c, d]);
+    }
+    return m;
+  }
+
   /* ---------- montagem do entorno ---------- */
   // pedaços: lista de {id, props, aneis(lon/lat)}; lote: GeoJSON do lote; opcoes: raio, lotePlaca, predios, origem
   function montar(pedacos, lote, cod, centro, op) {
     var cu = utm(centro[0], centro[1]);
     var ox = op.utmReal ? 0 : Math.round(cu[0]), oy = op.utmReal ? 0 : Math.round(cu[1]);
     function proj(p) { var u = utm(p[0], p[1]); return [u[0] - ox, u[1] - oy]; }
+    /* com terreno, tudo assenta nele. "Perto de zero" também zera a altura na cota do lote; UTM real mantém a altitude */
+    var alt = op.alt || null, cota = alt ? alt(cu[0], cu[1]) : null;
+    if (cota === null) alt = null;
+    var z0 = alt && !op.utmReal ? Math.round(cota * 10) / 10 : 0;
+    function chao(x, y) { var z = alt(x + ox, y + oy); return (z === null ? cota : z) - z0; }
     var gl = { nome: "lote", camada: "LOTE", malha: new Malha() };
     var gp = { nome: "predio_do_lote", camada: "PREDIO_DO_LOTE", malha: new Malha() };
     var ge = { nome: "predios_entorno", camada: "PREDIOS_ENTORNO", malha: new Malha() };
     var R2 = op.raio * op.raio, vistos = {}, n = { lote: 0, entorno: 0, semAltura: 0 };
     if (op.lotePlaca) {
       var g = lote.geometry, aneis = g.type === "Polygon" ? [g.coordinates[0]] : g.coordinates.map(function (q) { return q[0]; });
-      aneis.forEach(function (a) { gl.malha.placa(a.map(proj), 0.05); });
+      aneis.forEach(function (a) { gl.malha.placa(a.map(proj), alt ? function (x, y) { return chao(x, y) + 0.2; } : 0.05); });
     }
     if (op.predios) {
       pedacos.forEach(function (f) {
@@ -229,14 +281,22 @@
           vistos[chave] = true;
           var h = f.props.h > 0 ? f.props.h : 6;
           if (f.props.f === 3) n.semAltura++;
-          if (f.id === cod) { gp.malha.prisma(m, h); n.lote++; } else { ge.malha.prisma(m, h); n.entorno++; }
+          var pe = 0, alto = h;
+          if (alt) {                                        // pé no ponto mais baixo, telhado pela média do chão
+            var zs = m.map(function (q) { return chao(q[0], q[1]); });
+            pe = Math.min.apply(null, zs);
+            alto = zs.reduce(function (s, z) { return s + z; }, 0) / zs.length + h - pe;
+          }
+          if (f.id === cod) { gp.malha.prisma(m, alto, pe); n.lote++; } else { ge.malha.prisma(m, alto, pe); n.entorno++; }
         });
       });
     }
-    return { grupos: [gl, gp, ge], origem: [ox, oy], contagem: n };
+    var grupos = [gl, gp, ge];
+    if (alt) grupos.push({ nome: "terreno", camada: "TERRENO", malha: malhaTerreno(alt, cu, op.raio, op.passo || 5, [ox, oy], z0) });
+    return { grupos: grupos, origem: [ox, oy], contagem: n, cota: cota, z0: z0 };
   }
 
-  var nucleo = { utm: utm, tileDe: tileDe, decodificarPedaco: decodificarPedaco, triangular: triangular, Malha: Malha, montar: montar, escreverOBJ: escreverOBJ, escreverDXF: escreverDXF, areaAssinada: areaAssinada };
+  var nucleo = { utm: utm, tileDe: tileDe, decodificarPedaco: decodificarPedaco, triangular: triangular, Malha: Malha, montar: montar, decodificarTerreno: decodificarTerreno, amostrador: amostrador, malhaTerreno: malhaTerreno, escreverOBJ: escreverOBJ, escreverDXF: escreverDXF, areaAssinada: areaAssinada };
   if (typeof module !== "undefined" && module.exports) { module.exports = nucleo; return; }
   window.GabaritoExportar = { nucleo: nucleo, abrir: abrir };
 
@@ -248,7 +308,7 @@
     var cx = ctx.centro[0], cy = ctx.centro[1];
     var dxf = document.getElementById("baixar-dxf-mapa");
     if (document.getElementById("baixar-3d-mapa")) return;
-    var estado = { raio: 300, lote: true, predios: true, terreno: false, formato: "obj", utmReal: false, aberto: false };
+    var estado = { raio: 300, lote: true, predios: true, terreno: false, passo: 5, formato: "obj", utmReal: false, aberto: false };
     var pctSem = meta && meta.por_fonte && meta.predios ? Math.round(100 * (meta.por_fonte["3"] || 0) / meta.predios) : 0;
     var RAIO_MAX = 500;
 
@@ -268,8 +328,8 @@
       '<fieldset><legend>O que baixar</legend>' +
       '<label class="exportar-chave"><input type="checkbox" data-k="lote" checked><span>Lote (contorno)</span></label>' +
       '<label class="exportar-chave"><input type="checkbox" data-k="predios" checked><span>Prédios do entorno</span></label>' +
-      '<label class="exportar-chave exportar-off"><input type="checkbox" data-k="terreno" disabled><span>Terreno <em>em breve</em></span></label>' +
-      '<div class="exportar-sub exportar-off" aria-hidden="true"><span>Curvas de nível do terreno</span><div class="exportar-seg"><button type="button" tabindex="-1" disabled>1 m (mais fiel)</button><button type="button" tabindex="-1" disabled>5 m (mais leve)</button></div></div></fieldset>' +
+      '<label class="exportar-chave exportar-off" data-terreno><input type="checkbox" data-k="terreno" disabled><span>Terreno (malha 3D) <em hidden>indisponível aqui</em></span></label>' +
+      '<div class="exportar-sub exportar-off" data-sub-terreno><span>Detalhe do terreno</span><div class="exportar-seg" data-g="passo"><button type="button" data-v="5" class="on" disabled>5 m (mais fiel)</button><button type="button" data-v="10" disabled>10 m (mais leve)</button></div></div></fieldset>' +
       '<p class="exportar-aviso">' + (pctSem ? pctSem + '% dos prédios da cidade não têm altura medida e saem com 2 andares. ' : '') +
       'Os prédios são blocos, sem telhado nem detalhe. O volume construível continua no botão do DXF.</p>' +
       '</div><div>' +
@@ -282,13 +342,13 @@
       '<p class="exportar-nota" data-nota></p>' +
       '</div></div>' +
       '<div class="exportar-rodape">' +
-      '<p class="exportar-cred">Prédios: Overture Maps e OpenStreetMap; altura: Prefeitura de Belo Horizonte (BHMap, 2015).</p>' +
+      '<p class="exportar-cred">Prédios: Overture Maps e OpenStreetMap; altura: Prefeitura de Belo Horizonte (BHMap, 2015). Terreno: curvas de nível da Prefeitura de Belo Horizonte / Prodabel (2015), CC BY.</p>' +
       '<p class="exportar-tam" data-tam aria-live="polite">Calculando o tamanho…</p>' +
       '<button type="button" class="exportar-baixar">Baixar</button><p class="exportar-erro" role="alert" hidden></p></div></div>' +
       '<div class="exportar-painel exportar-formatos" id="painel-formatos" role="dialog" aria-modal="true" aria-label="Qual formato escolher" hidden>' +
       '<div class="exportar-topo"><strong>Qual formato é melhor para você?</strong><button type="button" class="exportar-fechar" data-fecha-ajuda aria-label="Voltar">×</button></div>' +
       '<div class="exportar-tabela-caixa"><table class="exportar-tabela"><thead><tr><th></th><th>OBJ</th><th>DXF 3D</th></tr></thead><tbody>' +
-      '<tr><th>Camadas</th><td>Não tem. Traz 3 grupos (lote, prédio do lote, entorno)</td><td>Sim: LOTE, PREDIO_DO_LOTE e PREDIOS_ENTORNO</td></tr>' +
+      '<tr><th>Camadas</th><td>Não tem. Traz grupos separados (lote, prédio do lote, entorno e terreno)</td><td>Sim: LOTE, PREDIO_DO_LOTE, PREDIOS_ENTORNO e TERRENO</td></tr>' +
       '<tr><th>Ligar e desligar partes</th><td>Como grupos ou objetos, conforme o programa</td><td>Pelo gerenciador de camadas</td></tr>' +
       '<tr><th>Cores</th><td>Não guarda</td><td>Não guarda (tudo na cor padrão da camada)</td></tr>' +
       '<tr><th>Bom para</th><td>SketchUp, Blender, Rhino e programas de modelagem 3D</td><td>AutoCAD, ArchiCAD, Revit, Rhino e programas de CAD</td></tr>' +
@@ -356,13 +416,45 @@
       return carga;
     }
 
+    /* terreno: liga a chave só se o servidor tiver os dados */
+    var metaT = null, cargaT = {};
+    var chaveT = painel.querySelector("[data-terreno]"), subT = painel.querySelector("[data-sub-terreno]"), caixaT = chaveT.querySelector("input");
+    function subLigado() {
+      var on = estado.terreno;
+      subT.classList.toggle("exportar-off", !on);
+      subT.querySelectorAll("button").forEach(function (b) { b.disabled = !on; });
+    }
+    fetch("/terreno/meta.json").then(function (r) { return r.ok ? r.json() : Promise.reject(); }).then(function (m) {
+      metaT = m; caixaT.disabled = false; caixaT.checked = true; estado.terreno = true;
+      chaveT.classList.remove("exportar-off"); subLigado();
+      if (estado.aberto) estimar();
+    }).catch(function () { chaveT.querySelector("em").hidden = false; });
+    // altitude ao redor do lote (os quadrados que cobrem o raio máximo)
+    function terreno() {
+      var cu = utm(cx, cy), L = metaT.lado, folga = RAIO_MAX + 100, pedidos = [];
+      for (var x = Math.floor((cu[0] - folga) / L); x <= Math.floor((cu[0] + folga) / L); x++)
+        for (var y = Math.floor((cu[1] - folga) / L); y <= Math.floor((cu[1] + folga) / L); y++) (function (k) {
+          if (!cargaT[k]) {
+            cargaT[k] = fetch("/terreno/" + k + ".bin?v=" + encodeURIComponent(metaT.versao))
+              .then(function (r) { return r.ok ? r.arrayBuffer().then(function (b) { return decodificarTerreno(new Uint8Array(b)); }) : (r.status === 404 ? null : Promise.reject(new Error("terreno " + r.status))); });
+            cargaT[k].catch(function () { delete cargaT[k]; });
+          }
+          pedidos.push(cargaT[k].then(function (v) { return [k, v]; }));
+        })(x + "_" + y);
+      return Promise.all(pedidos).then(function (l) {
+        var q = {}; l.forEach(function (p) { q[p[0]] = p[1]; });
+        return amostrador(q, metaT);
+      });
+    }
+
     /* monta o arquivo da escolha atual; o mesmo texto serve para estimar o tamanho e para baixar */
     var memo = { chave: "", texto: "", n: null };
     function gerar() {
-      var chave = [estado.raio, estado.lote, estado.predios, estado.formato, estado.utmReal].join("|");
+      var chave = [estado.raio, estado.lote, estado.predios, estado.terreno, estado.passo, estado.formato, estado.utmReal].join("|");
       if (memo.chave === chave) return Promise.resolve(memo);
-      return (estado.predios ? carregar() : Promise.resolve([])).then(function (pedacos) {
-        var r = montar(pedacos, lote, cod, [cx, cy], { raio: estado.raio, lotePlaca: estado.lote, predios: estado.predios, utmReal: estado.utmReal });
+      return Promise.all([estado.predios ? carregar() : [], estado.terreno ? terreno() : null]).then(function (dados) {
+        var r = montar(dados[0], lote, cod, [cx, cy], { raio: estado.raio, lotePlaca: estado.lote, predios: estado.predios, utmReal: estado.utmReal, alt: dados[1], passo: estado.passo });
+        if (estado.terreno && r.cota === null) throw new Error("sem dado de terreno neste ponto; desmarque Terreno");
         var cab = [
           "Gabarito (gabaritoarq.com.br): entorno 3D do lote, raio de " + estado.raio + " m",
           "Unidade: metro. Z para cima. Sistema: SIRGAS 2000 / UTM 23S (EPSG:31983)",
@@ -370,6 +462,8 @@
           "Prédios: Overture Maps e OpenStreetMap; altura: Prefeitura de Belo Horizonte (BHMap, 2015); " + (pctSem || 0) + "% sem altura medida = 2 andares",
           "Prédios são blocos (sem telhado nem detalhe). Se o modelo aparecer deitado, troque Y por Z na importação."
         ];
+        if (estado.terreno) cab.push("Terreno: malha de " + estado.passo + " m a partir das curvas de nível de 1 m da Prefeitura de Belo Horizonte / Prodabel (2015), CC BY. Não substitui levantamento topográfico.",
+          estado.utmReal ? "Z = altitude em metros" : "Z = 0 na cota do lote; some " + r.z0 + " m para a altitude");
         var texto = estado.formato === "dxf" ? escreverDXF(r.grupos) : escreverOBJ(r.grupos, cab);
         memo = { chave: chave, texto: texto, n: r.contagem, bytes: new Blob([texto]).size };
         return memo;
@@ -388,6 +482,7 @@
           if (minha !== versao) return;
           var partes = [];
           if (estado.predios) partes.push((m.n.lote + m.n.entorno) + " prédios");
+          if (estado.terreno) partes.push("terreno");
           tamEl.textContent = "Arquivo estimado: " + tamanho(m.bytes) + (partes.length ? " (" + partes.join(", ") + ")" : "");
         }).catch(function () { if (minha === versao) tamEl.textContent = "Não consegui estimar o tamanho."; });
       }, 120);
@@ -425,7 +520,7 @@
     });
 
     painel.querySelectorAll("input[type=checkbox]").forEach(function (c) {
-      c.addEventListener("change", function () { estado[c.getAttribute("data-k")] = c.checked; estimar(); });
+      c.addEventListener("change", function () { estado[c.getAttribute("data-k")] = c.checked; subLigado(); estimar(); });
     });
     painel.querySelectorAll(".exportar-seg[data-g]").forEach(function (grupo) {
       grupo.addEventListener("click", function (e) {
@@ -434,6 +529,7 @@
         var v = b.getAttribute("data-v"), g = grupo.getAttribute("data-g");
         if (g === "raio") { estado.raio = +v; mostrarRaio(true); }
         else if (g === "formato") estado.formato = v;
+        else if (g === "passo") estado.passo = +v;
         else { estado.utmReal = v === "utm"; nota(); }
         estimar();
       });
@@ -450,7 +546,7 @@
         a.download = "gabarito-entorno-3d-" + estado.raio + "m." + estado.formato;
         document.body.appendChild(a); a.click(); a.remove();
         setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
-        try { if (typeof window.gtag === "function") window.gtag("event", "baixar_entorno_3d", { formato: estado.formato, raio: estado.raio, lote: estado.lote, predios: estado.predios }); } catch (e) { /* analytics é opcional */ }
+        try { if (typeof window.gtag === "function") window.gtag("event", "baixar_entorno_3d", { formato: estado.formato, raio: estado.raio, lote: estado.lote, predios: estado.predios, terreno: estado.terreno }); } catch (e) { /* analytics é opcional */ }
       }).catch(function (e) {
         erroEl.textContent = "Não consegui montar o arquivo (" + (e && e.message ? e.message : "erro") + "). Tente de novo.";
         erroEl.hidden = false;
