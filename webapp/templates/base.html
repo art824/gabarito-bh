@@ -27,7 +27,7 @@
 <script>/* chegada ao lote (chegada.js na home, mapa.js aqui): se a busca veio da página inicial agora há pouco, a ficha abre coberta pelo mapa.
    Também posiciona o esboço do contorno de BH (--esb-*, usado no CSS enquanto o mapa de verdade não chegou): mesma câmera do mapa. */
 (function(){var h=document.documentElement,z=10.2,c=[-43.9386,-19.9208];
-try{var g=JSON.parse(sessionStorage.getItem("gab-chegada")||"null");if(g&&Date.now()-g.t<120000&&location.pathname==="/consulta"){h.classList.add("chegando");z=g.z;c=g.c;setTimeout(function(){h.classList.remove("chegando")},18000)}}catch(e){}
+try{var g=JSON.parse(sessionStorage.getItem("gab-chegada")||"null");if(g&&Date.now()-g.t<120000&&location.pathname==="/consulta"){h.classList.add("chegando");z=g.z;c=g.c;var q=sessionStorage.getItem("gab-quadro");if(q){sessionStorage.removeItem("gab-quadro");h.classList.add("com-quadro");var im=new Image();im.decoding="sync";im.id="gab-quadro";im.alt="";im.src=q;h.appendChild(im)}setTimeout(function(){h.classList.remove("chegando")},18000)}}catch(e){}
 try{var K=512*Math.pow(2,z),mx=function(l){return(l+180)/360*K},my=function(p){var s=Math.sin(p*Math.PI/180);return(.5-Math.log((1+s)/(1-s))/(4*Math.PI))*K};
 var W=-44.0633,E=-43.8564,S=-20.0597,N=-19.7757,st=h.style;
 st.setProperty("--esb-w",(mx(E)-mx(W))+"px");st.setProperty("--esb-h",(my(S)-my(N))+"px");

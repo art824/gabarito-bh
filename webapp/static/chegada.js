@@ -18,12 +18,13 @@
   var ESTILO = "https://tiles.openfreemap.org/styles/positron";
   var CENTRO_BH = [-43.9386, -19.9208];
   var ZOOM_INICIAL = 10.2;
-  var ZOOM_DESCIDA = 2.4, DURACAO_DESCIDA_MS = 40000;     // 0,06 níveis por segundo: devagar, mas sempre se mexendo
+  var ZOOM_PERTO = 15;   // até onde a home leva a câmera (a ficha continua daí)
+  var alvo = null, ultimoForm = null;
   var ativa = false, mapa = null, cobertura = null, estiloPronto = false, correndo = false, libPedida = false, preparada = false;
 
   function leve() {
     var rede = navigator.connection;
-    if (rede && (rede.saveData || /^(slow-)?2g$/.test(rede.effectiveType || ""))) return true;
+    if (rede && rede.saveData) return true;
     if (navigator.deviceMemory && navigator.deviceMemory <= 1) return true;
     return false;
   }
@@ -39,7 +40,7 @@
         if (noite) {
           if (t === "background") map.setPaintProperty(id, "background-color", "#141414");
           else if (t === "fill" && /water/.test(id)) map.setPaintProperty(id, "fill-color", "#202325");
-          else if (t === "fill" && /building/.test(id)) map.setPaintProperty(id, "fill-color", "#1F1F1F");
+          else if (t === "fill" && /building/.test(id)) { map.setPaintProperty(id, "fill-color", "#1F1F1F"); map.setPaintProperty(id, "fill-outline-color", "#242424"); }
           else if (t === "fill") map.setPaintProperty(id, "fill-color", "#181818");
           else if (t === "line" && /water/.test(id)) map.setPaintProperty(id, "line-color", "#202325");
           else if (t === "line" && /boundary/.test(id)) map.setPaintProperty(id, "line-color", "#454545");
@@ -52,6 +53,17 @@
         else if (t === "symbol") map.setPaintProperty(id, "text-color", "#5C584C");
       } catch (e) { /* camada sem essa propriedade */ }
     });
+    (map.getStyle().layers || []).forEach(function (c) {
+      var mz = c.minzoom, prop = c.type === "fill" ? "fill-opacity" : c.type === "line" ? "line-opacity" : null;
+      if (!prop || !(mz >= 8)) return;
+      try {
+        var v = map.getPaintProperty(c.id, prop);
+        if (v === undefined) v = 1;
+        if (typeof v !== "number") return;
+        map.setLayerZoomRange(c.id, Math.max(0, mz - 0.6), c.maxzoom || 24);
+        map.setPaintProperty(c.id, prop, ["interpolate", ["linear"], ["zoom"], mz - 0.6, 0, mz + 0.7, v]);
+      } catch (e) {}
+    });
   }
 
   function guardar() {
@@ -63,6 +75,10 @@
         c: c && correndo ? [c.lng, c.lat] : CENTRO_BH
       }));
     } catch (e) { /* sem sessionStorage: a ficha abre sem a chegada */ }
+    try {
+      sessionStorage.removeItem("gab-quadro");
+      if (mapa && correndo && estiloPronto) sessionStorage.setItem("gab-quadro", mapa.getCanvas().toDataURL("image/jpeg", 0.8));
+    } catch (e) { /* sem o quadro, aparece o esboço */ }
   }
 
   function carregarCss(href) {
@@ -80,19 +96,44 @@
     document.body.appendChild(cobertura);
   }
 
-  /* a descida lenta e constante; só começa quando a cobertura está na tela E o fundo do mapa já chegou */
+  /* antes de saber onde fica o lote: aproxima de BH em ritmo visível. Sabendo (rota /consulta/local, bem mais rápida que a
+     ficha): vai direto ao lote e, se o servidor ainda não respondeu, continua se aproximando. */
   function arrancar() {
-    if (!ativa || !estiloPronto || correndo || !mapa) return;
+    if (!ativa || !estiloPronto || !mapa) return;
+    if (!correndo) mapa.resize();   // nasceu escondido: garante o desenho do tamanho da tela
+    if (!alvo) {
+      if (correndo) return;
+      correndo = true;
+      mapa.easeTo({ zoom: ZOOM_INICIAL + 2.2, duration: 6000, easing: function (t) { return t; }, essential: true });
+      return;
+    }
     correndo = true;
-    mapa.easeTo({ zoom: ZOOM_INICIAL + ZOOM_DESCIDA, duration: DURACAO_DESCIDA_MS, easing: function (t) { return t; }, essential: true });
+    var reta = function (t) { return t; };
+    mapa.easeTo({ center: alvo, zoom: ZOOM_PERTO, duration: 11000, easing: function (t) { return t * (1.35 - 0.35 * t); }, essential: true });
+    mapa.once("moveend", function () {
+      if (ativa) mapa.easeTo({ zoom: ZOOM_PERTO + 1.4, duration: 12000, easing: reta, essential: true });
+    });
   }
+
+  function localizar() {
+    if (!ultimoForm || !window.fetch || !window.FormData) return;
+    fetch("/consulta/local", { method: "POST", body: new FormData(ultimoForm) })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        if (!ativa || !d || !isFinite(d.lat) || !isFinite(d.lon)) return;
+        alvo = [d.lon, d.lat];
+        arrancar();
+      })
+      .catch(function () { /* sem a localização a ficha leva a câmera ao lote quando chegar */ });
+  }
+  document.addEventListener("submit", function (e) { ultimoForm = e.target; }, true);
 
   function montar() {
     if (!window.maplibregl || !cobertura || mapa) return;
     try {
       mapa = new maplibregl.Map({
         container: cobertura.querySelector(".chegada-mapa"), style: ESTILO,
-        center: CENTRO_BH, zoom: ZOOM_INICIAL, attributionControl: false, interactive: false, fadeDuration: 150
+        center: CENTRO_BH, zoom: ZOOM_INICIAL, attributionControl: false, interactive: false, fadeDuration: 150, preserveDrawingBuffer: true
       });
     } catch (e) { mapa = null; return; }   // sem WebGL: fica a tela lisa com o aviso
     mapa.once("style.load", function () {
@@ -143,6 +184,7 @@
     cobertura.classList.add("aberta");
     pedirBiblioteca();
     arrancar();
+    localizar();
     window.addEventListener("pagehide", guardar);
     // servidor grátis dormindo: diz a verdade em vez de ficar mudo
     setTimeout(function () {
@@ -155,7 +197,7 @@
   // voltar pelo histórico traz a página do cache com a cobertura ligada: desliga (o mapa escondido fica para a próxima busca)
   window.addEventListener("pageshow", function (ev) {
     if (!ev.persisted || !ativa) return;
-    ativa = false; correndo = false;
+    ativa = false; correndo = false; alvo = null;
     window.removeEventListener("pagehide", guardar);
     if (cobertura) { cobertura.classList.remove("aberta"); cobertura.setAttribute("aria-hidden", "true"); }
     try { if (mapa) { mapa.stop(); mapa.jumpTo({ center: CENTRO_BH, zoom: ZOOM_INICIAL }); } } catch (e) {}
@@ -168,8 +210,8 @@
   var form = document.querySelector(".busca-hero");
   if (form) {
     form.addEventListener("focusin", preparar);
-    var agendar = function () { setTimeout(preparar, 1500); };
-    if (document.readyState === "complete") agendar(); else window.addEventListener("load", agendar);
+    form.addEventListener("input", preparar);
+    setTimeout(preparar, 150);
   }
 
   window.GabaritoChegada = { comecar: comecar };

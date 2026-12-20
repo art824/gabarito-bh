@@ -2454,7 +2454,7 @@ html.mapa-cheio, html.mapa-cheio body { overflow: hidden; }
 /* parte 1, na página inicial: a tela se cobre com o mapa de BH enquanto a ficha é calculada */
 .chegada-home { position: fixed; inset: 0; z-index: 2000; background: var(--papel); opacity: 0; pointer-events: none; transition: opacity .18s ease; }   /* já montada, escondida, desde que a página carrega */
 .chegada-home.aberta { opacity: 1; pointer-events: auto; }
-.chegada-mapa { position: absolute; inset: 0; opacity: 0; transition: opacity .9s ease; }
+.chegada-home .chegada-mapa { position: absolute; inset: 0; opacity: 0; transition: opacity .9s ease; }
 .chegada-home.com-mapa .chegada-mapa { opacity: 1; }
 .chegada-legenda {
   position: absolute; z-index: 2; left: 50%; bottom: max(28px, env(safe-area-inset-bottom)); transform: translateX(-50%);
@@ -2502,3 +2502,12 @@ html.chegando .mapa-lote.chegada .maplibregl-canvas-container { opacity: 0; tran
 html.chegando .mapa-lote.chegada.mapa-visivel .maplibregl-canvas-container { opacity: 1; }
 /* celular: o mapa da home ocupa a mesma largura do cartão do Campus Mobile logo abaixo (sem a margem lateral de 40 px) */
 @media (max-width: 900px) { .hero .prancha-hero { margin-left: 0; margin-right: 0; } }
+
+/* o último quadro do mapa da página anterior, até o mapa desta estar desenhado */
+#gab-quadro { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 2999; pointer-events: none; }
+html:not(.chegando) #gab-quadro { display: none; }
+html.chegando.com-quadro body::before { display: none; }
+.mapa-lote.chegada-fim .maplibregl-control-container, .mapa-lote.chegada-fim .mapa-dxf, .mapa-lote.chegada-fim .mapa-exportar,
+.mapa-lote.chegada-fim .mapa-tela-cheia, .mapa-lote.chegada-fim .mapa-endereco { animation: chegada-aparece 1s ease .3s both; }
+/* botões e endereço do mapa chegam por fade sempre que aparecem (alguns são criados depois) */
+.mapa-lote .maplibregl-control-container, .mapa-lote .mapa-dxf, .mapa-lote .mapa-exportar, .mapa-lote .mapa-tela-cheia { animation: chegada-aparece .9s ease both; }

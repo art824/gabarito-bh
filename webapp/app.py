@@ -877,6 +877,30 @@ def landing():
     return render_template("landing.html")
 
 
+@app.route("/consulta/local", methods=["POST"])
+def consulta_local():
+    """Só ONDE fica o que foi buscado (sem calcular a ficha): a animação de chegada já leva a câmera ao lote
+    enquanto a ficha é calculada (chegada.js). Gasta uma geocodificação no Mapbox, por isso os tetos."""
+    if _excedeu_limite("local", 20, 60) or _excedeu_limite("local-hora", 120, 3600):
+        return jsonify({"ok": False}), 429
+    try:
+        if request.form.get("modo") == "indice":
+            g = buscar_por_indice(request.form.get("indice_cadastral", "").strip(),
+                                  EXTRAS.get("indice_cadastral"), EXTRAS.get("lote_ctm"))
+        else:
+            endereco = request.form.get("endereco", "").strip()
+            if not endereco:
+                return jsonify({"ok": False})
+            g = endereco_para_latlon(endereco)
+            if g.get("tipo") not in ("address", "street"):
+                return jsonify({"ok": False})
+    except (GeocodeError, IndiceCadastralError):
+        return jsonify({"ok": False})
+    if not _ponto_em_bh(g["lat"], g["lon"]):
+        return jsonify({"ok": False})
+    return jsonify({"ok": True, "lat": float(g["lat"]), "lon": float(g["lon"])})
+
+
 @app.route("/consulta", methods=["GET", "POST"])
 def consulta_page():
     contexto = {

@@ -217,7 +217,7 @@
       try {
         CAMADAS.forEach(function (id) { if (map.getLayer(id)) map.removeLayer(id); });
         if (map.getSource("predios")) map.removeSource("predios");
-        fundoEscondido.forEach(function (id) { map.setLayoutProperty(id, "visibility", "visible"); });
+        fundoEscondido.forEach(function (id) { map.setLayoutProperty(id, "visibility", "visible"); if (map.getLayer(id).type === "fill") map.setPaintProperty(id, "fill-opacity", 1); });
       } catch (e) { /* mapa já desfeito */ }
       el.classList.remove("mapa-3d");
       evento(motivo);
@@ -323,7 +323,10 @@
         // que no 3D caíam na frente do lote
         (map.getStyle().layers || []).forEach(function (l) {
           if (l["source-layer"] === "building" || /shield/.test(l.id)) {
-            map.setLayoutProperty(l.id, "visibility", "none"); fundoEscondido.push(l.id);
+            fundoEscondido.push(l.id);
+            if (l.type !== "fill") return map.setLayoutProperty(l.id, "visibility", "none");
+            map.setPaintProperty(l.id, "fill-opacity-transition", { duration: DURACAO_APARECER_MS });
+            map.setPaintProperty(l.id, "fill-opacity", 0);
           }
         });
         el.classList.add("mapa-3d");

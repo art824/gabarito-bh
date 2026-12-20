@@ -29,13 +29,13 @@
     try { chegada = JSON.parse(sessionStorage.getItem("gab-chegada") || "null"); sessionStorage.removeItem("gab-chegada"); } catch (e) { chegada = null; }
     var redeC = navigator.connection;
     if (!chegada || !isFinite(chegada.z) || !chegada.c || !isFinite(chegada.c[0]) || !isFinite(chegada.c[1]) ||
-        (redeC && (redeC.saveData || /^(slow-)?2g$/.test(redeC.effectiveType || ""))) ||
+        (redeC && redeC.saveData) ||
         (navigator.deviceMemory && navigator.deviceMemory <= 1)) {
       chegada = null; html.classList.remove("chegando");
     }
   }
   var chegando = !!chegada;
-  var Z_PRE = 15.4, DURACAO_DESCIDA_MS = 6000;
+  var Z_PRE = 15.4, DURACAO_DESCIDA_MS = 8000;
   var fase1ok = false, dadosOk = false, pronto3d = false, fase2feita = false, fimFeito = false, pediu3d = false, camada3d = false;
   var mapaC = null, loteC = null, alvoC = null, dadosC = null, t0Chegada = performance.now();
   var tempoLimite = setTimeout(function () { desistir("tempo esgotado"); }, 15000);
@@ -155,7 +155,7 @@
         if (noite) {
           if (t === "background") pintar(map, id, "background-color", "#141414");
           else if (t === "fill" && /water/.test(id)) pintar(map, id, "fill-color", "#202325");
-          else if (t === "fill" && /building/.test(id)) pintar(map, id, "fill-color", "#1F1F1F");
+          else if (t === "fill" && /building/.test(id)) { pintar(map, id, "fill-color", "#1F1F1F"); pintar(map, id, "fill-outline-color", "#242424"); }
           else if (t === "fill") pintar(map, id, "fill-color", "#181818");
           else if (t === "line" && /water/.test(id)) pintar(map, id, "line-color", "#202325");
           else if (t === "line" && /boundary/.test(id)) pintar(map, id, "line-color", "#454545");
@@ -177,6 +177,19 @@
         }
       } catch (e) { /* camada sem essa propriedade: ignora */ }
     });
+    if (chegando) {
+    (map.getStyle().layers || []).forEach(function (c) {
+      var mz = c.minzoom, prop = c.type === "fill" ? "fill-opacity" : c.type === "line" ? "line-opacity" : null;
+      if (!prop || !(mz >= 8)) return;
+      try {
+        var v = map.getPaintProperty(c.id, prop);
+        if (v === undefined) v = 1;
+        if (typeof v !== "number") return;
+        map.setLayerZoomRange(c.id, Math.max(0, mz - 0.6), c.maxzoom || 24);
+        map.setPaintProperty(c.id, prop, ["interpolate", ["linear"], ["zoom"], mz - 0.6, 0, mz + 0.7, v]);
+      } catch (e) {}
+    });
+    }
     // contorno e preenchimento do lote acompanham o tema
     try {
       if (map.getLayer("lote-preenchimento")) map.setPaintProperty("lote-preenchimento", "fill-color", corTerra());
@@ -255,7 +268,10 @@
   window.addEventListener("load", faixa);
   // chegada: o bloco do mapa vira uma tela inteira fixa até a descida acabar (medido ANTES, no lugar normal dele)
   var legendaC = null;
+  var bandaPronta = null;
   if (chegando) {
+    bandaPronta = banda();
+    el.style.marginTop = ""; el.style.height = "";   // a medida é do bloco no lugar dele; a tela cheia não a herda
     el.classList.add("chegada", "mapa-pronto"); try { window.scrollTo(0, 0); } catch (e) {}
     // o mesmo aviso do pé da cobertura da home, para a passagem de uma página à outra não ter emenda
     legendaC = document.createElement("div");
@@ -266,10 +282,8 @@
 
   /* faixa visível do mapa em coordenadas da janela (como ficará quando voltar ao lugar), com o bloco fora da tela cheia */
   function banda() {
-    el.classList.remove("chegada");
     var f = faixa(), m = el.getBoundingClientRect();
     var r = { f: f, ya: m.top + f.t, yb: m.bottom - f.b };
-    el.classList.add("chegada");
     return r;
   }
 
@@ -295,7 +309,7 @@
     var s0 = Math.min(1.6, Math.abs(v0) * dur / Math.max(0.5, Math.abs(dz))), s1 = Math.min(1.6, Math.abs(v1) * dur / Math.max(0.5, Math.abs(dz)));
     return function (t) { return (t * t * t - 2 * t * t + t) * s0 + (-2 * t * t * t + 3 * t * t) + (t * t * t - t * t) * s1; };
   }
-  var VEL_HOME = 0.06, VEL_ESPERA = 0.1;      // níveis de zoom por segundo: o ritmo lento da home e o da espera
+  var VEL_HOME = 0.2, VEL_ESPERA = 0.1;      // níveis de zoom por segundo: o ritmo lento da home e o da espera
 
   /* 1ª metade: do mapa de BH de longe até perto do lote, devagar, junto com o carregamento da ficha e dos prédios.
      Chegando perto sem os prédios prontos, segue descendo ainda mais devagar (nunca para). */
@@ -304,18 +318,27 @@
     map.on("zoom", olha);
     // até o fundo chegar, o que aparece é o esboço do contorno de BH (CSS, instantâneo); o mapa de verdade entra por fade
     // quando termina de carregar (mínimo 0,7 s, para não entrar vazio), ou no teto de 2,2 s
-    var visivel = false, tVisivel = performance.now();
-    var mostrar = function () { if (visivel) return; visivel = true; map.off("render", quando); el.classList.add("mapa-visivel"); };
-    var quando = function () { if (performance.now() - tVisivel > 700 && map.loaded()) mostrar(); };
-    map.on("render", quando);
-    setTimeout(mostrar, 2200);
-    var dz = Z_PRE - map.getZoom();
-    map.easeTo({ center: [lon, lat], zoom: Z_PRE, duration: DURACAO_DESCIDA_MS, easing: hermite(VEL_HOME, VEL_ESPERA, DURACAO_DESCIDA_MS / 1000, dz), essential: true });
-    map.once("moveend", function () {
-      fase1ok = true;
+    var andou = false;
+    var andar = function () {
+      if (andou) return; andou = true;
+      map.off("render", quando);
+      el.classList.add("mapa-visivel");
       if (fase2feita || fimFeito) return;
-      map.easeTo({ center: [lon, lat], zoom: Z_PRE + 2, duration: 30000, easing: function (t) { return t; }, essential: true });   // espera descendo
-    });
+      var dz = Z_PRE - map.getZoom();
+      var dur = Math.round(Math.min(DURACAO_DESCIDA_MS, Math.max(1600, Math.abs(dz) * 2600)));
+      map.easeTo({ center: [lon, lat], zoom: Math.max(Z_PRE, map.getZoom()), duration: dur, easing: hermite(VEL_HOME, VEL_ESPERA, dur / 1000, dz), essential: true });
+      map.once("moveend", function () {
+        fase1ok = true;
+        olha();
+        if (fase2feita || fimFeito) return;
+        map.easeTo({ center: [lon, lat], zoom: Z_PRE + 1.4, duration: 12000, easing: function (t) { return t; }, essential: true });   // espera descendo
+      });
+    };
+    // parado no MESMO quadro da página anterior até o mapa daqui estar desenhado: aí a troca não aparece
+    var quando = function () { if (map.areTilesLoaded()) andar(); };
+    map.on("render", quando);
+    map.once("idle", andar);
+    setTimeout(andar, 9000);   // só em último caso: antes disso o quadro anterior é melhor que um mapa vazio
   }
 
   /* 2ª metade: tudo pronto (ficha e prédios do 3D, ou o teto de 11 s) => ACELERA: o último "boom" até o enquadramento do lote.
@@ -324,7 +347,7 @@
     if (!chegando || fase2feita || fimFeito || !mapaC || !dadosOk || !pronto3d) return;
     fase2feita = true;
     if (!loteC) return fimChegada();
-    var b = banda(), pad = { top: Math.round(b.ya), bottom: Math.max(0, Math.round(el.clientHeight - b.yb)), left: 0, right: 0 };
+    var b = bandaPronta, pad = { top: Math.round(b.ya), bottom: Math.max(0, Math.round(el.clientHeight - b.yb)), left: 0, right: 0 };
     alvoC = calcularAlvo(mapaC, loteC, pad.top, pad.bottom);
     var dz = alvoC.zd - mapaC.getZoom();
     var dur = Math.round(Math.min(2600, Math.max(1100, 900 + Math.abs(dz) * 260)));
@@ -380,14 +403,20 @@
     fetch("/consulta/mapa?lat=" + lat.toFixed(6) + "&lon=" + lon.toFixed(6) + "&rx=" + rx + "&ry=" + ry)
       .then(function (r) { if (!r.ok) throw new Error("vizinhança larga: " + r.status); return r.json(); })
       .then(function (larga) {
-        if (desistiu || !larga.features || !larga.features.length) return;
+        if (desistiu || !larga.features || !larga.features.length) return mostrarVizinhos(map);
         var soLote = (dados.features || []).filter(function (x) { return x.properties.papel === "lote"; });
         map.getSource("ctm").setData({ type: "FeatureCollection", features: soLote.concat(larga.features) });
         // se a caixa bateu no teto do servidor, limita o afastamento para a borda nunca aparecer
         var zx = Math.log2(78271.517 * Math.cos(lat * Math.PI / 180) * (el.clientWidth / 2) * 1.08 / rx);
         var zy = Math.log2(78271.517 * Math.cos(lat * Math.PI / 180) * (el.clientHeight / 2) * 1.15 / ry);
         map.setMinZoom(Math.min(zd, Math.max(zLonge, zx, zy)));
-      }).catch(function () { /* sem a vizinhança larga o mapa segue como estava */ });
+        // só aparecem quando TODOS já estão desenhados
+        map.once("idle", function () { mostrarVizinhos(map); });
+      }).catch(function () { mostrarVizinhos(map); /* sem a vizinhança larga o mapa segue como estava */ });
+  }
+
+  function mostrarVizinhos(map) {
+    try { map.setPaintProperty("vizinhos-linha", "line-opacity", 0.75); } catch (e) {}
   }
 
   function montar() {
@@ -436,13 +465,20 @@
 
       map.addLayer({ id: "vizinhos-linha", type: "line", source: "ctm",
         filter: ["==", ["get", "papel"], "vizinho"],
-        paint: { "line-color": "#6E6858", "line-width": 0.8, "line-opacity": 0.75 } });
+        paint: { "line-color": "#6E6858", "line-width": 0.8, "line-opacity": 0, "line-opacity-transition": { duration: 1200 } } });
       map.addLayer({ id: "lote-preenchimento", type: "fill", source: "ctm",
         filter: ["==", ["get", "papel"], "lote"],
-        paint: { "fill-color": corTerra(), "fill-opacity": 0.42 } });
+        paint: { "fill-color": corTerra(), "fill-opacity": 0, "fill-opacity-transition": { duration: 1100 } } });
       map.addLayer({ id: "lote-contorno", type: "line", source: "ctm",
         filter: ["==", ["get", "papel"], "lote"],
-        paint: { "line-color": corTerra(), "line-width": 2.4 } });
+        paint: { "line-color": corTerra(), "line-width": 2.4, "line-opacity": 0, "line-opacity-transition": { duration: 1100 } } });
+      var acender = function () {
+        if (chegando && !el.classList.contains("mapa-visivel") && !fimFeito) return void setTimeout(acender, 100);
+        setTimeout(function () {
+          map.setPaintProperty("lote-preenchimento", "fill-opacity", 0.42); map.setPaintProperty("lote-contorno", "line-opacity", 1);
+        }, chegando ? 700 : 60);
+      };
+      acender();
 
       map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
 
@@ -508,7 +544,7 @@
   /* prédios em 3D (mapa-3d.js). Quem pediu economia de dados fica no mapa plano. */
   function carregar3D(map, lote) {
     var rede = navigator.connection;
-    if (rede && (rede.saveData || /^(slow-)?2g$/.test(rede.effectiveType || ""))) return liberarVeu3D();
+    if (rede && rede.saveData) return liberarVeu3D();
     if (navigator.deviceMemory && navigator.deviceMemory <= 1) return liberarVeu3D();   // aparelho muito fraco: fica no plano
     carregarJs(el.getAttribute("data-3d-js") || "/static/mapa-3d.js", function () {
       if (window.GabaritoMapa3D) {
