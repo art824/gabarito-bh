@@ -247,13 +247,13 @@
     var map = ctx.map, el = ctx.el, lote = ctx.lote, cod = ctx.cod, meta = ctx.meta, base = ctx.base;
     var cx = ctx.centro[0], cy = ctx.centro[1];
     var dxf = document.getElementById("baixar-dxf-mapa");
-    if (!dxf || document.getElementById("baixar-3d-mapa")) return;
+    if (document.getElementById("baixar-3d-mapa")) return;
     var estado = { raio: 300, lote: true, predios: true, terreno: false, formato: "obj", utmReal: false, aberto: false };
     var pctSem = meta && meta.por_fonte && meta.predios ? Math.round(100 * (meta.por_fonte["3"] || 0) / meta.predios) : 0;
     var RAIO_MAX = 500;
 
     var botao = document.createElement("button");
-    botao.type = "button"; botao.id = "baixar-3d-mapa"; botao.className = "mapa-dxf mapa-exportar";
+    botao.type = "button"; botao.id = "baixar-3d-mapa"; botao.className = "mapa-dxf mapa-exportar" + (dxf ? "" : " mapa-exportar-so");
     botao.setAttribute("aria-haspopup", "dialog");
     botao.innerHTML = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3zm0 9l8-4.5M12 12v9M12 12L4 7.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg> Baixar entorno 3D';
     el.appendChild(botao);
@@ -407,8 +407,14 @@
       mostrarRaio(abrirPainel);
     }
     function ajudaAberta(on, qual) { painel.hidden = on; ajuda.hidden = !(on && qual !== "coord"); ajudaCoord.hidden = !(on && qual === "coord"); }
-    botao.addEventListener("click", function () { alternar(true); });
-    painel.querySelector(".exportar-fechar").addEventListener("click", function () { alternar(false); botao.focus(); });
+    var quemAbriu = botao;
+    botao.addEventListener("click", function () { quemAbriu = botao; alternar(true); });
+    /* os mesmos downloads fora do mapa: linha do celular e fim da ficha */
+    document.querySelectorAll("[data-abre-3d]").forEach(function (b) {
+      b.disabled = false; b.classList.remove("sem-3d");
+      b.addEventListener("click", function () { quemAbriu = b; alternar(true); });
+    });
+    painel.querySelector(".exportar-fechar").addEventListener("click", function () { alternar(false); quemAbriu.focus(); });
     fundo.addEventListener("click", function (e) { if (e.target === fundo) alternar(false); });
     painel.querySelector(".exportar-ajuda").addEventListener("click", function () { ajudaAberta(true); });
     painel.querySelector(".exportar-ajuda-coord").addEventListener("click", function () { ajudaAberta(true, "coord"); });

@@ -2511,3 +2511,22 @@ html.chegando.com-quadro body::before { display: none; }
 .mapa-lote.chegada-fim .mapa-tela-cheia, .mapa-lote.chegada-fim .mapa-endereco { animation: chegada-aparece 1s ease .3s both; }
 /* botões e endereço do mapa chegam por fade sempre que aparecem (alguns são criados depois) */
 .mapa-lote .maplibregl-control-container, .mapa-lote .mapa-dxf, .mapa-lote .mapa-exportar, .mapa-lote .mapa-tela-cheia { animation: chegada-aparece .9s ease both; }
+
+/* ---------- downloads fora do mapa: linha do celular e botão do fim da ficha (entorno 3D) ---------- */
+.mapa-exportar.mapa-exportar-so { bottom: calc(var(--faixa-b, 98px) + 14px); }
+.botao-3d { cursor: pointer; }
+.estudo-dxf .botao { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; height: 48px; margin: 0; }
+.baixar-cel { display: none; }
+[data-abre-3d], [data-abre-cad] { cursor: pointer; transition: opacity .5s ease; }
+[data-abre-3d]:disabled { opacity: .4; cursor: default; }
+[data-abre-3d].sem-3d:disabled { opacity: 0; visibility: hidden; transition: opacity .5s ease, visibility 0s .5s; }
+@media screen and (max-width: 640px) {
+  .baixar-cel { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-bottom: 2px solid var(--tinta); }
+  .baixar-cel-rotulo { font-family: var(--sans); font-size: 13px; font-weight: 600; color: var(--tinta); }
+  .baixar-cel .botao { flex: 1; min-height: 40px; margin: 0; justify-content: center; text-align: center; }
+  .mapa-lote .mapa-dxf, .mapa-lote .mapa-exportar { display: none; }
+  /* tela cheia: só o símbolo, no canto de baixo à direita, dentro do mapa */
+  .mapa-lote .mapa-tela-cheia, .mapa-lote.mapa-3d .mapa-tela-cheia { width: 40px; height: 40px; padding: 0; bottom: calc(var(--faixa-b, 98px) + 14px); }
+  .mapa-lote.cheio .mapa-tela-cheia { width: 40px; padding: 0; bottom: 22px; right: 22px; }
+  .mapa-tela-cheia span { display: none; }
+}

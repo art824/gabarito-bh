@@ -561,7 +561,8 @@
     bt.type = "button"; bt.className = "mapa-tela-cheia";
     var ICONE_ENTRAR = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
     var ICONE_SAIR = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-    function rotulo(cheio) { bt.innerHTML = (cheio ? ICONE_SAIR : ICONE_ENTRAR) + (cheio ? "Sair da tela cheia" : "Tela cheia"); }
+    function rotulo(cheio) { bt.innerHTML = (cheio ? ICONE_SAIR : ICONE_ENTRAR) + "<span>" + (cheio ? "Sair da tela cheia" : "Tela cheia") + "</span>";
+      bt.setAttribute("aria-label", cheio ? "Sair da tela cheia" : "Tela cheia"); }
     rotulo(false);
     el.appendChild(bt);
     var rotulado = null;
@@ -581,7 +582,6 @@
         document.documentElement.classList.toggle("mapa-cheio", cheio);
         el.classList.toggle("cheio", cheio);
         rotulo(cheio);
-        bt.setAttribute("aria-label", cheio ? "Sair da tela cheia" : "Tela cheia");
         if (cheio) { map.scrollZoom.enable(); } else { map.scrollZoom.disable(); window.scrollTo(0, rolou); }
         map.resize();
         var f = faixa();

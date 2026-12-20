@@ -1293,7 +1293,20 @@
   }
   document.addEventListener("click", function (e) {
     var a = e.target.closest ? e.target.closest("#baixar-dxf-mapa, #baixar-dxf") : null;
-    if (a) { e.preventDefault(); abrirPopupCad(a); }
+    if (a) { e.preventDefault(); abrirPopupCad(a); return; }
+    /* "CAD" da linha do celular: o mesmo botão que no computador fica sobre o mapa */
+    if (e.target.closest && e.target.closest("[data-abre-cad]")) {
+      var alvo = document.getElementById("baixar-dxf-mapa") || document.getElementById("baixar-dxf");
+      if (alvo) alvo.click();
+    }
+  });
+
+  /* "Entorno 3D" fora do mapa depende do 3D ligar (mapa-exportar.js). Se não ligar (aparelho fraco, economia de
+     dados, falha), o botão apagado sai de cena em vez de ficar morto; se ligar depois, volta. */
+  window.addEventListener("load", function () {
+    setTimeout(function () {
+      document.querySelectorAll("[data-abre-3d]:disabled").forEach(function (b) { b.classList.add("sem-3d"); });
+    }, 30000);
   });
 
   // Mapa do topo: nota, zoom e botão CAD seguem as bordas REAIS da ficha (medidas no navegador), então ficam
