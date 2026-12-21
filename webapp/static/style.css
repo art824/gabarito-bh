@@ -2408,6 +2408,9 @@ html.mapa-cheio, html.mapa-cheio body { overflow: hidden; }
 .card3d-fig canvas:active { cursor: grabbing; }
 .card3d-fig figcaption { margin-top: 10px; font-size: 10.5px; line-height: 1.5; letter-spacing: .02em; color: rgba(242, 237, 224, .62); }
 .card-cad .titulo-secao { font-size: clamp(24px, 3.4vw, 34px); }
+/* o card do 3D mora no fim da seção "A ficha": separa-se do carrossel por cima, não por baixo */
+.card3d.card3d-sobe { margin-top: 72px; padding-top: 64px; padding-bottom: 0; margin-bottom: 0; border-top: 1px solid rgba(242, 237, 224, .22); border-bottom: 0; }
+@media (max-width: 860px) { .card3d.card3d-sobe { margin-top: 48px; padding-top: 44px; } }
 @media (max-width: 860px) { .card3d { grid-template-columns: 1fr; gap: 28px; padding-bottom: 44px; margin-bottom: 40px; } }
 .guia-destaque { margin: 26px 0 8px; padding: 18px 20px 6px; border: 1.5px solid var(--terra); background: rgba(176, 64, 44, .06); }
 .guia-destaque h2 { font-family: var(--serif); font-size: 24px; line-height: 1.2; margin: 0 0 10px; }
