@@ -116,9 +116,16 @@
     visivel = es[0].isIntersecting; if (visivel) ligar();
   }, { rootMargin: "80px" }) : null;
 
-  fetch(url).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (d) {
-    preparar(d); desenhar();
-    cv.classList.add("pronto");
-    if (io) io.observe(cv); else { visivel = true; ligar(); }
-  }).catch(function () { /* sem a imagem, o card segue com o texto */ });
+  function carregar() {
+    fetch(url).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (d) {
+      preparar(d); desenhar();
+      cv.classList.add("pronto");
+      if (io) io.observe(cv); else { visivel = true; ligar(); }
+    }).catch(function () { /* sem a imagem, o card segue com o texto */ });
+  }
+  /* o modelo (16 KB) só é buscado quando o card está a ~700 px de aparecer: a home carrega mais leve e o desenho já está pronto na chegada */
+  if (window.IntersectionObserver) {
+    var ioCarga = new IntersectionObserver(function (es) { if (es[0].isIntersecting) { ioCarga.disconnect(); carregar(); } }, { rootMargin: "700px" });
+    ioCarga.observe(cv);
+  } else carregar();
 })();

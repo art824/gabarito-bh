@@ -8,6 +8,7 @@ Uso:
 """
 import os
 import sys
+import time
 from pathlib import Path
 
 if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
@@ -30,9 +31,22 @@ class GeocodeError(Exception):
     pass
 
 
+# A mesma busca chama a geocodificação duas vezes em sequência (/consulta/local para a câmera e /consulta para a ficha).
+# Memória de poucos segundos, só dentro do processo (nada em disco): evita a 2ª ida ao Mapbox sem guardar endereço por muito tempo.
+_RECENTES: dict = {}
+_RECENTES_TTL = 120      # segundos
+_RECENTES_MAX = 200
+
+
 def endereco_para_latlon(endereco: str) -> dict:
     if not MAPBOX_TOKEN:
         raise GeocodeError("MAPBOX_TOKEN não configurado (esperado em .env na raiz do projeto).")
+
+    agora = time.monotonic()
+    chave = " ".join(endereco.lower().split())
+    achado = _RECENTES.get(chave)
+    if achado and agora - achado[0] < _RECENTES_TTL:
+        return dict(achado[1])
 
     params = {
         "q": f"{endereco}, Belo Horizonte, MG",
@@ -42,9 +56,13 @@ def endereco_para_latlon(endereco: str) -> dict:
         "limit": 1,
         "language": "pt",
     }
-    resp = requests.get(URL, params=params, timeout=10)
-    resp.raise_for_status()
-    data = resp.json()
+    try:
+        resp = requests.get(URL, params=params, timeout=10)
+        resp.raise_for_status()
+        data = resp.json()
+    except (requests.RequestException, ValueError) as e:
+        # queda ou cota do Mapbox: vira erro tratado (mensagem na tela), não 500
+        raise GeocodeError("O serviço de endereços não respondeu agora. Tente de novo em instantes.") from e
 
     features = data.get("features", [])
     if not features:
@@ -52,12 +70,17 @@ def endereco_para_latlon(endereco: str) -> dict:
 
     f = features[0]
     lon, lat = f["geometry"]["coordinates"]
-    return {
+    res = {
         "lat": lat,
         "lon": lon,
         "nome_encontrado": f["properties"].get("full_address") or f["properties"].get("name"),
         "tipo": f["properties"].get("feature_type"),
     }
+    if len(_RECENTES) >= _RECENTES_MAX:
+        for k in [k for k, v in _RECENTES.items() if agora - v[0] >= _RECENTES_TTL] or [next(iter(_RECENTES))]:
+            _RECENTES.pop(k, None)
+    _RECENTES[chave] = (agora, res)
+    return dict(res)
 
 
 if __name__ == "__main__":

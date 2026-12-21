@@ -446,10 +446,11 @@
       map.once("style.load", function () { try { aquecerFundo(map); } catch (e) {} fase1(map); });
     }
 
-    var montado = false;
+    var montado = false, estiloChegou = false;
+    map.once("style.load", function () { estiloChegou = true; });
     map.on("error", function (ev) {
-      // erro de um ladrilho isolado não derruba o mapa; só desiste se o estilo nem chegou
-      if (!montado) desistir(ev && ev.error ? ev.error.message : "erro no fundo");
+      // erro de um ladrilho (ou de fonte) isolado não derruba o mapa; só desiste se o estilo nem chegou
+      if (!montado && !estiloChegou && !(ev && ev.tile)) desistir(ev && ev.error ? ev.error.message : "erro no fundo");
     });
 
     // "style.load" (e não "load"): "load" espera TODOS os ladrilhos do fundo, o
@@ -458,6 +459,7 @@
     // o mapa (biblioteca + estilo + ladrilhos) começa a carregar já; o contorno do
     // lote (rota /consulta/mapa) corre em paralelo e entra assim que chegar
     map.once("style.load", function () {
+      if (!chegando) try { aquecerFundo(map); } catch (e) {}   // as cores do tema já no 1º quadro (na chegada já foi feito acima): sem flash de mapa claro no escuro enquanto a rota do lote responde
       dadosPromessa.then(function (dados) {
       if (desistiu) return;
       montado = true;
@@ -490,6 +492,13 @@
         loteC = lote || null; dadosC = dados; dadosOk = true;
         if (!lote) { new maplibregl.Marker({ color: "#B0402C" }).setLngLat([lon, lat]).addTo(map); liberarVeu3D(); }
         tentar3D(map); fase2();
+        if (fimFeito && lote && !alvoC) {
+          // os dados chegaram DEPOIS do teto de 14 s: em vez de deixar o mapa longe do lote, voa até ele devagar
+          var f2 = faixa();
+          alvoC = calcularAlvo(map, lote, f2.t, f2.b);
+          map.easeTo({ center: alvoC.centro, zoom: alvoC.zd, duration: 2400, essential: true });
+          map.once("moveend", function () { map.setMinZoom(alvoC.zd); posEnquadramento(map, dados, alvoC.zd); });
+        }
       } else if (lote) {
         var caixa = [Infinity, Infinity, -Infinity, -Infinity];
         estenderCaixa(caixa, lote.geometry.coordinates);
