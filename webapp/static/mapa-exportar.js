@@ -292,6 +292,77 @@
       return w ? s / w : null;
     };
   }
+  /* ---------- terreno de 1 m: monta a grade no navegador a partir das curvas de nível (scripts/gerar_curvas.py) ---------- */
+  // bytes já descompactados de um quadrado de 1 km: devolve [{z, pts:[[E, N], ...]}] em metros UTM
+  function decodificarCurvas(bytes, e, n, lado) {
+    var dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), nl = dv.getInt32(0, true);
+    var oc = 4, on = oc + 2 * nl, tot = 0, i, j;
+    for (i = 0; i < nl; i++) tot += dv.getUint16(on + 2 * i, true);
+    var ox = on + 2 * nl, oy = ox + 2 * tot, k = 0, out = [];
+    for (i = 0; i < nl; i++) {
+      var m = dv.getUint16(on + 2 * i, true), x = 0, y = 0, pts = [];
+      for (j = 0; j < m; j++, k++) {
+        x += dv.getInt16(ox + 2 * k, true); y += dv.getInt16(oy + 2 * k, true);
+        x = x << 16 >> 16; y = y << 16 >> 16;
+        pts.push([e * lado + x / 10, n * lado + y / 10]);
+      }
+      out.push({ z: dv.getInt16(oc + 2 * i, true) / 10, pts: pts });
+    }
+    return out;
+  }
+  // linhas: curvas dos quadrados vizinhos; D: Delaunator. Devolve altitude(E, N) em grade de 'passo' m (bilinear), null sem dado
+  function amostradorCurvas(linhas, cu, raio, passo, D) {
+    var R = raio + 3 * passo + 10, M = 150, i, j;
+    var bx0 = cu[0] - R - M, bx1 = cu[0] + R + M, by0 = cu[1] - R - M, by1 = cu[1] + R + M;
+    var xs = [], ys = [], zs = [], vistos = {};
+    function add(x, y, z) {
+      if (x < bx0 || x > bx1 || y < by0 || y > by1) return;
+      var k = Math.round(x * 10) + "_" + Math.round(y * 10);
+      if (vistos[k]) return; vistos[k] = 1; xs.push(x - cu[0]); ys.push(y - cu[1]); zs.push(z);
+    }
+    linhas.forEach(function (l) {
+      var p = l.pts;
+      for (i = 0; i + 1 < p.length; i++) {
+        var a = p[i], b = p[i + 1], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 10));
+        for (j = 0; j < n; j++) add(a[0] + (b[0] - a[0]) * j / n, a[1] + (b[1] - a[1]) * j / n, l.z);
+      }
+      if (p.length) add(p[p.length - 1][0], p[p.length - 1][1], l.z);
+    });
+    var N = zs.length;
+    if (N < 3) return function () { return null; };
+    var co = new Float64Array(2 * N);
+    for (i = 0; i < N; i++) { co[2 * i] = xs[i]; co[2 * i + 1] = ys[i]; }
+    var tri = new D(co).triangles;
+    var gi0 = Math.floor((cu[0] - R) / passo), gi1 = Math.ceil((cu[0] + R) / passo), gj0 = Math.floor((cu[1] - R) / passo), gj1 = Math.ceil((cu[1] + R) / passo);
+    var W = gi1 - gi0 + 1, H = gj1 - gj0 + 1, grade = new Float32Array(W * H).fill(NaN);
+    for (var t = 0; t < tri.length; t += 3) {
+      var A = tri[t], B = tri[t + 1], C = tri[t + 2];
+      var ax = xs[A], ay = ys[A], bx = xs[B], by = ys[B], cx_ = xs[C], cy_ = ys[C];
+      if (Math.max(Math.hypot(bx - ax, by - ay), Math.hypot(cx_ - bx, cy_ - by), Math.hypot(ax - cx_, ay - cy_)) > 150) continue;   // buraco: sem dado
+      var den = (by - cy_) * (ax - cx_) + (cx_ - bx) * (ay - cy_);
+      if (Math.abs(den) < 1e-12) continue;
+      var i0 = Math.max(gi0, Math.ceil((Math.min(ax, bx, cx_) + cu[0]) / passo)), i1 = Math.min(gi1, Math.floor((Math.max(ax, bx, cx_) + cu[0]) / passo));
+      var j0 = Math.max(gj0, Math.ceil((Math.min(ay, by, cy_) + cu[1]) / passo)), j1 = Math.min(gj1, Math.floor((Math.max(ay, by, cy_) + cu[1]) / passo));
+      for (j = j0; j <= j1; j++) for (i = i0; i <= i1; i++) {
+        var px = i * passo - cu[0], py = j * passo - cu[1];
+        var l1 = ((by - cy_) * (px - cx_) + (cx_ - bx) * (py - cy_)) / den, l2 = ((cy_ - ay) * (px - cx_) + (ax - cx_) * (py - cy_)) / den, l3 = 1 - l1 - l2;
+        if (l1 < -1e-9 || l2 < -1e-9 || l3 < -1e-9) continue;
+        grade[(j - gj0) * W + (i - gi0)] = l1 * zs[A] + l2 * zs[B] + l3 * zs[C];
+      }
+    }
+    function no(i, j) {
+      if (i < gi0 || i > gi1 || j < gj0 || j > gj1) return null;
+      var v = grade[(j - gj0) * W + (i - gi0)];
+      return v !== v ? null : v;
+    }
+    return function (E, N_) {
+      var x = E / passo, y = N_ / passo, i2 = Math.floor(x), j2 = Math.floor(y), fx = x - i2, fy = y - j2;
+      var c = [no(i2, j2), no(i2 + 1, j2), no(i2, j2 + 1), no(i2 + 1, j2 + 1)];
+      var peso = [(1 - fx) * (1 - fy), fx * (1 - fy), (1 - fx) * fy, fx * fy], s = 0, w = 0;
+      for (var k = 0; k < 4; k++) if (c[k] !== null) { s += c[k] * (peso[k] + 1e-9); w += peso[k] + 1e-9; }
+      return w ? s / w : null;
+    };
+  }
   // grade do círculo pedido (nós alinhados ao UTM), duas faces triangulares por célula
   function malhaTerreno(alt, cu, raio, passo, origem, z0) {
     var m = new Malha(), ids = {}, R = raio + passo, R2 = R * R;
@@ -382,7 +453,7 @@
     return { grupos: grupos, origem: [ox, oy], contagem: n, cota: cota, z0: z0 };
   }
 
-  var nucleo = { utm: utm, tileDe: tileDe, decodificarPedaco: decodificarPedaco, triangular: triangular, Malha: Malha, montar: montar, decodificarTerreno: decodificarTerreno, amostrador: amostrador, malhaTerreno: malhaTerreno, escreverOBJ: escreverOBJ, escreverDXF: escreverDXF, escreverDAE: escreverDAE, alturaNaMalha: alturaNaMalha, areaAssinada: areaAssinada };
+  var nucleo = { utm: utm, tileDe: tileDe, decodificarPedaco: decodificarPedaco, triangular: triangular, Malha: Malha, montar: montar, decodificarTerreno: decodificarTerreno, amostrador: amostrador, decodificarCurvas: decodificarCurvas, amostradorCurvas: amostradorCurvas, malhaTerreno: malhaTerreno, escreverOBJ: escreverOBJ, escreverDXF: escreverDXF, escreverDAE: escreverDAE, alturaNaMalha: alturaNaMalha, areaAssinada: areaAssinada };
   if (typeof module !== "undefined" && module.exports) { module.exports = nucleo; return; }
   window.GabaritoExportar = { nucleo: nucleo, abrir: abrir };
 
@@ -416,7 +487,7 @@
       '<label class="exportar-chave"><input type="checkbox" data-k="predios" checked><span>Prédios do entorno</span></label>' +
       '<label class="exportar-chave"><input type="checkbox" data-k="ruas" checked><span>Ruas (faixas pretas sobre o terreno)</span></label>' +
       '<label class="exportar-chave exportar-off" data-terreno><input type="checkbox" data-k="terreno" disabled><span>Terreno (malha 3D) <em hidden>indisponível aqui</em></span></label>' +
-      '<div class="exportar-sub exportar-off" data-sub-terreno><span>Detalhe do terreno</span><div class="exportar-seg" data-g="passo"><button type="button" data-v="5" class="on" disabled>5 m (mais fiel)</button><button type="button" data-v="10" disabled>10 m (mais leve)</button></div></div></fieldset>' +
+      '<div class="exportar-sub exportar-off" data-sub-terreno><span>Detalhe do terreno</span><div class="exportar-seg" data-g="passo"><button type="button" data-v="1" disabled data-um>1 m (só 150 m)</button><button type="button" data-v="5" class="on" disabled>5 m</button><button type="button" data-v="10" disabled>10 m (mais leve)</button></div></div></fieldset>' +
       '<p class="exportar-aviso">' + (pctSem ? pctSem + '% dos prédios da cidade não têm altura medida e saem com 2 andares. ' : '') +
       'Os prédios são blocos, sem telhado nem detalhe. O volume construível continua no botão do DXF.</p>' +
       '</div><div>' +
@@ -535,15 +606,45 @@
     function subLigado() {
       var on = estado.terreno;
       subT.classList.toggle("exportar-off", !on);
-      subT.querySelectorAll("button").forEach(function (b) { b.disabled = !on; });
+      subT.querySelectorAll("button").forEach(function (b) { b.disabled = !on || (b === botUm && !metaC); });
     }
     fetch("/terreno/meta.json").then(function (r) { return r.ok ? r.json() : Promise.reject(); }).then(function (m) {
       metaT = m; caixaT.disabled = false; caixaT.checked = true; estado.terreno = true;
       chaveT.classList.remove("exportar-off"); subLigado();
       if (estado.aberto) estimar();
     }).catch(function () { chaveT.querySelector("em").hidden = false; });
+    /* terreno de 1 m: curvas de nível compactas + Delaunator (carregado só quando precisa) */
+    var metaC = null, cargaC = {}, scriptD = null;
+    var botUm = painel.querySelector("[data-um]");
+    fetch("/curvas/meta.json").then(function (r) { return r.ok ? r.json() : Promise.reject(); }).then(function (m) { metaC = m; subLigado(); }).catch(function () { botUm.hidden = true; });
+    function carregarD() {
+      if (window.Delaunator) return Promise.resolve(window.Delaunator);
+      if (!scriptD) scriptD = new Promise(function (ok, erro) {
+        var sc = document.createElement("script"); sc.src = "/static/vendor/delaunator.min.js";
+        sc.onload = function () { window.Delaunator ? ok(window.Delaunator) : erro(new Error("Delaunator")); }; sc.onerror = function () { scriptD = null; erro(new Error("Delaunator")); };
+        document.head.appendChild(sc);
+      });
+      return scriptD;
+    }
+    function terreno1m() {
+      var cu = utm(cx, cy), L = metaC.lado, folga = 150 + 160, pedidos = [];
+      for (var x = Math.floor((cu[0] - folga) / L); x <= Math.floor((cu[0] + folga) / L); x++)
+        for (var y = Math.floor((cu[1] - folga) / L); y <= Math.floor((cu[1] + folga) / L); y++) (function (e, n) {
+          var k = e + "_" + n;
+          if (!cargaC[k]) {
+            cargaC[k] = fetch("/curvas/" + k + ".bin?v=" + encodeURIComponent(metaC.versao))
+              .then(function (r) { return r.ok ? r.arrayBuffer().then(function (b) { return decodificarCurvas(new Uint8Array(b), e, n, L); }) : (r.status === 404 ? [] : Promise.reject(new Error("curvas " + r.status))); });
+            cargaC[k].catch(function () { delete cargaC[k]; });
+          }
+          pedidos.push(cargaC[k]);
+        })(x, y);
+      return Promise.all([carregarD(), Promise.all(pedidos)]).then(function (r) {
+        return amostradorCurvas([].concat.apply([], r[1]), cu, estado.raio, 1, r[0]);
+      });
+    }
     // altitude ao redor do lote (os quadrados que cobrem o raio máximo)
     function terreno() {
+      if (estado.passo === 1) return terreno1m();
       var cu = utm(cx, cy), L = metaT.lado, folga = RAIO_MAX + 100, pedidos = [];
       for (var x = Math.floor((cu[0] - folga) / L); x <= Math.floor((cu[0] + folga) / L); x++)
         for (var y = Math.floor((cu[1] - folga) / L); y <= Math.floor((cu[1] + folga) / L); y++) (function (k) {
@@ -583,7 +684,7 @@
         return memo;
       });
     }
-    var EM_BREVE = true;
+    var EM_BREVE = false;
     var tempo = 0, versao = 0;
     function estimar() {
       clearTimeout(tempo);
@@ -617,6 +718,13 @@
       }
       mostrarRaio(abrirPainel);
     }
+    /* 1 m só até 150 m: ao escolher 1 m o raio vai para 150 m e os maiores ficam bloqueados */
+    var botRaios = painel.querySelectorAll('[data-g=raio] button');
+    function limitarRaio() {
+      var um = estado.passo === 1 && estado.terreno;
+      if (um) { estado.raio = 150; mostrarRaio(true); }
+      botRaios.forEach(function (b) { b.disabled = um && +b.getAttribute("data-v") > 150; b.classList.toggle("on", +b.getAttribute("data-v") === estado.raio); });
+    }
     function ajudaAberta(on, qual) { painel.hidden = on; ajuda.hidden = !(on && qual !== "coord"); ajudaCoord.hidden = !(on && qual === "coord"); }
     var quemAbriu = botao;
     botao.addEventListener("click", function () { quemAbriu = botao; alternar(true); });
@@ -636,7 +744,7 @@
     });
 
     painel.querySelectorAll("input[type=checkbox]").forEach(function (c) {
-      c.addEventListener("change", function () { estado[c.getAttribute("data-k")] = c.checked; subLigado(); estimar(); });
+      c.addEventListener("change", function () { estado[c.getAttribute("data-k")] = c.checked; subLigado(); limitarRaio(); estimar(); });
     });
     painel.querySelectorAll(".exportar-seg[data-g]").forEach(function (grupo) {
       grupo.addEventListener("click", function (e) {
@@ -645,7 +753,7 @@
         var v = b.getAttribute("data-v"), g = grupo.getAttribute("data-g");
         if (g === "raio") { estado.raio = +v; mostrarRaio(true); }
         else if (g === "formato") estado.formato = v;
-        else if (g === "passo") estado.passo = +v;
+        else if (g === "passo") { estado.passo = +v; limitarRaio(); }
         else { estado.utmReal = v === "utm"; nota(); }
         estimar();
       });

@@ -14,18 +14,16 @@ PASTA_PADRAO = Path(__file__).resolve().parent.parent / "data" / "predios"
 TIPO = "application/x-protobuf"
 
 
-def registrar_terreno(app, pasta=None):
-    """Altitude do chão para o "Baixar entorno 3D": um arquivo por quadrado de 1 km (scripts/gerar_terreno.py)."""
-    pasta = Path(pasta or os.environ.get("TERRENO_DIR") or PASTA_PADRAO.parent / "terreno")
+def _registrar_quadrados(app, rota, pasta):
+    """Serve meta.json e os quadrados E_N.bin (guardados em .bin.gz) de uma pasta, com cache longo."""
+    nome_ep = rota.strip("/")
 
-    @app.route("/terreno/meta.json")
-    def terreno_meta():
+    def meta():
         resp = send_from_directory(pasta, "meta.json", mimetype="application/json")
         resp.headers["Cache-Control"] = "public, max-age=3600"
         return resp
 
-    @app.route("/terreno/<int:e>_<int:n>.bin")
-    def terreno_quadrado(e, n):
+    def quadrado(e, n):
         nome = f"{e}_{n}.bin.gz"
         if "gzip" in request.headers.get("Accept-Encoding", ""):
             resp = send_from_directory(pasta, nome, mimetype="application/octet-stream")
@@ -38,10 +36,24 @@ def registrar_terreno(app, pasta=None):
         resp.headers["Cache-Control"] = "public, max-age=31536000, immutable"
         return resp
 
+    app.add_url_rule(f"/{nome_ep}/meta.json", f"{nome_ep}_meta", meta)
+    app.add_url_rule(f"/{nome_ep}/<int:e>_<int:n>.bin", f"{nome_ep}_quadrado", quadrado)
+
+
+def registrar_terreno(app, pasta=None):
+    """Altitude do chão para o "Baixar entorno 3D": um arquivo por quadrado de 1 km (scripts/gerar_terreno.py)."""
+    _registrar_quadrados(app, "terreno", Path(pasta or os.environ.get("TERRENO_DIR") or PASTA_PADRAO.parent / "terreno"))
+
+
+def registrar_curvas(app, pasta=None):
+    """Curvas de nível de 1 m, compactas, para montar o terreno de 1 m no navegador (scripts/gerar_curvas.py)."""
+    _registrar_quadrados(app, "curvas", Path(pasta or os.environ.get("CURVAS_DIR") or PASTA_PADRAO.parent / "curvas"))
+
 
 def registrar_predios(app, pasta=None):
     pasta = Path(pasta or os.environ.get("PREDIOS_DIR") or PASTA_PADRAO)
     registrar_terreno(app)
+    registrar_curvas(app)
 
     @app.route("/predios/meta.json")
     def predios_meta():
