@@ -77,7 +77,13 @@
     } catch (e) { /* sem sessionStorage: a ficha abre sem a chegada */ }
     try {
       sessionStorage.removeItem("gab-quadro");
-      if (mapa && correndo && estiloPronto) sessionStorage.setItem("gab-quadro", mapa.getCanvas().toDataURL("image/jpeg", 0.8));
+      if (mapa && correndo && estiloPronto) {
+        /* o quadro é só uma foto de passagem: encolhida (bem mais rápida de gerar que a tela cheia de um celular de 3x), para o clique não travar */
+        var tela = mapa.getCanvas(), esc = Math.min(1, 640 / tela.width), mini = document.createElement("canvas");
+        mini.width = Math.max(1, Math.round(tela.width * esc)); mini.height = Math.max(1, Math.round(tela.height * esc));
+        mini.getContext("2d").drawImage(tela, 0, 0, mini.width, mini.height);
+        sessionStorage.setItem("gab-quadro", mini.toDataURL("image/jpeg", 0.75));
+      }
     } catch (e) { /* sem o quadro, aparece o esboço */ }
   }
 
@@ -133,7 +139,8 @@
     try {
       mapa = new maplibregl.Map({
         container: cobertura.querySelector(".chegada-mapa"), style: ESTILO,
-        center: CENTRO_BH, zoom: ZOOM_INICIAL, attributionControl: false, interactive: false, fadeDuration: 150, preserveDrawingBuffer: true
+        center: CENTRO_BH, zoom: ZOOM_INICIAL, attributionControl: false, interactive: false, fadeDuration: 150, preserveDrawingBuffer: true,
+        pixelRatio: Math.min(window.devicePixelRatio || 1, 2)   // celular 3x: 2,25x menos pixels por quadro, sem diferença visível num mapa que passa
       });
     } catch (e) { mapa = null; return; }   // sem WebGL: fica a tela lisa com o aviso
     mapa.once("style.load", function () {
