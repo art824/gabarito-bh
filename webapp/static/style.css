@@ -159,7 +159,7 @@ nav .links a.destaque:hover {
 /* tela larga e baixa (notebook): o mapa encolhe para o cartao caber inteiro na primeira tela */
 @media (min-width: 901px) { .prancha-hero svg { max-height: max(320px, calc(100vh - 250px)); } .hero .prancha-hero { justify-self: end; margin-right: 0; } }  /* borda direita alinhada à do cartão do Campus Mobile */
 .prancha-hero .legenda {
-  display: flex; justify-content: space-between;
+  display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px;   /* sem encostar uma legenda na outra quando o mapa fica estreito */
   border-top: 1px solid var(--linha);
   margin-top: 12px; padding-top: 10px;
   color: var(--grafite);
@@ -2437,7 +2437,14 @@ html.mapa-cheio, html.mapa-cheio body { overflow: hidden; }
 .confianca-link { font-size: 15px; color: var(--tinta-2); text-decoration: underline; text-underline-offset: 3px; }
 .confianca-card:hover .confianca-link { color: var(--tinta); }
 /* os logos são de tinta preta: faixa branca à direita, colada ao texto, para lerem bem no tema claro e no escuro */
-.confianca-logos { display: flex; align-items: center; gap: 22px; flex-shrink: 0; padding: 18px 28px; background: #fff; border-left: 2px solid var(--tinta); }
+.confianca-logos { display: flex; align-items: center; justify-content: space-between; gap: 22px; flex-shrink: 0; box-sizing: border-box; padding: 18px 28px; background: #fff; border-left: 2px solid var(--tinta); }
+@media (min-width: 901px) { .confianca-logos { width: var(--logos-w, auto); padding-left: 24px; padding-right: 24px; gap: 16px; } .confianca-logo img { height: 40px; } .confianca-logo:last-child img { height: 25px; } }
+/* tema escuro: nada de caixa branca. As logos viram "negativo" (fundo preto some no cartão com screen, o vermelho e o laranja voltam com hue-rotate) */
+@media screen {
+  :root[data-tema="escuro"] .confianca-logos { background: transparent; }
+  :root[data-tema="escuro"] .confianca-logo img { filter: invert(1) hue-rotate(180deg); mix-blend-mode: screen; }
+  :root[data-tema="escuro"] .confianca-card:hover { background: var(--elevado); }
+}
 .confianca-logo { display: flex; align-items: center; }
 .confianca-logo img { display: block; height: 46px; width: auto; }
 .confianca-logo:last-child img { height: 28px; }
@@ -2529,4 +2536,11 @@ html.chegando.com-quadro body::before { display: none; }
   .mapa-lote .mapa-tela-cheia, .mapa-lote.mapa-3d .mapa-tela-cheia { width: 40px; height: 40px; padding: 0; bottom: calc(var(--faixa-b, 98px) + 14px); }
   .mapa-lote.cheio .mapa-tela-cheia { width: 40px; padding: 0; bottom: 22px; right: 22px; }
   .mapa-tela-cheia span { display: none; }
+}
+
+/* Tema escuro: enquanto os ladrilhos do mapa não chegam, o que aparece por trás é SEMPRE o fundo escuro do mapa (nunca branco nem papel claro) */
+@media screen {
+  :root[data-tema="escuro"] .chegada-home .chegada-mapa,
+  :root[data-tema="escuro"] .mapa-lote .maplibregl-canvas-container,
+  :root[data-tema="escuro"] .mapa-lote .maplibregl-canvas { background-color: #141414; }
 }

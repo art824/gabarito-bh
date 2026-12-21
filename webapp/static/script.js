@@ -1350,3 +1350,23 @@
     if (tit) tit.insertAdjacentElement("afterend", btn); else cab.appendChild(btn);
   });
 })();
+
+/* Cartão do Campus Mobile (home): a divisa entre o texto e as logos fica na MESMA linha vertical da borda esquerda do mapa de BH
+   (o mapa muda de largura com a altura da janela, então a medida sai do navegador). Só quando a home tem duas colunas (> 900 px). */
+(function () {
+  var card = document.querySelector(".confianca-card"), mapa = document.querySelector(".hero .prancha-hero");
+  if (!card || !mapa) return;
+  var espera = 0;
+  function alinhar() {
+    cancelAnimationFrame(espera);
+    espera = requestAnimationFrame(function () {
+      if (window.innerWidth <= 900) { card.style.removeProperty("--logos-w"); return; }
+      var c = card.getBoundingClientRect(), m = mapa.getBoundingClientRect();
+      if (m.width > 0 && m.left > c.left + 200) card.style.setProperty("--logos-w", Math.round((c.right - m.left - (parseFloat(getComputedStyle(card).borderRightWidth) || 0)) * 10) / 10 + "px");
+    });
+  }
+  alinhar();
+  window.addEventListener("resize", alinhar);
+  window.addEventListener("load", alinhar);
+  if (window.ResizeObserver) new ResizeObserver(alinhar).observe(mapa);
+})();

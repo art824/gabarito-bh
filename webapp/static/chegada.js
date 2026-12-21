@@ -104,20 +104,37 @@
 
   /* antes de saber onde fica o lote: aproxima de BH em ritmo visível. Sabendo (rota /consulta/local, bem mais rápida que a
      ficha): vai direto ao lote e, se o servidor ainda não respondeu, continua se aproximando. */
+  /* o mapa nunca para: se a espera passa do previsto (servidor grátis acordando leva até 1 min), continua se aproximando bem devagar.
+     Cada movimento novo (ex.: a localização chegou) invalida a continuação antiga pelo número da "geração". */
+  var geracao = 0;
+  function seguir(g, ate) {
+    mapa.once("moveend", function () {
+      if (!ativa || g !== geracao) return;
+      var z = mapa.getZoom();
+      if (z >= ate) return;
+      mapa.easeTo({ zoom: Math.min(ate, z + 0.6), duration: 9000, easing: function (t) { return t; }, essential: true });
+      seguir(g, ate);
+    });
+  }
+
   function arrancar() {
     if (!ativa || !estiloPronto || !mapa) return;
     if (!correndo) mapa.resize();   // nasceu escondido: garante o desenho do tamanho da tela
+    var g = ++geracao;
     if (!alvo) {
-      if (correndo) return;
+      if (correndo && g > 1) { geracao--; return; }
       correndo = true;
       mapa.easeTo({ zoom: ZOOM_INICIAL + 2.2, duration: 6000, easing: function (t) { return t; }, essential: true });
+      seguir(g, 16.5);
       return;
     }
     correndo = true;
     var reta = function (t) { return t; };
     mapa.easeTo({ center: alvo, zoom: ZOOM_PERTO, duration: 11000, easing: function (t) { return t * (1.35 - 0.35 * t); }, essential: true });
     mapa.once("moveend", function () {
-      if (ativa) mapa.easeTo({ zoom: ZOOM_PERTO + 1.4, duration: 12000, easing: reta, essential: true });
+      if (!ativa || g !== geracao) return;
+      mapa.easeTo({ zoom: ZOOM_PERTO + 1.4, duration: 12000, easing: reta, essential: true });
+      seguir(g, 18);
     });
   }
 
@@ -221,5 +238,5 @@
     setTimeout(preparar, 150);
   }
 
-  window.GabaritoChegada = { comecar: comecar };
+  window.GabaritoChegada = { comecar: comecar, zoom: function () { return mapa ? mapa.getZoom() : null; } };
 })();
