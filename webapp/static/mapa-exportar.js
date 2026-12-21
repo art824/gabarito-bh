@@ -469,11 +469,12 @@
         return memo;
       });
     }
+    var EM_BREVE = true;
     var tempo = 0, versao = 0;
     function estimar() {
       clearTimeout(tempo);
       var vazio = !(estado.lote || estado.predios || estado.terreno);
-      baixar.disabled = vazio;
+      baixar.disabled = vazio || EM_BREVE;
       if (vazio) { tamEl.textContent = "Escolha ao menos um item."; return; }
       tamEl.textContent = "Calculando o tamanho…";
       var minha = ++versao;
@@ -535,7 +536,10 @@
       });
     });
 
+    /* Em teste: o popup abre e mostra as escolhas, mas o download fica bloqueado até a importação em SketchUp/CAD ficar correta. */
+    if (EM_BREVE) { baixar.disabled = true; baixar.textContent = "Download em breve"; }
     baixar.addEventListener("click", function () {
+      if (EM_BREVE) return;
       erroEl.hidden = true;
       baixar.disabled = true; baixar.textContent = "Preparando…";
       gerar().then(function (m) {
