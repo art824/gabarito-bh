@@ -64,20 +64,22 @@
     }
     return v;
   }
-  function decodificarPedaco(buf, z, x, y) {
-    var out = [], t = new Leitor(buf);
+  function decodificarPedaco(buf, z, x, y, quero) {      // quero: {tipo: 2 (linhas) ou 3 (polígonos), camada}; sem ele, polígonos de todas as camadas
+    var out = [], t = new Leitor(buf), tipoQ = quero ? quero.tipo : 3;
     while (!t.fim()) {
       var k = t.varint();
       if ((k >> 3) !== 3 || (k & 7) !== 2) { t.pular(k & 7); continue; }
-      var camada = new Leitor(t.bytes()), chaves = [], valores = [], feicoes = [], ext = 4096;
+      var camada = new Leitor(t.bytes()), chaves = [], valores = [], feicoes = [], ext = 4096, nomeC = "";
       while (!camada.fim()) {
         var kc = camada.varint(), c = kc >> 3, tp = kc & 7;
-        if (c === 2 && tp === 2) feicoes.push(camada.bytes());
+        if (c === 1 && tp === 2) nomeC = new TextDecoder().decode(camada.bytes());
+        else if (c === 2 && tp === 2) feicoes.push(camada.bytes());
         else if (c === 3 && tp === 2) chaves.push(new TextDecoder().decode(camada.bytes()));
         else if (c === 4 && tp === 2) valores.push(valorDe(camada.bytes()));
         else if (c === 5 && tp === 0) ext = camada.varint();
         else camada.pular(tp);
       }
+      if (quero && quero.camada && nomeC !== quero.camada) continue;
       feicoes.forEach(function (fb) {
         var f = new Leitor(fb), id = null, tags = [], tipo = 0, geo = [];
         while (!f.fim()) {
@@ -88,7 +90,7 @@
           else if (cf === 4 && tf === 2) { var g = new Leitor(f.bytes()); while (!g.fim()) geo.push(g.varint()); }
           else f.pular(tf);
         }
-        if (tipo !== 3) return;                              // só polígonos
+        if (tipo !== tipoQ) return;
         var props = {};
         for (var i = 0; i + 1 < tags.length; i += 2) props[chaves[tags[i]]] = valores[tags[i + 1]];
         // geometria: MoveTo/LineTo/ClosePath com deslocamentos em zigue-zague
@@ -151,7 +153,7 @@
   }
 
   /* ---------- malha: lista de grupos, cada um com vértices [x,y,z] e faces (3 ou 4 índices) ---------- */
-  function Malha() { this.v = []; this.f = []; }
+  function Malha() { this.v = []; this.f = []; this.ocul = {}; }
   Malha.prototype.ponto = function (x, y, z) { this.v.push([x, y, z]); return this.v.length - 1; };
   Malha.prototype.prisma = function (anel, h, z0) {        // anel em metros, qualquer sentido; z0 = chão
     z0 = z0 || 0;
@@ -171,32 +173,98 @@
     triangular(r).forEach(function (t) { this.f.push([ids[t[0]], ids[t[1]], ids[t[2]]]); }, this);
   };
 
+  /* rua: faixa de largura w seguindo a linha (em metros), cada ponto no chão pela função zf(x, y); só dentro do círculo (cx, cy, raio) */
+  Malha.prototype.fita = function (linha, w, zf, passo, c, raio) {
+    var pts = [], i, j;
+    for (i = 0; i + 1 < linha.length; i++) {
+      var a = linha[i], b = linha[i + 1], d = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(d / passo));
+      for (j = 0; j < n; j++) pts.push([a[0] + (b[0] - a[0]) * j / n, a[1] + (b[1] - a[1]) * j / n]);
+    }
+    pts.push(linha[linha.length - 1]);
+    var ant = null, m = this;
+    pts.forEach(function (p, k) {
+      if (Math.hypot(p[0] - c[0], p[1] - c[1]) > raio) { ant = null; return; }   // fora do círculo: não cria nada
+      var q = pts[Math.min(k + 1, pts.length - 1)], o = pts[Math.max(k - 1, 0)], tx = q[0] - o[0], ty = q[1] - o[1], l = Math.hypot(tx, ty) || 1;
+      var nx = -ty / l * w / 2, ny = tx / l * w / 2;
+      var L = [p[0] + nx, p[1] + ny], R = [p[0] - nx, p[1] - ny];
+      var par = { L: m.ponto(L[0], L[1], zf(L[0], L[1])), R: m.ponto(R[0], R[1], zf(R[0], R[1])) };
+      if (ant) {
+        m.f.push([ant.L, ant.R, par.R]); m.f.push([ant.L, par.R, par.L]);
+      }
+      ant = par;
+    });
+  };
+
   /* ---------- escritores ---------- */
+  function normaisSuaves(m) {                               // normal média por vértice: superfície lisa nos programas que a usam
+    var nv = m.v.map(function () { return [0, 0, 0]; });
+    m.f.forEach(function (f) {
+      var a = m.v[f[0]], b = m.v[f[1]], c = m.v[f[2]];
+      var ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+      var nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      f.forEach(function (i) { nv[i][0] += nx; nv[i][1] += ny; nv[i][2] += nz; });
+    });
+    return nv.map(function (n) { var l = Math.sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]) || 1; return [n[0] / l, n[1] / l, n[2] / l]; });
+  }
   function escreverOBJ(grupos, cabecalho) {
     var L = cabecalho.map(function (s) { return "# " + s; }), off = 0;
     grupos.forEach(function (g) {
       if (!g.malha.f.length) return;
+      var nv = g.suave ? normaisSuaves(g.malha) : null;
       L.push("o " + g.nome);
       g.malha.v.forEach(function (p) { L.push("v " + p[0].toFixed(3) + " " + p[1].toFixed(3) + " " + p[2].toFixed(3)); });
-      g.malha.f.forEach(function (f) { L.push("f " + f.map(function (i) { return i + 1 + off; }).join(" ")); });
+      if (nv) nv.forEach(function (n) { L.push("vn " + n[0].toFixed(3) + " " + n[1].toFixed(3) + " " + n[2].toFixed(3)); });
+      g.malha.f.forEach(function (f) { L.push("f " + f.map(function (i) { return (i + 1 + off) + (nv ? "//" + (i + 1 + off) : ""); }).join(" ")); });
       off += g.malha.v.length;
     });
     return L.join("\n") + "\n";
   }
+  /* DXF R12 com cabeçalho: $INSUNITS = 6 diz ao programa que a unidade é o metro (sem isso o SketchUp lê polegadas e tudo sai ~40 vezes menor) */
   function escreverDXF(grupos) {
-    var L = ["0", "SECTION", "2", "ENTITIES"];
+    var L = ["0", "SECTION", "2", "HEADER", "9", "$ACADVER", "1", "AC1009", "9", "$INSUNITS", "70", "6", "9", "$MEASUREMENT", "70", "1", "0", "ENDSEC",
+      "0", "SECTION", "2", "TABLES", "0", "TABLE", "2", "LAYER", "70", String(grupos.length)];
+    grupos.forEach(function (g) { L.push("0", "LAYER", "2", g.camada, "70", "0", "62", String(g.aci || 7), "6", "CONTINUOUS"); });
+    L.push("0", "ENDTAB", "0", "ENDSEC", "0", "SECTION", "2", "ENTITIES");
     grupos.forEach(function (g) {
-      g.malha.f.forEach(function (f) {
+      g.malha.f.forEach(function (f, fi) {
         var p = f.map(function (i) { return g.malha.v[i]; });
         if (p.length === 3) p.push(p[2]);                    // 3DFACE tem sempre 4 cantos
         L.push("0", "3DFACE", "8", g.camada);
         for (var k = 0; k < 4; k++) {
           L.push(String(10 + k), p[k][0].toFixed(3), String(20 + k), p[k][1].toFixed(3), String(30 + k), p[k][2].toFixed(3));
         }
+        var oc = g.malha.ocul && g.malha.ocul[fi];            // aresta diagonal da malha do terreno: marcada como invisível
+        if (oc) L.push("70", String(oc));
       });
     });
     L.push("0", "ENDSEC", "0", "EOF");
     return L.join("\n") + "\n";
+  }
+  /* Collada (.dae): guarda cores e a unidade (metro); é o que o SketchUp importa */
+  function escreverDAE(grupos, cabecalho) {
+    function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+    var ef = "", mt = "", ge = "", nos = "";
+    grupos.forEach(function (g) {
+      if (!g.malha.f.length) return;
+      var id = g.camada, m = g.malha, c = g.cor || [0.8, 0.8, 0.8];
+      ef += '<effect id="e_' + id + '"><profile_COMMON><technique sid="common"><lambert><diffuse><color>' + c.join(" ") + ' 1</color></diffuse></lambert></technique></profile_COMMON></effect>';
+      mt += '<material id="m_' + id + '" name="' + id + '"><instance_effect url="#e_' + id + '"/></material>';
+      var pos = [], tri = [];
+      m.v.forEach(function (p) { pos.push(p[0].toFixed(3), p[1].toFixed(3), p[2].toFixed(3)); });
+      m.f.forEach(function (f) { for (var k = 1; k + 1 < f.length; k++) tri.push(f[0], f[k], f[k + 1]); });
+      var nv = g.suave ? normaisSuaves(m) : null, norm = "";
+      if (nv) {
+        var na = []; nv.forEach(function (n) { na.push(n[0].toFixed(3), n[1].toFixed(3), n[2].toFixed(3)); });
+        norm = '<source id="g_' + id + '-nor"><float_array id="g_' + id + '-nor-a" count="' + na.length + '">' + na.join(" ") + '</float_array><technique_common><accessor source="#g_' + id + '-nor-a" count="' + nv.length + '" stride="3"><param name="X" type="float"/><param name="Y" type="float"/><param name="Z" type="float"/></accessor></technique_common></source>';
+      }
+      ge += '<geometry id="g_' + id + '" name="' + id + '"><mesh><source id="g_' + id + '-pos"><float_array id="g_' + id + '-pos-a" count="' + pos.length + '">' + pos.join(" ") + '</float_array><technique_common><accessor source="#g_' + id + '-pos-a" count="' + m.v.length + '" stride="3"><param name="X" type="float"/><param name="Y" type="float"/><param name="Z" type="float"/></accessor></technique_common></source>' + norm +
+        '<vertices id="g_' + id + '-v"><input semantic="POSITION" source="#g_' + id + '-pos"/></vertices><triangles material="mat" count="' + (tri.length / 3) + '"><input semantic="VERTEX" source="#g_' + id + '-v" offset="0"/>' +
+        (nv ? '<input semantic="NORMAL" source="#g_' + id + '-nor" offset="0"/>' : "") + '<p>' + tri.join(" ") + '</p></triangles></mesh></geometry>';
+      nos += '<node id="n_' + id + '" name="' + g.nome + '"><instance_geometry url="#g_' + id + '"><bind_material><technique_common><instance_material symbol="mat" target="#m_' + id + '"/></technique_common></bind_material></instance_geometry></node>';
+    });
+    return '<?xml version="1.0" encoding="UTF-8"?>\n<COLLADA xmlns="http://www.collada.org/2005/11/COLLADASchema" version="1.4.1">\n<asset><contributor><authoring_tool>Gabarito (gabaritoarq.com.br)</authoring_tool><comments>' +
+      esc(cabecalho.join(" | ")) + '</comments></contributor><unit name="meter" meter="1"/><up_axis>Z_UP</up_axis></asset>\n<library_effects>' + ef + '</library_effects>\n<library_materials>' + mt +
+      '</library_materials>\n<library_geometries>' + ge + '</library_geometries>\n<library_visual_scenes><visual_scene id="cena">' + nos + '</visual_scene></library_visual_scenes>\n<scene><instance_visual_scene url="#cena"/></scene>\n</COLLADA>\n';
   }
 
   /* ---------- terreno: quadrados de 1 km com a altitude em grade (scripts/gerar_terreno.py) ---------- */
@@ -240,9 +308,19 @@
       if (mx * mx + my * my > raio * raio) continue;
       var a = no(i, j), b = no(i + 1, j), c = no(i + 1, j + 1), d = no(i, j + 1);
       if (a < 0 || b < 0 || c < 0 || d < 0) continue;
-      m.f.push([a, b, c]); m.f.push([a, c, d]);
+      m.ocul[m.f.length] = 8; m.f.push([a, b, c]);          // a diagonal a-c não deve aparecer como aresta
+      m.ocul[m.f.length] = 1; m.f.push([a, c, d]);
     }
     return m;
+  }
+  // altitude exatamente sobre os triângulos da malha (a mesma divisão de malhaTerreno), para as ruas assentarem sem folga
+  function alturaNaMalha(alt, passo) {
+    return function (E, N) {
+      var x = E / passo, y = N / passo, i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j;
+      var za = alt(i * passo, j * passo), zb = alt((i + 1) * passo, j * passo), zc = alt((i + 1) * passo, (j + 1) * passo), zd = alt(i * passo, (j + 1) * passo);
+      if (za === null || zb === null || zc === null || zd === null) return alt(E, N);
+      return fx >= fy ? za + (zb - za) * fx + (zc - zb) * fy : za + (zc - zd) * fx + (zd - za) * fy;
+    };
   }
 
   /* ---------- montagem do entorno ---------- */
@@ -256,9 +334,9 @@
     if (cota === null) alt = null;
     var z0 = alt && !op.utmReal ? Math.round(cota * 10) / 10 : 0;
     function chao(x, y) { var z = alt(x + ox, y + oy); return (z === null ? cota : z) - z0; }
-    var gl = { nome: "lote", camada: "LOTE", malha: new Malha() };
-    var gp = { nome: "predio_do_lote", camada: "PREDIO_DO_LOTE", malha: new Malha() };
-    var ge = { nome: "predios_entorno", camada: "PREDIOS_ENTORNO", malha: new Malha() };
+    var gl = { nome: "lote", camada: "LOTE", malha: new Malha(), cor: [0.88, 0.64, 0.35], aci: 40 };
+    var gp = { nome: "predio_do_lote", camada: "PREDIO_DO_LOTE", malha: new Malha(), cor: [0.69, 0.25, 0.17], aci: 12 };
+    var ge = { nome: "predios_entorno", camada: "PREDIOS_ENTORNO", malha: new Malha(), cor: [0.79, 0.77, 0.74], aci: 252 };
     var R2 = op.raio * op.raio, vistos = {}, n = { lote: 0, entorno: 0, semAltura: 0 };
     if (op.lotePlaca) {
       var g = lote.geometry, aneis = g.type === "Polygon" ? [g.coordinates[0]] : g.coordinates.map(function (q) { return q[0]; });
@@ -292,11 +370,19 @@
       });
     }
     var grupos = [gl, gp, ge];
-    if (alt) grupos.push({ nome: "terreno", camada: "TERRENO", malha: malhaTerreno(alt, cu, op.raio, op.passo || 5, [ox, oy], z0) });
+    var passoT = op.passo || 5;
+    if (alt) grupos.push({ nome: "terreno", camada: "TERRENO", malha: malhaTerreno(alt, cu, op.raio, passoT, [ox, oy], z0), cor: [0.91, 0.88, 0.83], aci: 254, suave: true });
+    if (op.ruas && op.ruas.length) {
+      var tri = alt ? alturaNaMalha(alt, passoT) : null, gr = { nome: "ruas", camada: "RUAS", malha: new Malha(), cor: [0.07, 0.07, 0.07], aci: 250, suave: true };
+      var cl = [cu[0] - ox, cu[1] - oy];
+      var zr = alt ? function (x, y) { var z = tri(x + ox, y + oy); return (z === null ? cota : z) - z0 + 0.08; } : function () { return 0.03; };
+      op.ruas.forEach(function (r) { if (r.linha.length > 1) gr.malha.fita(r.linha.map(proj), r.l, zr, 4, cl, op.raio); });
+      grupos.push(gr); n.ruas = op.ruas.length;
+    }
     return { grupos: grupos, origem: [ox, oy], contagem: n, cota: cota, z0: z0 };
   }
 
-  var nucleo = { utm: utm, tileDe: tileDe, decodificarPedaco: decodificarPedaco, triangular: triangular, Malha: Malha, montar: montar, decodificarTerreno: decodificarTerreno, amostrador: amostrador, malhaTerreno: malhaTerreno, escreverOBJ: escreverOBJ, escreverDXF: escreverDXF, areaAssinada: areaAssinada };
+  var nucleo = { utm: utm, tileDe: tileDe, decodificarPedaco: decodificarPedaco, triangular: triangular, Malha: Malha, montar: montar, decodificarTerreno: decodificarTerreno, amostrador: amostrador, malhaTerreno: malhaTerreno, escreverOBJ: escreverOBJ, escreverDXF: escreverDXF, escreverDAE: escreverDAE, alturaNaMalha: alturaNaMalha, areaAssinada: areaAssinada };
   if (typeof module !== "undefined" && module.exports) { module.exports = nucleo; return; }
   window.GabaritoExportar = { nucleo: nucleo, abrir: abrir };
 
@@ -308,7 +394,7 @@
     var cx = ctx.centro[0], cy = ctx.centro[1];
     var dxf = document.getElementById("baixar-dxf-mapa");
     if (document.getElementById("baixar-3d-mapa")) return;
-    var estado = { raio: 300, lote: true, predios: true, terreno: false, passo: 5, formato: "obj", utmReal: false, aberto: false };
+    var estado = { raio: 300, lote: true, predios: true, terreno: false, ruas: true, passo: 5, formato: "dae", utmReal: false, aberto: false };
     var pctSem = meta && meta.por_fonte && meta.predios ? Math.round(100 * (meta.por_fonte["3"] || 0) / meta.predios) : 0;
     var RAIO_MAX = 500;
 
@@ -328,6 +414,7 @@
       '<fieldset><legend>O que baixar</legend>' +
       '<label class="exportar-chave"><input type="checkbox" data-k="lote" checked><span>Lote (contorno)</span></label>' +
       '<label class="exportar-chave"><input type="checkbox" data-k="predios" checked><span>Prédios do entorno</span></label>' +
+      '<label class="exportar-chave"><input type="checkbox" data-k="ruas" checked><span>Ruas (faixas pretas sobre o terreno)</span></label>' +
       '<label class="exportar-chave exportar-off" data-terreno><input type="checkbox" data-k="terreno" disabled><span>Terreno (malha 3D) <em hidden>indisponível aqui</em></span></label>' +
       '<div class="exportar-sub exportar-off" data-sub-terreno><span>Detalhe do terreno</span><div class="exportar-seg" data-g="passo"><button type="button" data-v="5" class="on" disabled>5 m (mais fiel)</button><button type="button" data-v="10" disabled>10 m (mais leve)</button></div></div></fieldset>' +
       '<p class="exportar-aviso">' + (pctSem ? pctSem + '% dos prédios da cidade não têm altura medida e saem com 2 andares. ' : '') +
@@ -336,27 +423,27 @@
       '<fieldset><legend>Raio em volta do lote</legend><div class="exportar-seg" data-g="raio">' +
       '<button type="button" data-v="150">150 m</button><button type="button" data-v="300" class="on">300 m</button><button type="button" data-v="500">500 m</button></div></fieldset>' +
       '<fieldset><legend>Formato <button type="button" class="exportar-ajuda">Qual escolher?</button></legend><div class="exportar-seg" data-g="formato">' +
-      '<button type="button" data-v="obj" class="on">OBJ</button><button type="button" data-v="dxf">DXF 3D</button></div></fieldset>' +
+      '<button type="button" data-v="dae" class="on">DAE (SketchUp)</button><button type="button" data-v="dxf">DXF 3D (CAD)</button><button type="button" data-v="obj">OBJ</button></div></fieldset>' +
       '<fieldset><legend>Coordenadas <button type="button" class="exportar-ajuda exportar-ajuda-coord">Qual escolher?</button></legend><div class="exportar-seg" data-g="coord">' +
       '<button type="button" data-v="local" class="on">Perto de zero</button><button type="button" data-v="utm">UTM real</button></div></fieldset>' +
       '<p class="exportar-nota" data-nota></p>' +
       '</div></div>' +
       '<div class="exportar-rodape">' +
-      '<p class="exportar-cred">Prédios: Overture Maps e OpenStreetMap; altura: Prefeitura de Belo Horizonte (BHMap, 2015). Terreno: curvas de nível da Prefeitura de Belo Horizonte / Prodabel (2015), CC BY.</p>' +
+      '<p class="exportar-cred">Prédios: Overture Maps e OpenStreetMap; altura: Prefeitura de Belo Horizonte (BHMap, 2015). Terreno: curvas de nível da Prefeitura de Belo Horizonte / Prodabel (2015), CC BY. Ruas: OpenStreetMap (ODbL), largura estimada pela classe da via.</p>' +
       '<p class="exportar-tam" data-tam aria-live="polite">Calculando o tamanho…</p>' +
       '<button type="button" class="exportar-baixar">Baixar</button><p class="exportar-erro" role="alert" hidden></p></div></div>' +
       '<div class="exportar-painel exportar-formatos" id="painel-formatos" role="dialog" aria-modal="true" aria-label="Qual formato escolher" hidden>' +
       '<div class="exportar-topo"><strong>Qual formato é melhor para você?</strong><button type="button" class="exportar-fechar" data-fecha-ajuda aria-label="Voltar">×</button></div>' +
-      '<div class="exportar-tabela-caixa"><table class="exportar-tabela"><thead><tr><th></th><th>OBJ</th><th>DXF 3D</th></tr></thead><tbody>' +
-      '<tr><th>Camadas</th><td>Não tem. Traz grupos separados (lote, prédio do lote, entorno e terreno)</td><td>Sim: LOTE, PREDIO_DO_LOTE, PREDIOS_ENTORNO e TERRENO</td></tr>' +
-      '<tr><th>Ligar e desligar partes</th><td>Como grupos ou objetos, conforme o programa</td><td>Pelo gerenciador de camadas</td></tr>' +
-      '<tr><th>Cores</th><td>Não guarda</td><td>Não guarda (tudo na cor padrão da camada)</td></tr>' +
-      '<tr><th>Bom para</th><td>SketchUp, Blender, Rhino e programas de modelagem 3D</td><td>AutoCAD, ArchiCAD, Revit, Rhino e programas de CAD</td></tr>' +
-      '<tr><th>Alinha com o DXF do lote</th><td>Sim, se escolher "UTM real"</td><td>Sim, se escolher "UTM real"</td></tr>' +
-      '<tr><th>Tamanho</th><td>Menor</td><td>Maior (cada face é escrita por extenso)</td></tr>' +
-      '<tr><th>Se aparecer deitado</th><td>Troque Y por Z ao importar</td><td>Não costuma acontecer</td></tr>' +
+      '<div class="exportar-tabela-caixa"><table class="exportar-tabela"><thead><tr><th></th><th>DAE</th><th>DXF 3D</th><th>OBJ</th></tr></thead><tbody>' +
+      '<tr><th>Abre no SketchUp Pro</th><td>Sim (Arquivo &gt; Importar)</td><td>Sim</td><td>Não: o arquivo nem aparece na lista de importação</td></tr>' +
+      '<tr><th>Cores</th><td>Sim: o prédio do lote em vermelho, o entorno em cinza, as ruas em preto</td><td>Sim, por camada</td><td>Não guarda</td></tr>' +
+      '<tr><th>Camadas</th><td>Cada parte vem como um grupo separado</td><td>Sim: LOTE, PREDIO_DO_LOTE, PREDIOS_ENTORNO, TERRENO e RUAS</td><td>Grupos separados, conforme o programa</td></tr>' +
+      '<tr><th>Bom para</th><td>SketchUp, Blender, Rhino e maquete 3D</td><td>AutoCAD, ArchiCAD, Revit, Rhino e CAD em geral</td><td>Blender e outros programas de modelagem</td></tr>' +
+      '<tr><th>Terreno liso</th><td>Traz a informação de superfície lisa; no SketchUp, selecione o terreno e use "Suavizar arestas"</td><td>As diagonais da malha vão marcadas como ocultas; depende do programa respeitar</td><td>Traz a informação de superfície lisa (Blender: "Shade Smooth")</td></tr>' +
+      '<tr><th>Alinha com o DXF do lote</th><td>Sim, se escolher "UTM real"</td><td>Sim, se escolher "UTM real"</td><td>Sim, se escolher "UTM real"</td></tr>' +
+      '<tr><th>Tamanho</th><td>Médio</td><td>Maior (cada face é escrita por extenso)</td><td>Menor</td></tr>' +
       '</tbody></table></div>' +
-      '<p class="exportar-aviso">Regra prática: vai trabalhar em CAD ou separar o que quer ver? Use DXF. Quer só um volume para modelar em cima? Use OBJ. Não testei os arquivos dentro de cada programa; a compatibilidade depende da versão.</p>' +
+      '<p class="exportar-aviso">Regra prática: vai para o SketchUp? Use DAE e, na janela de importação, confira se a unidade é Metros. Vai para CAD ou quer separar por camadas? Use DXF. Não testei os arquivos em todos os programas; a compatibilidade depende da versão.</p>' +
       '<button type="button" class="exportar-baixar" data-fecha-ajuda>Entendi</button></div>' +
       '<div class="exportar-painel exportar-formatos" id="painel-coord" role="dialog" aria-modal="true" aria-label="Qual coordenada escolher" hidden>' +
       '<div class="exportar-topo"><strong>Qual coordenada é melhor para você?</strong><button type="button" class="exportar-fechar" data-fecha-ajuda aria-label="Voltar">×</button></div>' +
@@ -416,6 +503,32 @@
       return carga;
     }
 
+    /* ruas: eixos das vias do OpenStreetMap (tiles do OpenFreeMap, o mesmo do mapa); largura estimada pela classe da via */
+    var LARG = { motorway: 14, trunk: 12, primary: 10, secondary: 9, tertiary: 8, minor: 6.5, service: 5, pedestrian: 4 };
+    var cargaR = null;
+    function ruasCarregar() {
+      if (cargaR) return cargaR;
+      cargaR = fetch("https://tiles.openfreemap.org/planet").then(function (r) { return r.ok ? r.json() : Promise.reject(new Error("tilejson " + r.status)); }).then(function (tj) {
+        var modelo = tj.tiles && tj.tiles[0], z = 14;
+        if (!modelo) throw new Error("sem tiles");
+        var kx = 111320 * Math.cos(cy * Math.PI / 180), ky = 110540;
+        var a = tileDe(cx - (RAIO_MAX + 40) / kx, cy + (RAIO_MAX + 40) / ky, z), b = tileDe(cx + (RAIO_MAX + 40) / kx, cy - (RAIO_MAX + 40) / ky, z), pedidos = [];
+        for (var x = a[0]; x <= b[0]; x++) for (var y = a[1]; y <= b[1]; y++) (function (x, y) {
+          pedidos.push(fetch(modelo.replace("{z}", z).replace("{x}", x).replace("{y}", y)).then(function (r) { return r.ok ? r.arrayBuffer() : null; })
+            .then(function (buf) { return buf ? decodificarPedaco(new Uint8Array(buf), z, x, y, { tipo: 2, camada: "transportation" }) : []; }));
+        })(x, y);
+        return Promise.all(pedidos);
+      }).then(function (l) {
+        var out = [];
+        [].concat.apply([], l).forEach(function (f) {
+          var w = LARG[f.props["class"]]; if (!w || f.props.brunnel === "tunnel") return;
+          f.aneis.forEach(function (linha) { out.push({ linha: linha, l: w }); });
+        });
+        return out;
+      }).catch(function () { return null; });                 // sem ruas: o arquivo sai sem elas e o aviso diz isso
+      return cargaR;
+    }
+
     /* terreno: liga a chave só se o servidor tiver os dados */
     var metaT = null, cargaT = {};
     var chaveT = painel.querySelector("[data-terreno]"), subT = painel.querySelector("[data-sub-terreno]"), caixaT = chaveT.querySelector("input");
@@ -450,10 +563,10 @@
     /* monta o arquivo da escolha atual; o mesmo texto serve para estimar o tamanho e para baixar */
     var memo = { chave: "", texto: "", n: null };
     function gerar() {
-      var chave = [estado.raio, estado.lote, estado.predios, estado.terreno, estado.passo, estado.formato, estado.utmReal].join("|");
+      var chave = [estado.raio, estado.lote, estado.predios, estado.terreno, estado.ruas, estado.passo, estado.formato, estado.utmReal].join("|");
       if (memo.chave === chave) return Promise.resolve(memo);
-      return Promise.all([estado.predios ? carregar() : [], estado.terreno ? terreno() : null]).then(function (dados) {
-        var r = montar(dados[0], lote, cod, [cx, cy], { raio: estado.raio, lotePlaca: estado.lote, predios: estado.predios, utmReal: estado.utmReal, alt: dados[1], passo: estado.passo });
+      return Promise.all([estado.predios ? carregar() : [], estado.terreno ? terreno() : null, estado.ruas ? ruasCarregar() : []]).then(function (dados) {
+        var r = montar(dados[0], lote, cod, [cx, cy], { raio: estado.raio, lotePlaca: estado.lote, predios: estado.predios, utmReal: estado.utmReal, alt: dados[1], passo: estado.passo, ruas: dados[2] });
         if (estado.terreno && r.cota === null) throw new Error("sem dado de terreno neste ponto; desmarque Terreno");
         var cab = [
           "Gabarito (gabaritoarq.com.br): entorno 3D do lote, raio de " + estado.raio + " m",
@@ -464,7 +577,8 @@
         ];
         if (estado.terreno) cab.push("Terreno: malha de " + estado.passo + " m a partir das curvas de nível de 1 m da Prefeitura de Belo Horizonte / Prodabel (2015), CC BY. Não substitui levantamento topográfico.",
           estado.utmReal ? "Z = altitude em metros" : "Z = 0 na cota do lote; some " + r.z0 + " m para a altitude");
-        var texto = estado.formato === "dxf" ? escreverDXF(r.grupos) : escreverOBJ(r.grupos, cab);
+        if (estado.ruas) cab.push(dados[2] ? "Ruas: eixos do OpenStreetMap (via OpenFreeMap, ODbL); a largura é estimada pela classe da via, não é o alinhamento oficial." : "Ruas: não consegui baixar agora; arquivo sem ruas.");
+        var texto = estado.formato === "dxf" ? escreverDXF(r.grupos) : estado.formato === "dae" ? escreverDAE(r.grupos, cab) : escreverOBJ(r.grupos, cab);
         memo = { chave: chave, texto: texto, n: r.contagem, bytes: new Blob([texto]).size };
         return memo;
       });
@@ -473,7 +587,7 @@
     var tempo = 0, versao = 0;
     function estimar() {
       clearTimeout(tempo);
-      var vazio = !(estado.lote || estado.predios || estado.terreno);
+      var vazio = !(estado.lote || estado.predios || estado.terreno || estado.ruas);
       baixar.disabled = vazio || EM_BREVE;
       if (vazio) { tamEl.textContent = "Escolha ao menos um item."; return; }
       tamEl.textContent = "Calculando o tamanho…";
@@ -484,6 +598,7 @@
           var partes = [];
           if (estado.predios) partes.push((m.n.lote + m.n.entorno) + " prédios");
           if (estado.terreno) partes.push("terreno");
+          if (estado.ruas) partes.push(m.n.ruas ? "ruas" : "sem ruas");
           tamEl.textContent = "Arquivo estimado: " + tamanho(m.bytes) + (partes.length ? " (" + partes.join(", ") + ")" : "");
         }).catch(function () { if (minha === versao) tamEl.textContent = "Não consegui estimar o tamanho."; });
       }, 120);
