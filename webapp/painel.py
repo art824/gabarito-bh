@@ -15,6 +15,7 @@ Liga sozinho no Render (variável RENDER, que o próprio Render define). Local: 
 A gravação é em segundo plano: se o banco cair, o site não sente.
 """
 import hashlib
+import hmac
 import json
 import os
 import queue
@@ -88,6 +89,10 @@ def _ip():
 
 def _visitante() -> str:
     dia = datetime.now(BRT).strftime("%Y-%m-%d")
+    fixo = os.environ.get("PAINEL_SAL")
+    if fixo:  # sal secreto do Render + dia: o mesmo código o dia todo, mesmo se o servidor dormir e acordar
+        return hmac.new((fixo + "|" + dia).encode(), (_ip() + "|" + request.headers.get("User-Agent", "")).encode(),
+                        hashlib.sha256).hexdigest()[:12]
     with _trava:
         if _sal["dia"] != dia:
             _sal["dia"], _sal["valor"] = dia, secrets.token_bytes(16)
