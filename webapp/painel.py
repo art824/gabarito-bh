@@ -193,6 +193,25 @@ def _garantir_escritor() -> None:
         _estado["iniciado_pid"] = os.getpid()
 
 
+def _depois_do_fork() -> None:
+    """Na cópia do processo, fila e travas herdadas podem vir presas por threads que não existem mais: recria."""
+    global _fila, _trava
+    antigos = []
+    try:
+        while True:
+            antigos.append(_fila.get_nowait())
+    except Exception:
+        pass
+    _fila, _trava = queue.Queue(maxsize=3000), threading.Lock()
+    for r in antigos[-3000:]:
+        _fila.put_nowait(r)
+    _escritor_thread["t"] = None
+
+
+if hasattr(os, "register_at_fork"):
+    os.register_at_fork(after_in_child=_depois_do_fork)
+
+
 def registrar_evento(tipo: str, **campos) -> None:
     ua = request.headers.get("User-Agent", "")
     registro = {
