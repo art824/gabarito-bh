@@ -719,6 +719,13 @@
       /* nome da via — único texto de contexto que fica no desenho, além
          da área do lote */
       var nomesVia = [];
+      /* celular: o desenho (400 de largura) encolhe para ~330 px e a letra caía para 7-8 px. Os textos sobem até
+         ficarem com ~10,5 px na tela (no PC, k = 1: nada muda) */
+      var kTxt = 1;
+      try {
+        var largSvg = gCotas.ownerSVGElement.getBoundingClientRect().width;
+        if (largSvg > 0) kTxt = Math.max(1, Math.min(1.45, 10.5 / (9.5 * largSvg / 400)));
+      } catch (e) { kTxt = 1; }
       (base.testadas || []).forEach(function (t) {
         if (!t.rua) return;
         var meio = pontoMedioArestas(base.contorno, t.indices_arestas, n);
@@ -730,7 +737,7 @@
         var alvoVia = pontoNaDirecao(ancora, dirFora, 22);
         var nomeVia = svgEl("text", {
           x: alvoVia[0], y: alvoVia[1], "text-anchor": "middle",
-          "font-family": "IBM Plex Mono, monospace", "font-size": "9.5", "font-weight": "600",
+          "font-family": "IBM Plex Mono, monospace", "font-size": String(9.5 * kTxt), "font-weight": "600",
           fill: "#14202C", stroke: "#FBF8F0", "stroke-width": "3", "paint-order": "stroke",
         });
         nomeVia.textContent = (t.classificacao ? _rotuloClasseVia(t.classificacao) + " · " : "") + t.rua;
@@ -740,7 +747,7 @@
 
       /* área: caixa de destaque grande, posição fixa (canto sup. esquerdo,
          como na imagem de referência) */
-      var gArea = svgEl("g", { class: "area-caixa", transform: "translate(16 " + (topo + 12) + ")" });
+      var gArea = svgEl("g", { class: "area-caixa", transform: "translate(16 " + (topo + 12) + ")" + (kTxt > 1 ? " scale(" + kTxt.toFixed(3) + ")" : "") });
       gArea.appendChild(svgEl("rect", { width: 112, height: 42 }));
       var rot = svgEl("text", {
         class: "area-rotulo", x: 56, y: 14, "text-anchor": "middle",
@@ -761,7 +768,7 @@
          largura do desenho, desce para baixo dela. */
       try {
         var svgDes = gCotas.ownerSVGElement, vb = svgDes && svgDes.viewBox && svgDes.viewBox.baseVal;
-        var cx1 = 12, cy1 = topo + 8, cx2 = 132, cy2 = topo + 58;
+        var cx1 = 12, cy1 = topo + 8, cx2 = 16 + 112 * kTxt + 4, cy2 = topo + 12 + 42 * kTxt + 4;
         nomesVia.forEach(function (el) {
           var b = el.getBBox();
           if (b.x + b.width < cx1 || b.x > cx2 || b.y + b.height < cy1 || b.y > cy2) return;
