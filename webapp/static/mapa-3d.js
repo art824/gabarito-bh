@@ -41,6 +41,7 @@
     var celular = window.matchMedia("(pointer: coarse)").matches || window.innerWidth <= 780;
     // decisão do dono (igual ao botão de tema): anima mesmo com "reduzir movimento" ligado no sistema.
     // O giro continua parando sozinho ao primeiro toque, roda ou tecla.
+    var raioDegrade = celular ? 220 : RAIO_DEGRADE_M;   // celular: menos camadas de vizinhos para desenhar
     var semAnimacao = false;
     var t0 = performance.now();
     var iniciado = false, morto = false, parado = false, visivel = true, quadro = 0, chave = null, meta = null;
@@ -108,7 +109,7 @@
       var grade = {}, camada = {}, G = FOLGA_CAMADA_M;
       Object.keys(todos).forEach(function (id) {
         todos[id].forEach(function (p) {
-          if (p[0] * p[0] + p[1] * p[1] > RAIO_DEGRADE_M * RAIO_DEGRADE_M) return;
+          if (p[0] * p[0] + p[1] * p[1] > raioDegrade * raioDegrade) return;
           var k = Math.floor(p[0] / G) + "," + Math.floor(p[1] / G);
           (grade[k] = grade[k] || {})[id] = true;
         });

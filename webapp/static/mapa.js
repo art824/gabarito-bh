@@ -463,7 +463,7 @@
         touchZoomRotate: false, doubleClickZoom: false, boxZoom: false, keyboard: false,
         touchPitch: false, pitchWithRotate: false,
         maxZoom: 19.5, minZoom: chegando ? 9 : 13,
-        pixelRatio: Math.min(window.devicePixelRatio || 1, 2)   // celular 3x: bem menos pixels com os prédios 3D, sem perda visível
+        pixelRatio: Math.min(window.devicePixelRatio || 1, toque ? 1.5 : 2)   // celular 2-3x: bem menos pixels com os prédios 3D (no toque 1,5), sem perda visível; PC segue até 2
       });
     } catch (e) { return desistir("WebGL indisponível"); }
     if (chegando) {
