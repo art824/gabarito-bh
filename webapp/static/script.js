@@ -726,6 +726,7 @@
         var largSvg = gCotas.ownerSVGElement.getBoundingClientRect().width;
         if (largSvg > 0) kTxt = Math.max(1, Math.min(1.45, 10.5 / (9.5 * largSvg / 400)));
       } catch (e) { kTxt = 1; }
+      var kArea = Math.min(kTxt, 1.25);   // a caixa da área cresce menos: maior que isso cobria o canto do lote
       (base.testadas || []).forEach(function (t) {
         if (!t.rua) return;
         var meio = pontoMedioArestas(base.contorno, t.indices_arestas, n);
@@ -747,7 +748,7 @@
 
       /* área: caixa de destaque grande, posição fixa (canto sup. esquerdo,
          como na imagem de referência) */
-      var gArea = svgEl("g", { class: "area-caixa", transform: "translate(16 " + (topo + 12) + ")" + (kTxt > 1 ? " scale(" + kTxt.toFixed(3) + ")" : "") });
+      var gArea = svgEl("g", { class: "area-caixa", transform: "translate(16 " + (topo + 12) + ")" + (kArea > 1 ? " scale(" + kArea.toFixed(3) + ")" : "") });
       gArea.appendChild(svgEl("rect", { width: 112, height: 42 }));
       var rot = svgEl("text", {
         class: "area-rotulo", x: 56, y: 14, "text-anchor": "middle",
@@ -768,7 +769,7 @@
          largura do desenho, desce para baixo dela. */
       try {
         var svgDes = gCotas.ownerSVGElement, vb = svgDes && svgDes.viewBox && svgDes.viewBox.baseVal;
-        var cx1 = 12, cy1 = topo + 8, cx2 = 16 + 112 * kTxt + 4, cy2 = topo + 12 + 42 * kTxt + 4;
+        var cx1 = 12, cy1 = topo + 8, cx2 = 16 + 112 * kArea + 4, cy2 = topo + 12 + 42 * kArea + 4;
         nomesVia.forEach(function (el) {
           var b = el.getBBox();
           if (b.x + b.width < cx1 || b.x > cx2 || b.y + b.height < cy1 || b.y > cy2) return;

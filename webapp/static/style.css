@@ -1994,7 +1994,7 @@ html.dialog-aberto, html.janela-aberta { overflow: hidden; }
   .cel-3, .cel-4, .cel-ant, .cel-full { grid-column: 1 / -1; }
   .cel .v { overflow-wrap: anywhere; }
   .cel .v.vnum { font-size: 19px; }
-  .cel .k { font-size: 9px; }
+  .cel .k { font-size: 11px; }   /* era 9 px: ilegível no celular; o valor (.v) e o resto da ficha não mudam */
   .ficha-rodape { font-size: 10px; }
 }
 @media (max-width: 640px) {
@@ -2605,4 +2605,31 @@ html.chegando.com-quadro body::before { display: none; }
   :root[data-tema="escuro"] .chegada-home .chegada-mapa,
   :root[data-tema="escuro"] .mapa-lote .maplibregl-canvas-container,
   :root[data-tema="escuro"] .mapa-lote .maplibregl-canvas { background-color: #141414; }
+}
+
+/* ---- toque: alvos de pelo menos 44 px sem mudar o desenho ----
+   A área de toque cresce por uma película invisível (::after) em volta do botão; o que se vê fica igual. */
+@media (pointer: coarse) {
+  .info-btn { position: relative; }
+  .info-btn::after, .report-btn::after, .info-popover-fechar::after, .doacao-fechar::after {
+    content: ""; position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; transform: translate(-50%, -50%);
+  }
+  .chip-info { min-height: 44px; }
+  /* links do rodapé ("Reportar um erro", "Apoiar"...): a letra segue pequena, a área de toque tem 44 px de altura */
+  .legal a, .legal .link-btn { position: relative; }
+  .legal a::after, .legal .link-btn::after { content: ""; position: absolute; left: -3px; right: -3px; top: 50%; height: 44px; transform: translateY(-50%); }
+  .modo { min-height: 44px; }
+  .mapa-lote .maplibregl-ctrl-group button { width: 44px; height: 44px; }
+  .mapa-lote .maplibregl-ctrl-group button .maplibregl-ctrl-icon { background-size: 26px; }
+}
+
+/* ---- celular com ficha aberta: a busca do topo fica compacta (campo e botão na mesma linha, sem a dica),
+   para o mapa aparecer logo abaixo. Na página vazia ela segue como está. ---- */
+@media (max-width: 640px) {
+  .consulta-topo.com-ficha .caixa-busca { padding: 12px; }
+  .consulta-topo.com-ficha .caixa-busca form { flex-direction: row; }
+  .consulta-topo.com-ficha .caixa-busca input[type="text"] { min-width: 0; padding: 11px 12px; border-right: none; border-bottom: 2px solid var(--tinta); }
+  .consulta-topo.com-ficha .caixa-busca .botao { flex: none; padding-left: 14px; padding-right: 14px; }
+  .consulta-topo.com-ficha .caixa-busca .dica { display: none; }
+  .consulta-topo.com-ficha .modo { padding: 8px 12px; font-size: 10.5px; }
 }
