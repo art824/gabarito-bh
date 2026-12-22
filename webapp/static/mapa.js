@@ -369,21 +369,47 @@
     html.classList.add("chegada-sobe");
     el.classList.add("chegada-fim");
     html.classList.remove("chegando");
+    // o 3D espera este aviso: começa a inclinar 0,5 s depois da ficha começar a subir (ou depois de a câmera chegar ao lote)
+    var avisou = false;
+    var avisar3D = function () { if (avisou) return; avisou = true; document.dispatchEvent(new Event("gabarito-veu-fora")); };
     if (map) {
       try { map.stop(); } catch (e) {}
       map.resize();
-      // chegou por teto de tempo, no meio da descida: vai direto ao enquadramento final
-      if (!alvoC && loteC) {
-        alvoC = calcularAlvo(map, loteC, f.t, f.b);
-        map.jumpTo({ center: alvoC.centro, zoom: alvoC.zd, padding: { top: f.t, bottom: f.b, left: 0, right: 0 } });
-      }
       map.setPadding({ top: f.t, bottom: f.b, left: 0, right: 0 });
-      if (alvoC && dadosC) { map.setMinZoom(alvoC.zd); posEnquadramento(map, dadosC, alvoC.zd); }
+      /* Sempre termina com o lote enquadrado. A descida pode ter sido cortada no meio (teto de tempo, aba trocada durante
+         a descida: o navegador congela a animação e o mapa ficava parado no Centro). Longe do alvo: vai até ele devagar,
+         e só então trava o zoom mínimo (travar antes daria um salto) e solta o 3D. */
+      if (loteC) {
+        if (!alvoC) alvoC = calcularAlvo(map, loteC, f.t, f.b);
+        var travou = false;
+        var travar = function () {
+          if (travou) return;
+          if (map.isMoving()) return void map.once("moveend", travar);   // travar o zoom com a câmera andando daria um salto
+          travou = true;
+          if (dadosC) { map.setMinZoom(alvoC.zd); posEnquadramento(map, dadosC, alvoC.zd); }
+          avisar3D();
+        };
+        var pa = map.project(alvoC.centro), pc = map.project(map.getCenter());
+        var longe = Math.hypot(pa.x - pc.x, pa.y - pc.y) > 8 || Math.abs(map.getZoom() - alvoC.zd) > 0.15 || Math.abs(map.getBearing()) > 1;
+        if (longe) {
+          var ir = function () {
+            map.easeTo({ center: alvoC.centro, zoom: alvoC.zd, bearing: 0, duration: 1200, essential: true });
+            map.once("moveend", travar);
+            setTimeout(travar, 2600);
+          };
+          // aba escondida: a animação esperaria congelada e terminaria num salto ao voltar; espera a pessoa voltar
+          if (document.visibilityState === "hidden") {
+            var aoVoltar = function () {
+              if (document.visibilityState === "hidden") return;
+              document.removeEventListener("visibilitychange", aoVoltar); ir();
+            };
+            document.addEventListener("visibilitychange", aoVoltar);
+          } else ir();
+        } else travar();
+      } else avisar3D();
       telaCheia(map);
-    }
+    } else avisar3D();
     setTimeout(function () { html.classList.remove("chegada-sobe"); el.classList.remove("chegada-fim"); }, 1500);
-    // o 3D espera este aviso: começa a inclinar 0,5 s depois da ficha começar a subir
-    document.dispatchEvent(new Event("gabarito-veu-fora"));
     try {
       if (typeof window.gtag === "function") window.gtag("event", "chegada_lote", { ms: Math.round(performance.now() - t0Chegada) });
     } catch (e) { /* analytics é opcional */ }

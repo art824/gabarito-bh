@@ -306,6 +306,14 @@
       var feito = false;
       function ir() {
         if (feito) return;
+        // aba escondida: a inclinação ficaria congelada e terminaria num salto ao voltar; começa quando a pessoa voltar
+        if (document.visibilityState === "hidden") {
+          var voltou = function () {
+            if (document.visibilityState === "hidden") return;
+            document.removeEventListener("visibilitychange", voltou); ir();
+          };
+          return void document.addEventListener("visibilitychange", voltou);
+        }
         feito = true;
         document.removeEventListener("gabarito-veu-fora", ir);
         setTimeout(function () { if (!morto) fazer(); }, PAUSA_ANTES_MS);
@@ -363,7 +371,12 @@
       if (semAnimacao) return map.jumpTo({ pitch: alvo });
       map.once("moveend", function () {
         if (morto) return;
-        if (map.getPitch() < alvo - 1) setTimeout(inclinar, 50);
+        if (map.getPitch() < alvo - 1) setTimeout(function retomar() {
+          // outro movimento cortou a inclinação (ex.: a câmera ainda indo ao lote): espera ele acabar, sem interromper
+          if (morto) return;
+          if (map.isMoving()) return void map.once("moveend", function () { setTimeout(retomar, 50); });
+          inclinar();
+        }, 50);
         else { podeGirar = true; girar(); }
       });
       // essential: sem isso o MapLibre zera a duração quando o sistema pede "reduzir movimento"

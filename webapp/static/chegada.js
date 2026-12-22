@@ -80,9 +80,20 @@
       if (mapa && correndo && estiloPronto) {
         /* o quadro é só uma foto de passagem: encolhida (bem mais rápida de gerar que a tela cheia de um celular de 3x), para o clique não travar */
         var tela = mapa.getCanvas(), esc = Math.min(1, 640 / tela.width), mini = document.createElement("canvas");
-        mini.width = Math.max(1, Math.round(tela.width * esc)); mini.height = Math.max(1, Math.round(tela.height * esc));
-        mini.getContext("2d").drawImage(tela, 0, 0, mini.width, mini.height);
-        sessionStorage.setItem("gab-quadro", mini.toDataURL("image/jpeg", 0.75));
+        /* o canvas do mapa (WebGL) pode estar vazio no instante do clique: transparente vira PRETO no JPEG (o quadro preto
+           que aparecia na passagem). Confere numa amostra 8x8 se há algo desenhado; vazio = não guarda (entra o esboço). */
+        var prova = document.createElement("canvas"); prova.width = prova.height = 8;
+        var pc = prova.getContext("2d"); pc.drawImage(tela, 0, 0, 8, 8);
+        var px = pc.getImageData(0, 0, 8, 8).data, desenhou = false;
+        for (var i = 3; i < px.length; i += 4) if (px[i] > 0) { desenhou = true; break; }
+        if (desenhou) {
+          mini.width = Math.max(1, Math.round(tela.width * esc)); mini.height = Math.max(1, Math.round(tela.height * esc));
+          var ctx = mini.getContext("2d");
+          ctx.fillStyle = escuro() ? "#141414" : "#F2EDE0";   // o fundo do tema por baixo: o que for transparente não sai preto
+          ctx.fillRect(0, 0, mini.width, mini.height);
+          ctx.drawImage(tela, 0, 0, mini.width, mini.height);
+          sessionStorage.setItem("gab-quadro", mini.toDataURL("image/jpeg", 0.75));
+        }
       }
     } catch (e) { /* sem o quadro, aparece o esboço */ }
   }
