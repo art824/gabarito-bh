@@ -377,6 +377,8 @@
       var ini = null, GRAUS_POR_PX = 0.4;
       el.addEventListener("pointerdown", function (e) {
         if (!podeGirar || morto || (e.pointerType === "mouse" && e.button !== 0)) return;
+        if (el.classList.contains("cheio")) return;   // tela cheia: os gestos do próprio mapa (arrastar, pinçar, girar) mandam
+
         if (e.target.closest && e.target.closest("button, a, .maplibregl-ctrl, .exportar-fundo")) return;
         ini = { x: e.clientX, y: e.clientY, b: map.getBearing(), id: e.pointerId, ativo: false };
       });

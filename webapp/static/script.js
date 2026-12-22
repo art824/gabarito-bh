@@ -25,6 +25,35 @@
     if (typeof window.gtag === "function") window.gtag("event", evento, params || {});
   }
 
+  /* Janelas por cima da página (tela cheia do mapa, CAD, entorno 3D, reportar): enquanto há uma aberta, a página atrás
+     não rola (html.janela-aberta) e o botão "voltar" do celular fecha a janela em vez de sair da ficha (uma entrada no
+     histórico por janela). Quem fecha pelo ✕, Esc ou fundo chama fechou(): a entrada sai do histórico sem fechar nada a mais. */
+  (function () {
+    var pilha = [], ignorar = 0, raiz = document.documentElement;
+    function travar() { raiz.classList.toggle("janela-aberta", pilha.some(function (j) { return !j.semTrava; })); }
+    window.GabaritoJanela = {
+      abrir: function (fechar, op) {
+        var j = { id: "j" + Date.now() + Math.random().toString(36).slice(2, 6), fechar: fechar, semTrava: !!(op && op.semTrava) };
+        pilha.push(j); travar();
+        try { history.pushState({ gabJanela: j.id }, ""); j.noHistorico = true; } catch (e) {}
+        return j;
+      },
+      fechou: function (j) {
+        var i = pilha.indexOf(j);
+        if (i < 0) return;
+        pilha.splice(i, 1); travar();
+        if (j.noHistorico && history.state && history.state.gabJanela === j.id) { ignorar++; try { history.back(); } catch (e) { ignorar--; } }
+      }
+    };
+    window.addEventListener("popstate", function () {
+      if (ignorar > 0) { ignorar--; return; }
+      var j = pilha.pop();
+      if (!j) return;
+      travar();
+      try { j.fechar(); } catch (e) {}
+    });
+  })();
+
   /* ficha carregada = uma consulta bem-sucedida foi exibida */
   /* Parâmetros anônimos da ficha: zona e bairro oficial (nunca o endereço), e se o CINDACTA / o desenho
      ficaram indisponíveis. Lê o #ficha-meta (consulta.html). Alimenta as dimensões do GA4. */

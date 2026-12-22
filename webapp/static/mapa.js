@@ -570,8 +570,8 @@
     var bt = document.createElement("button");
     bt.type = "button"; bt.className = "mapa-tela-cheia";
     var ICONE_ENTRAR = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-    var ICONE_SAIR = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-    function rotulo(cheio) { bt.innerHTML = (cheio ? ICONE_SAIR : ICONE_ENTRAR) + "<span>" + (cheio ? "Sair da tela cheia" : "Tela cheia") + "</span>";
+    var ICONE_SAIR = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>';
+    function rotulo(cheio) { bt.innerHTML = (cheio ? ICONE_SAIR : ICONE_ENTRAR) + "<span>" + (cheio ? "Sair" : "Tela cheia") + "</span>";
       bt.setAttribute("aria-label", cheio ? "Sair da tela cheia" : "Tela cheia"); }
     rotulo(false);
     el.appendChild(bt);
@@ -581,26 +581,62 @@
       rotulado.className = "mapa-endereco"; rotulado.textContent = end;
       el.appendChild(rotulado);
     }
-    var cheio = false, ocupado = false, rolou = 0;
-    function alternar() {
+    var cheio = false, ocupado = false, rolou = 0, camera = null, janela = null, dicaMostrada = false;
+    /* em tela cheia o mapa vira mapa de verdade: arrastar, pinçar, girar e inclinar. Fora dela volta a ficar parado
+       (a página rola por cima, decisão do dono). */
+    var GESTOS = ["dragPan", "touchZoomRotate", "touchPitch", "dragRotate", "scrollZoom", "doubleClickZoom"];
+    function gestos(on) { GESTOS.forEach(function (g) { try { map[g][on ? "enable" : "disable"](); } catch (e) {} }); }
+    var toque = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+    function dica() {
+      if (dicaMostrada) return;
+      dicaMostrada = true;
+      try { if (sessionStorage.getItem("gab-dica-gestos")) return; sessionStorage.setItem("gab-dica-gestos", "1"); } catch (e) {}
+      var d = document.createElement("div");
+      d.className = "mapa-dica"; d.setAttribute("role", "status");
+      d.textContent = toque ? "Arraste para mover · pince para aproximar e girar · dois dedos para cima ou para baixo para inclinar"
+        : "Arraste para mover · roda do mouse para aproximar · botão direito para girar e inclinar";
+      el.appendChild(d);
+      var tirar = function () {
+        if (!d.parentNode) return;
+        d.classList.remove("visivel");
+        setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, 500);
+        el.removeEventListener("pointerdown", tirar);
+      };
+      requestAnimationFrame(function () { requestAnimationFrame(function () { d.classList.add("visivel"); }); });
+      setTimeout(tirar, 5000);
+      el.addEventListener("pointerdown", tirar);
+    }
+    function alternar(peloHistorico) {
       if (ocupado) return;
       ocupado = true;
+      // saiu pelo botão, Esc ou "voltar": tira a entrada que pusemos no histórico (o "voltar" do Android fecha a tela cheia)
+      if (cheio && janela && window.GabaritoJanela && peloHistorico !== true) window.GabaritoJanela.fechou(janela);
+      if (cheio) janela = null;
       el.classList.add("trocando");                 // esmaece, troca e volta: nada de salto
       setTimeout(function () {
         cheio = !cheio;
-        if (cheio) rolou = window.pageYOffset;
+        if (cheio) {
+          rolou = window.pageYOffset;
+          var c = map.getCenter();
+          camera = { center: [c.lng, c.lat], zoom: map.getZoom(), pitch: map.getPitch() };
+          if (window.GabaritoJanela) janela = window.GabaritoJanela.abrir(function () { if (cheio) { ocupado = false; alternar(true); } }, { semTrava: true });
+        }
         document.documentElement.classList.toggle("mapa-cheio", cheio);
         el.classList.toggle("cheio", cheio);
         rotulo(cheio);
-        if (cheio) { map.scrollZoom.enable(); } else { map.scrollZoom.disable(); window.scrollTo(0, rolou); }
+        gestos(cheio);
+        if (!cheio) window.scrollTo(0, rolou);
         map.resize();
         var f = faixa();
         map.setPadding(cheio ? { top: 0, bottom: 0, left: 0, right: 0 } : { top: f.t, bottom: f.b, left: 0, right: 0 });
         el.classList.remove("trocando");
+        // de volta ao lugar: a câmera volta devagar ao enquadramento de antes (o giro do 3D segue de onde estiver)
+        if (!cheio && camera) map.easeTo({ center: camera.center, zoom: camera.zoom, pitch: camera.pitch, duration: 1100, essential: true });
+        if (cheio) dica();
         setTimeout(function () { ocupado = false; }, 350);
       }, 260);
     }
-    bt.addEventListener("click", alternar);
+    bt.addEventListener("click", function () { alternar(); });
     document.addEventListener("keydown", function (e) { if (e.key === "Escape" && cheio) alternar(); });
   }
 
