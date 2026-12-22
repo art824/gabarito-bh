@@ -992,12 +992,22 @@
   if (btnLink) {
     var permalink = btnLink.getAttribute("data-permalink");
     try { history.replaceState(null, "", permalink); } catch (e) {}
+    if (navigator.share && window.matchMedia && window.matchMedia("(pointer: coarse)").matches) btnLink.textContent = "Compartilhar esta ficha";
     btnLink.addEventListener("click", function () {
       var url = location.origin + permalink;
       var copiado = function () {
         btnLink.textContent = "Link copiado ✓";
         setTimeout(function () { btnLink.textContent = "Copiar link desta ficha"; }, 2200);
       };
+      // no toque, a folha de compartilhar do sistema (WhatsApp, e-mail...); no PC, copiar
+      var toque = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+      if (toque && navigator.share) {
+        navigator.share({ title: document.title, url: url }).then(function () { ga("link_compartilhado"); }, function (e) {
+          if (e && e.name === "AbortError") return;
+          if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(copiado, function () {});
+        });
+        return;
+      }
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(url).then(copiado, function () { window.prompt("Copie o link:", url); });
       } else {
