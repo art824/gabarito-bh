@@ -2610,8 +2610,8 @@ html.chegando.com-quadro body::before { display: none; }
 /* ---- toque: alvos de pelo menos 44 px sem mudar o desenho ----
    A área de toque cresce por uma película invisível (::after) em volta do botão; o que se vê fica igual. */
 @media (pointer: coarse) {
-  .info-btn { position: relative; }
-  .info-btn::after, .report-btn::after, .info-popover-fechar::after, .doacao-fechar::after {
+  .info-btn, .fontes-btn, .tema-toggle { position: relative; }
+  .info-btn::after, .fontes-btn::after, .tema-toggle::after, .report-btn::after, .info-popover-fechar::after, .doacao-fechar::after {
     content: ""; position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; transform: translate(-50%, -50%);
   }
   .chip-info { min-height: 44px; }
