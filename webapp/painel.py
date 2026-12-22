@@ -225,6 +225,8 @@ def registrar_evento(tipo: str, **campos) -> None:
     for k, n in limites.items():
         registro[k] = _cortar(campos.get(k), n)
     registro["lat"], registro["lon"] = _bh(campos.get("lat"), campos.get("lon"))
+    pais = (request.headers.get("CF-IPCountry") or "").upper()  # país do visitante dito pela Cloudflare (nunca a cidade nem o IP)
+    registro["pais"] = pais if re.fullmatch(r"[A-Z]{2}", pais) and pais not in ("XX", "T1") else None
     _garantir_escritor()
     try:
         _fila.put_nowait(registro)
