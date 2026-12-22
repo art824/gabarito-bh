@@ -30,8 +30,10 @@
       </div>
       <form class="busca-hero" method="post" action="/consulta">
         <input type="hidden" name="modo" id="hero-modo" value="endereco">
-        <input type="text" name="endereco" id="busca-input" placeholder="Ex.: Rua Fernandes Tourinho, 200">
-        <input type="text" name="indice_cadastral" id="busca-indice" placeholder="Ex.: 863004A004 0034" hidden>
+        <input type="text" name="endereco" id="busca-input" placeholder="Ex.: Rua Fernandes Tourinho, 200"
+               autocomplete="street-address" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="search">
+        <input type="text" name="indice_cadastral" id="busca-indice" placeholder="Ex.: 863004A004 0034" hidden
+               autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="search">
         <button class="botao" type="submit">Consultar</button>
       </form>
     </div>

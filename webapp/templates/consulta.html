@@ -56,10 +56,12 @@
     <form method="post" action="/consulta" id="form-busca">
       <input type="hidden" name="modo" id="campo-modo" value="{{ modo or 'endereco' }}">
       <input type="text" name="endereco" id="campo-endereco" placeholder="Ex.: Avenida Otacílio Negrão de Lima, 1000"
-             value="{{ endereco or '' }}" {{ '' if modo == 'indice' else 'autofocus' }}
+             value="{{ endereco or '' }}" {{ '' if (modo == 'indice' or resultado) else 'autofocus' }}
+             autocomplete="street-address" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="search" inputmode="text"
              {{ 'hidden' if modo == 'indice' else '' }}>
       <input type="text" name="indice_cadastral" id="campo-indice" placeholder="Ex.: 863004A004 0034"
-             value="{{ indice_cadastral or '' }}" {{ 'autofocus' if modo == 'indice' else '' }}
+             value="{{ indice_cadastral or '' }}" {{ 'autofocus' if (modo == 'indice' and not resultado) else '' }}
+             autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="search" inputmode="text"
              {{ '' if modo == 'indice' else 'hidden' }}>
       <button class="botao" type="submit">Consultar</button>
     </form>
