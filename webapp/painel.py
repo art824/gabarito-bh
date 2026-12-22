@@ -174,6 +174,25 @@ def _cortar(v, n):
     return None if v in (None, "") else str(v)[:n]
 
 
+_escritor_thread = {"t": None, "pid": None}
+
+
+def _garantir_escritor() -> None:
+    """O gravador é uma thread; se o processo foi copiado (fork do servidor) ela não existe na cópia e a fila
+    enchia sem ninguém gravar (bug real de 22/12/2026). Confere o processo e se a thread está viva."""
+    t = _escritor_thread["t"]
+    if t is not None and t.is_alive() and _escritor_thread["pid"] == os.getpid():
+        return
+    with _trava:
+        t = _escritor_thread["t"]
+        if t is not None and t.is_alive() and _escritor_thread["pid"] == os.getpid():
+            return
+        t = threading.Thread(target=_escritor, daemon=True)
+        t.start()
+        _escritor_thread["t"], _escritor_thread["pid"] = t, os.getpid()
+        _estado["iniciado_pid"] = os.getpid()
+
+
 def registrar_evento(tipo: str, **campos) -> None:
     ua = request.headers.get("User-Agent", "")
     registro = {
@@ -187,6 +206,7 @@ def registrar_evento(tipo: str, **campos) -> None:
     for k, n in limites.items():
         registro[k] = _cortar(campos.get(k), n)
     registro["lat"], registro["lon"] = _bh(campos.get("lat"), campos.get("lon"))
+    _garantir_escritor()
     try:
         _fila.put_nowait(registro)
         _estado["enfileirados"] += 1
@@ -237,7 +257,7 @@ def _coletar(resp):
 def registrar(app, excedeu_limite):
     template_rendered.connect(_guardar_contexto, app)
     app.after_request(_coletar)
-    threading.Thread(target=_escritor, daemon=True).start()
+    _garantir_escritor()
 
     @app.context_processor
     def _flag():
@@ -248,7 +268,8 @@ def registrar(app, excedeu_limite):
         """Saúde da coleta (só contagens, nada pessoal nem chave): para conferir se os eventos estão sendo gravados."""
         return {"ativo": ativo(), "chave": "secreta" if SUPABASE_CHAVE.startswith("sb_secret_") else
                 ("publica" if SUPABASE_CHAVE.startswith("sb_publishable_") else "outra"),
-                "fila": _fila.qsize(), "agora": int(time.time()), **_estado}, 200, {"Cache-Control": "no-store"}
+                "fila": _fila.qsize(), "agora": int(time.time()), "pid": os.getpid(),
+                "thread_viva": bool(_escritor_thread["t"] and _escritor_thread["t"].is_alive()), **_estado}, 200, {"Cache-Control": "no-store"}
 
     @app.route("/e", methods=["POST"])
     def evento_cliente():
