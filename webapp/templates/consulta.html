@@ -553,7 +553,9 @@
         <div class="cel">
           <span class="k">Afast. laterais e fundos</span>
           <span class="v">Dependem da altura pretendida</span>
-          <a href="#anexo-interativo" class="botao botao-mini botao-cel">Calcular no estudo ↓</a>
+          <a href="#anexo-interativo" class="botao botao-mini botao-cel ir-estudo">Calcular no estudo ↓</a>
+          {# no celular o estudo não abre: em vez de um botão que leva a um beco, a frase diz onde se faz a conta #}
+          <span class="sub txt-cel">No computador, o estudo interativo calcula para a altura que você escolher.</span>
         </div>
         {% endif %}
         {% if f.taxa_permeabilidade_min %}
@@ -596,7 +598,7 @@
         {% if estudo %}
         {{ grupo_conta() }}
         <ul>
-          <li><b>Afastamentos laterais e de fundos</b> — a lei dá uma fórmula (Anexo XII, tabela 4) que depende da altura pretendida; aplicamos essa fórmula no estudo interativo conforme você move o controle de altura.</li>
+          <li><b>Afastamentos laterais e de fundos</b> — a lei dá uma fórmula (Anexo XII, tabela 4) que depende da altura pretendida; aplicamos essa fórmula no estudo interativo (no computador) conforme você move o controle de altura.</li>
         </ul>
         {% endif %}
       {% endcall %}
@@ -689,7 +691,7 @@
         </div>
       </div>
 
-      <p class="pot-aviso">Potencial teórico pelo coeficiente da zona{% if potencial.area %} e pela área do lote{% endif %}. O que cabe de fato depende de afastamentos, permeabilidade e altura — veja no estudo interativo, na planta do lote abaixo.</p>
+      <p class="pot-aviso">Potencial teórico pelo coeficiente da zona{% if potencial.area %} e pela área do lote{% endif %}. O que cabe de fato depende de afastamentos, permeabilidade e altura — <span class="txt-pc">veja no estudo interativo, na planta do lote abaixo.</span><span class="txt-cel">o estudo interativo, no computador, calcula isso na planta do lote.</span></p>
       </div>
 
       {% call fontes() %}

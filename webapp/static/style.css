@@ -511,11 +511,17 @@ footer /* assinatura do autor + contato — precisa ficar LEGÍVEL (antes o cont
 
 /* ---------- estudo interativo: só no computador ----------
    No celular (tela estreita, ou toque em tela de até 950 px, como celular deitado) o estudo some
-   e entra o aviso. A MESMA condição está em script.js (estudoSoPC): mudar nos dois. */
+   e entra o aviso. A MESMA condição está em mais dois lugares (style.css, bloco "planta do lote", e script.js, estudoSoPC),
+   e uma parte dela (só a do toque) no bloco "afastamentos com o estudo desligado": mudar em todos.
+   .txt-pc / .txt-cel: frases que no computador mandam ao estudo e no celular dizem que ele é só do computador. */
 .ativar-so-pc { display: none; }
+html .ficha .txt-cel { display: none; }
 @media (max-width: 760px), (hover: none) and (pointer: coarse) and (max-width: 950px) {
   .chave-estudo, .fsec-estudo #revela-controle, .fsec-estudo .gcel-area { display: none; }
   .barra-camadas .ativar-so-pc { display: inline; font-size: 12px; color: var(--grafite); }
+  html .ficha .ir-estudo, html .ficha .txt-pc { display: none; }
+  html .ficha .txt-cel { display: inline; }
+  html .ficha .cel .sub.txt-cel { display: block; }
 }
 
 /* ---------- chaves de camada, logo abaixo do desenho ---------- */

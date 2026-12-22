@@ -1279,9 +1279,13 @@
     fundo.className = "exportar-fundo"; fundo.id = "popup-cad"; fundo.hidden = true;
     var chaves = CAMADAS_CAD.map(function (c) {
       var off = soContorno && c[3];
+      // no celular não há estudo para escolher a altura: o arquivo sai na altura de partida (9 m), e a frase diz isso
+      var desc = estudoSoPC
+        ? c[2].replace("na altura do estudo", "para " + (alt || "9 m") + " de altura (outra altura: no estudo interativo, no computador)")
+        : c[2].replace("na altura do estudo", alt ? "na altura do estudo (" + alt + ")" : "na altura do estudo");
       return '<label class="exportar-chave' + (off ? ' exportar-off' : '') + '"><input type="checkbox" data-c="' + c[0] + '"' +
         (off ? ' disabled' : ' checked') + '><span>' + c[1] + (off ? ' <em>indisponível neste lote</em>' : '') +
-        '<em style="display:block;margin:0">' + c[2].replace("na altura do estudo", alt ? "na altura do estudo (" + alt + ")" : "na altura do estudo") + '</em></span></label>';
+        '<em style="display:block;margin:0">' + desc + '</em></span></label>';
     }).join("");
     fundo.innerHTML =
       '<div class="exportar-painel exportar-largo" role="dialog" aria-modal="true" aria-label="Baixar para o CAD">' +

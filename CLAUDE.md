@@ -89,8 +89,11 @@ Token Mapbox em `.env` (`MAPBOX_TOKEN=...`), nunca versionado.
   `scroll-padding-top: 76px` para âncoras não ficarem sob a barra. Em `/consulta`, depois de rolar
   (entra a 60 px, sai a 20 px), `html.barra-compacta` esconde os links e leva "Apoiar" + tema para a esquerda.
 - Planta do lote (todas as telas) x estudo interativo (só computador): o estudo é uma camada ativada por botão. A
-  condição `(max-width: 760px), (hover: none) and (pointer: coarse) and (max-width: 950px)` está DUPLICADA em
-  `style.css` (esconde o botão, mostra `.ativar-so-pc`) e em `script.js` (`estudoSoPC`, só manda o evento): mudar nos dois.
+  condição `(max-width: 760px), (hover: none) and (pointer: coarse) and (max-width: 950px)` está em TRÊS lugares:
+  `style.css` bloco "estudo interativo: só no computador" (esconde o botão, mostra `.ativar-so-pc`, troca `.txt-pc` por
+  `.txt-cel` e esconde `.ir-estudo`), `style.css` bloco "planta do lote" (esconde a chave) e `script.js` (`estudoSoPC`:
+  evento do GA e texto da janela do CAD). E uma parte dela, só `(hover: none) and (pointer: coarse) and (max-width: 950px)`,
+  no bloco "afastamentos com o estudo desligado" do `style.css`. Mudar em todos.
 - Se o lote foi achado, o desenho é SEMPRE o contorno real (`sem_afastamentos` explica quando não dá para calcular).
   Nunca decidir "lote complexo" pelo relógio: um limite de tempo derrubava lotes comuns no servidor lento (14/12/2026).
   O critério é o número de vértices (`_MAX_VERTICES_ESTUDO`). Não voltar com o desenho genérico.
