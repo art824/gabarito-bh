@@ -67,7 +67,9 @@ def _gravar_lote(registros: list) -> None:
 def _escritor():
     _estado["escritor_vivo"] = True
     while True:
+        _estado["fase"] = "esperando"
         lote = [_fila.get()]
+        _estado["fase"], _estado["desde"] = "juntando", int(time.time())
         time.sleep(2)  # junta o que chegar nesse meio-tempo num envio só
         while len(lote) < 200:
             try:
@@ -76,7 +78,9 @@ def _escritor():
                 break
         for tentativa in range(3):
             try:
+                _estado["fase"], _estado["desde"] = "gravando", int(time.time())
                 _gravar_lote(lote)
+                _estado["fase"] = "esperando"
                 if not _estado["gravados"]:
                     print(f"[CENTRAL] primeira gravação ok ({len(lote)} eventos)", flush=True)
                 _estado["gravados"] += len(lote)
@@ -244,7 +248,7 @@ def registrar(app, excedeu_limite):
         """Saúde da coleta (só contagens, nada pessoal nem chave): para conferir se os eventos estão sendo gravados."""
         return {"ativo": ativo(), "chave": "secreta" if SUPABASE_CHAVE.startswith("sb_secret_") else
                 ("publica" if SUPABASE_CHAVE.startswith("sb_publishable_") else "outra"),
-                "fila": _fila.qsize(), **_estado}, 200, {"Cache-Control": "no-store"}
+                "fila": _fila.qsize(), "agora": int(time.time()), **_estado}, 200, {"Cache-Control": "no-store"}
 
     @app.route("/e", methods=["POST"])
     def evento_cliente():
