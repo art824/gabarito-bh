@@ -48,6 +48,7 @@ _fila: "queue.Queue[dict]" = queue.Queue(maxsize=3000)
 _recentes: dict = {}
 _trava = threading.Lock()
 _sal = {"dia": None, "valor": b""}
+_estado = {"enfileirados": 0, "gravados": 0, "falhas": 0, "ultimo_erro": None, "escritor_vivo": False}
 
 
 def ativo() -> bool:
@@ -64,6 +65,7 @@ def _gravar_lote(registros: list) -> None:
 
 
 def _escritor():
+    _estado["escritor_vivo"] = True
     while True:
         lote = [_fila.get()]
         time.sleep(2)  # junta o que chegar nesse meio-tempo num envio só
@@ -75,9 +77,15 @@ def _escritor():
         for tentativa in range(3):
             try:
                 _gravar_lote(lote)
+                if not _estado["gravados"]:
+                    print(f"[CENTRAL] primeira gravação ok ({len(lote)} eventos)", flush=True)
+                _estado["gravados"] += len(lote)
                 break
             except Exception as e:  # nunca derruba nada; só avisa no log
-                print(f"[CENTRAL][aviso] falha ao gravar {len(lote)} ({tentativa + 1}/3): {type(e).__name__}", flush=True)
+                cod = getattr(e, "code", None)
+                _estado["falhas"] += 1
+                _estado["ultimo_erro"] = f"{type(e).__name__} {cod or ''}".strip()
+                print(f"[CENTRAL][aviso] falha ao gravar {len(lote)} ({tentativa + 1}/3): {_estado['ultimo_erro']}", flush=True)
                 time.sleep(5 * (tentativa + 1))
 
 
@@ -177,6 +185,7 @@ def registrar_evento(tipo: str, **campos) -> None:
     registro["lat"], registro["lon"] = _bh(campos.get("lat"), campos.get("lon"))
     try:
         _fila.put_nowait(registro)
+        _estado["enfileirados"] += 1
     except queue.Full:
         pass
 
@@ -229,6 +238,13 @@ def registrar(app, excedeu_limite):
     @app.context_processor
     def _flag():
         return {"painel_ativo": ativo()}
+
+    @app.route("/e/estado")
+    def evento_estado():
+        """Saúde da coleta (só contagens, nada pessoal nem chave): para conferir se os eventos estão sendo gravados."""
+        return {"ativo": ativo(), "chave": "secreta" if SUPABASE_CHAVE.startswith("sb_secret_") else
+                ("publica" if SUPABASE_CHAVE.startswith("sb_publishable_") else "outra"),
+                "fila": _fila.qsize(), **_estado}, 200, {"Cache-Control": "no-store"}
 
     @app.route("/e", methods=["POST"])
     def evento_cliente():
