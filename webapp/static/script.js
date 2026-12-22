@@ -1345,8 +1345,9 @@
     }
   });
 
-  /* "Entorno 3D" fora do mapa depende do 3D ligar (mapa-exportar.js). Se não ligar (aparelho fraco, economia de
-     dados, falha), o botão apagado sai de cena em vez de ficar morto; se ligar depois, volta. */
+  /* "Entorno 3D" fora do mapa acende quando mapa-exportar.js carrega (logo que o meta.json dos prédios chega, ligue ou não
+     a vista 3D). Se nem isso acontecer (economia de dados, aparelho fraco, falha), o botão apagado sai de cena em vez de
+     ficar morto; se acender depois, volta. */
   window.addEventListener("load", function () {
     setTimeout(function () {
       document.querySelectorAll("[data-abre-3d]:disabled").forEach(function (b) { b.classList.add("sem-3d"); });

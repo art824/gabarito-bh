@@ -474,6 +474,7 @@
     botao.setAttribute("aria-haspopup", "dialog");
     botao.innerHTML = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3zm0 9l8-4.5M12 12v9M12 12L4 7.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg> Baixar entorno 3D';
     el.appendChild(botao);
+    el.classList.add("com-exportar");   // o botão de tela cheia sobe para dar lugar a este (style.css), com ou sem a vista 3D
 
     /* popup centralizado, como o aviso de carregamento; vai no body para nunca ficar por baixo da ficha */
     var fundo = document.createElement("div");

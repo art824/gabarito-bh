@@ -345,19 +345,23 @@
         realcar();
         inclinar();
         evento("ligado");
-        exportador();
       } catch (e) { desmontar("falha"); }
     }
 
-    /* botão "Baixar entorno 3D" (mapa-exportar.js): carregado só depois que o 3D liga; se falhar, o mapa segue igual */
+    /* botão "Baixar entorno 3D" (mapa-exportar.js): carregado assim que o meta.json dos prédios chega. O download NÃO
+       depende de a vista 3D aparecer (no celular ela pode não ligar em 20 s, ou o mapa estar longe): o arquivo é montado
+       dos mesmos pedaços, direto da rede. Se o script falhar, o mapa segue igual. */
+    var exportadorPedido = false;
     function exportador() {
+      if (exportadorPedido) return;
+      exportadorPedido = true;
       try {
         var js = (el.getAttribute("data-3d-js") || "/static/mapa-3d.js").replace("mapa-3d.js", "mapa-exportar.js");
         var sc = document.createElement("script");
         sc.src = js; sc.async = true;
         sc.onload = function () {
           try {
-            if (window.GabaritoExportar && !morto) window.GabaritoExportar.abrir({ map: map, el: el, lote: lote, cod: cod, meta: meta, base: base, centro: [cx, cy] });
+            if (window.GabaritoExportar) window.GabaritoExportar.abrir({ map: map, el: el, lote: lote, cod: cod, meta: meta, base: base, centro: [cx, cy] });
           } catch (e) { /* sem o botão, o resto continua */ }
         };
         document.head.appendChild(sc);
@@ -425,8 +429,9 @@
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (m) {
         if (!m) return evento("sem_dados");
-        if (map.getZoom() < ZOOM_MINIMO) return evento("longe");
         meta = m;
+        exportador();                        // o download do entorno já fica disponível, liguem ou não os prédios na tela
+        if (map.getZoom() < ZOOM_MINIMO) return evento("longe");
         try {
           criarCamadas();
         } catch (e) { return desmontar("falha"); }

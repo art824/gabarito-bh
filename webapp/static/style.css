@@ -2319,7 +2319,7 @@ html { scrollbar-width: thin; scrollbar-color: var(--linha, #C9C2B0) var(--papel
 .mapa-tela-cheia:hover { background: #2C3E50; border-color: #2C3E50; }
 :root[data-tema="escuro"] .mapa-tela-cheia { background: var(--acao); color: #FFF4EC; border-color: var(--acao); }
 :root[data-tema="escuro"] .mapa-tela-cheia:hover { background: #CF5A41; border-color: #CF5A41; }
-.mapa-lote.mapa-3d .mapa-tela-cheia { bottom: calc(var(--faixa-b, 98px) + 14px + 96px); }   /* o botão do 3D entra embaixo dele */
+.mapa-lote.mapa-3d .mapa-tela-cheia, .mapa-lote.com-exportar .mapa-tela-cheia { bottom: calc(var(--faixa-b, 98px) + 14px + 96px); }   /* o botão do 3D entra embaixo dele */
 .mapa-endereco { display: none; }
 .mapa-lote.trocando { opacity: 0 !important; transition: opacity .25s ease; }
 html.mapa-cheio, html.mapa-cheio body { overflow: hidden; }
@@ -2571,7 +2571,7 @@ html.chegando.com-quadro body::before { display: none; }
   .baixar-cel .botao { flex: 1; min-height: 40px; margin: 0; justify-content: center; text-align: center; }
   .mapa-lote .mapa-dxf, .mapa-lote .mapa-exportar { display: none; }
   /* tela cheia: só o símbolo, no canto de baixo à direita, dentro do mapa */
-  .mapa-lote .mapa-tela-cheia, .mapa-lote.mapa-3d .mapa-tela-cheia { width: 44px; height: 44px; min-height: 44px; padding: 0; bottom: calc(var(--faixa-b, 98px) + 14px); }
+  .mapa-lote .mapa-tela-cheia, .mapa-lote.mapa-3d .mapa-tela-cheia, .mapa-lote.com-exportar .mapa-tela-cheia { width: 44px; height: 44px; min-height: 44px; padding: 0; bottom: calc(var(--faixa-b, 98px) + 14px); }
   .mapa-tela-cheia span { display: none; }
   /* em tela cheia o botão de sair diz o que faz ("✕ Sair"), com alvo de toque folgado */
   .mapa-lote.cheio .mapa-tela-cheia { width: auto; height: 44px; padding: 0 18px; bottom: calc(22px + env(safe-area-inset-bottom, 0px)); right: 16px; }
