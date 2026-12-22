@@ -747,7 +747,12 @@ def _montar_cindacta(lat: float, lon: float) -> dict:
             _CINDACTA_CACHE[chave] = (agora, r)
     if r is None:
         return {"disponivel": False}
+    if r.get("sem_valor"):  # a PBH traz 0 = sem valor (ver engine/cindacta.py): "Não verificado"
+        return {"disponivel": None, "sem_valor": True,
+                "referencia_m": r.get("anterior_m"), "referencia_periodo": r.get("anterior_periodo")}
     return {
+        "varia": bool(r.get("varia")),
+        "valores": r.get("valores") or [],
         "disponivel": True,
         "atual_m": r["atual_m"],
         "atual_desde": r["atual_desde"],
@@ -828,7 +833,9 @@ def _montar_veredito(res: dict, cindacta: dict | None = None) -> dict | None:
     cindacta = cindacta or {}
     altura_cindacta = cindacta.get("atual_m") if cindacta.get("disponivel") else None
     cindacta_zera = altura_cindacta is not None and altura_cindacta <= 3.0
-    if cindacta.get("disponivel") is None:
+    if cindacta.get("sem_valor"):
+        nao_verificado.append("Altura máxima por aeródromo (CINDACTA) — o cadastro da PBH não traz valor vigente para este lote")
+    elif cindacta.get("disponivel") is None:
         nao_verificado.append("Altura máxima por aeródromo (CINDACTA) — serviço de consulta indisponível no momento")
 
     # Estado principal — verde quando há parâmetro construtivo e a zona não é

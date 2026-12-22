@@ -34,7 +34,7 @@ SUPABASE_URL = os.environ.get("SUPABASE_URL", "https://stzyupmnecfdqxwmgtti.supa
 SUPABASE_CHAVE = os.environ.get("SUPABASE_KEY", "sb_publishable_14UjF-WUf11reBTuzZFk3g_xjsIhjvd")
 
 PAGINAS = {"/": "home", "/consulta": "consulta", "/sobre": "sobre", "/apoiar": "apoiar", "/exemplos": "exemplos",
-           "/privacidade": "privacidade", "/baixar-dxf": "baixar-dxf", "/como-consultar-zoneamento-bh": "guia"}
+           "/privacidade": "privacidade", "/baixar-lote-dxf-bh": "baixar-dxf", "/como-consultar-zoneamento-bh": "guia"}
 ACOES = {"cta_consultar", "cta_dxf", "cta_3d", "busca_enviada", "busca_falhou", "mapa_3d", "baixar_entorno_3d",
          "baixou_dxf", "estudo_beta_aberto", "estudo_bloqueado_celular", "slider_altura_usado", "link_copiado",
          "info_aberta", "tema_alternado", "relato_enviado", "reportar_desenho", "contato_email_clicado",
@@ -201,7 +201,7 @@ def _coletar(resp):
                 estudo = ctx.get("estudo") or {}
                 registrar_evento(
                     "consulta", modo=modo, bairro=res.get("bairro_oficial"), zona=zon.get("sigla"),
-                    cindacta_falhou=not (ctx.get("cindacta") or {}).get("disponivel"),
+                    cindacta_falhou=(ctx.get("cindacta") or {}).get("disponivel", True) is None and not (ctx.get("cindacta") or {}).get("sem_valor"),
                     desenho_falhou=bool(estudo.get("anexo_indisponivel")),
                     lat=estudo.get("lat"), lon=estudo.get("lon"), origem=_origem())
                 return resp

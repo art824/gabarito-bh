@@ -61,11 +61,16 @@ def _num(txt):
         return None
 
 
-def consultar_altimetria_aero(x: float, y: float, buffer_m: float = 2.0) -> dict | None:
+def consultar_altimetria_aero(x: float, y: float, buffer_m: float | None = None) -> dict | None:
     """x, y em EPSG:31983 (mesmo CRS do resto do motor). Devolve None se o
     ponto está fora de qualquer área com restrição registrada (a maior
     parte de BH). Lança CindactaError se o serviço da PBH não responder —
-    quem chama decide como avisar o usuário, nunca falha a ficha inteira."""
+    quem chama decide como avisar o usuário, nunca falha a ficha inteira.
+    Sem buffer_m: tenta uma caixa de 0,3 m (só o lote do ponto; a de 2 m pegava vizinhos
+    com 13 m e 58 m no mesmo ponto, 22/12/2026) e, se vier vazia, a de 2 m (ponto na calçada)."""
+    if buffer_m is None:
+        r = consultar_altimetria_aero(x, y, 0.3)
+        return r if r is not None else consultar_altimetria_aero(x, y, 2.0)
     bbox = f"{x - buffer_m},{y - buffer_m},{x + buffer_m},{y + buffer_m},EPSG:31983"
     params = {
         "service": "WFS", "version": "2.0.0", "request": "GetFeature",
@@ -82,25 +87,56 @@ def consultar_altimetria_aero(x: float, y: float, buffer_m: float = 2.0) -> dict
     if 'numberMatched="0"' in xml:
         return None
 
-    def campo(nome):
+    def campo(trecho, nome):
         # tag exata (não um prefixo/sufixo de outro campo — ex.: "LOTE_CP"
         # é substring de "ID_LOTE_CP" e de "LOTE_CP_ALT_14102015").
-        m = re.search(rf'<{re.escape(nome)}(?:\s[^>]*)?>([^<]*)</{re.escape(nome)}>', xml)
+        m = re.search(rf'<{re.escape(nome)}(?:\s[^>]*)?>([^<]*)</{re.escape(nome)}>', trecho)
         return _num(m.group(1)) if m else None
 
-    atual = campo(_CAMPO_ATUAL)
-    if atual is None:
+    # A caixa de 2 m em volta do ponto pode pegar o lote vizinho: cada feição é lida à parte
+    # (antes era só a primeira do XML, que podia ser a do vizinho).
+    membros = re.findall(r"<wfs:member>(.*?)</wfs:member>", xml, re.S) or [xml]
+    feicoes = []
+    for m in membros:
+        atual = campo(m, _CAMPO_ATUAL)
+        if atual is None:
+            continue
+        hist = [(campo(m, nome), rotulo) for nome, _dt, rotulo in _CAMPOS_DATADOS]
+        feicoes.append((atual, hist))
+    if not feicoes:
         return None
 
+    # ZERO = SEM VALOR, não "proibido construir". Medido em 22/12/2026: 11 de 39 lotes sorteados
+    # pela cidade vinham com 0 no campo atual, inclusive no Centro e no Buritis, e o mesmo lote
+    # alterna 30 → 0 → 30 → 0 no histórico. Antes a ficha dizia "Não pode construir" para todos.
+    # Regra do produto: dado ausente = "Não verificado", nunca uma negativa.
+    validos = sorted({a for a, _h in feicoes if a > 0})
+    if not validos:
+        ref = None
+        for _a, hist in feicoes:
+            for v, rotulo in reversed(hist):
+                if v is not None and v > 0:
+                    if ref is None or v < ref[0]:
+                        ref = (v, rotulo)
+                    break
+        return {"atual_m": None, "sem_valor": True, "atual_desde": _ATUAL_DESDE,
+                "anterior_m": ref[0] if ref else None, "anterior_periodo": ref[1] if ref else None,
+                "varia": False}
+
+    # mais de uma feição com valor: vale a MENOR (lado seguro), e a ficha avisa que varia
+    atual = validos[0]
+    hist = next(h for a, h in feicoes if a == atual)
     anterior_valor, anterior_periodo = None, None
-    for nome, _dt, rotulo in reversed(_CAMPOS_DATADOS):
-        v = campo(nome)
-        if v is not None:
+    for v, rotulo in reversed(hist):
+        if v is not None and v > 0:
             anterior_valor, anterior_periodo = v, rotulo
             break
 
     return {
         "atual_m": atual,
+        "sem_valor": False,
+        "varia": len(validos) > 1,
+        "valores": validos,
         "atual_desde": _ATUAL_DESDE,
         "anterior_m": anterior_valor,
         "anterior_periodo": anterior_periodo,

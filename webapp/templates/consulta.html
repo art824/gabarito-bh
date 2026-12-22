@@ -86,7 +86,7 @@
   {% set ns = namespace(sec=0) %}
   {# Dados anônimos para o Google Analytics (script.js lê em consulta_visualizada): só ZONA e BAIRRO oficial,
      nunca o endereço nem o índice digitado. cindacta/desenho dizem se essas partes ficaram indisponíveis. #}
-  <div id="ficha-meta" hidden data-zona="{{ resultado.zoneamento.sigla if resultado.zoneamento else '' }}" data-bairro="{{ resultado.bairro_oficial or '' }}" data-cindacta="{{ 'ok' if cindacta and cindacta.disponivel else 'indisponivel' }}" data-desenho="{{ 'indisponivel' if desenho and desenho.sem_afastamentos else 'ok' }}"></div>
+  <div id="ficha-meta" hidden data-zona="{{ resultado.zoneamento.sigla if resultado.zoneamento else '' }}" data-bairro="{{ resultado.bairro_oficial or '' }}" data-cindacta="{{ 'sem_valor' if cindacta and cindacta.sem_valor else ('indisponivel' if not cindacta or cindacta.disponivel is none else 'ok') }}" data-desenho="{{ 'indisponivel' if desenho and desenho.sem_afastamentos else 'ok' }}"></div>
   {# Fase 1: mapa do lote e dos vizinhos. Começa vazio e o script preenche
      (rota /consulta/mapa). Se o mapa falhar, ele some e a ficha não muda. #}
   <div class="carregando-overlay overlay-mapa" id="overlay-mapa" role="status">
@@ -474,11 +474,22 @@
           <span class="sub">{{ cindacta.anterior_periodo }} — se a Informação Básica (IBED) da PBH mostra esse número, ela ainda não foi atualizada com a mudança mais recente do CINDACTA.</span>
         </div>
         {% endif %}
+        {% if cindacta.varia %}
+        <div class="cel cel-full">
+          <span class="sub">O ponto consultado toca mais de um registro da PBH, com valores diferentes ({% for v in cindacta.valores %}{{ '%g'|format(v) }} m{{ ', ' if not loop.last }}{% endfor %}). Mostramos o menor, que é o lado seguro; confirme o do seu lote no BHMap.</span>
+        </div>
+        {% endif %}
         {% if cindacta.atual_m <= 3 %}
         <div class="cel cel-full cel-aviso">⚠ Altura liberada insuficiente para edificação (mínimo prático de 3 m) — construção não é viável sob esta restrição.</div>
         {% endif %}
         <div class="cel cel-full">
           <span class="sub">O Gabarito não se responsabiliza por este valor — é a leitura mais recente do cadastro público da PBH sobre a determinação do CINDACTA, consultada ao vivo no momento desta busca. Confirme diretamente com o CINDACTA 1 antes de projetar.</span>
+        </div>
+        {% elif cindacta.sem_valor %}
+        <div class="cel cel-full">
+          <span class="k">Altura máxima liberada</span>
+          <span class="v">Não verificado</span>
+          <span class="sub">O cadastro da PBH (camada de altimetria do CINDACTA) não traz valor vigente para este lote: o campo vem zerado, o que nessa camada indica ausência de valor, não proibição de construir.{% if cindacta.referencia_m %} O último valor registrado foi {{ '%g'|format(cindacta.referencia_m) }} m ({{ cindacta.referencia_periodo }}), só como referência.{% endif %} Confirme no BHMap ou com o CINDACTA 1 antes de projetar.</span>
         </div>
         {% elif cindacta.disponivel is none %}
         <div class="cel cel-full cel-aviso">⚠ Não foi possível consultar agora a restrição aeronáutica (CINDACTA) — o serviço da PBH pode estar fora do ar. Recarregue a página em alguns instantes.</div>
