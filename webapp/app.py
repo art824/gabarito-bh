@@ -1587,7 +1587,7 @@ registrar_atalhos(app)
 from predios import registrar_predios
 registrar_predios(app)
 
-# Painel privado de uso (/painel): webapp/painel.py. Sem PAINEL_SENHA nem Supabase, não faz nada.
+# Coleta anônima para a Central (site privado à parte): webapp/painel.py. Liga sozinha no Render.
 import painel
 painel.registrar(app, _excedeu_limite)
 

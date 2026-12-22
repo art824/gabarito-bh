@@ -1,165 +1,182 @@
 # -*- coding: utf-8 -*-
-"""Painel privado de uso: o que foi consultado, onde e o que falhou, na hora.
+"""Coleta anônima de uso para a Central do Gabarito (site separado, privado, fora deste repositório).
 
-Grava UM registro por consulta (ou DXF), no servidor. Nunca grava IP, User-Agent,
-endereço digitado, índice cadastral ou lote: só data/hora, bairro, zona, o que
-falhou, celular/computador e o ponto arredondado a ~1 km (para o mapa).
+O que grava, por evento (tabela `eventos` no Supabase):
+  - visita: página aberta (só o caminho, sem parâmetros), site de origem (só o domínio) e celular/computador;
+  - consulta / erro / dxf: bairro, zona, ponto arredondado a ~1 km, modo, o que falhou;
+  - acao: nome de um clique da lista fixa ACOES (ex.: mapa_3d, baixar_entorno_3d).
+Nunca grava IP, User-Agent, endereço digitado, índice cadastral nem o lote.
+`visitante` é um código de 12 letras que muda TODO DIA (sal aleatório na memória): serve para contar
+pessoas diferentes no dia e não permite seguir ninguém de um dia para o outro.
 
-Onde grava:
-  - SUPABASE_URL + SUPABASE_SERVICE_KEY: tabela `eventos` (scripts/painel_supabase.sql);
-  - sem elas: arquivo SQLite em data/ (serve para rodar local; no Render grátis o
-    disco é apagado a cada deploy, e o painel avisa isso na tela).
-Só existe se PAINEL_SENHA estiver definida (ou o Supabase, para já ir juntando).
+Como grava: chave PÚBLICA (publishable) do Supabase, que por regra do banco (RLS) só pode INSERIR
+linhas com horário de agora; não lê, não altera e não apaga nada. Quem lê é só o dono, logado na Central.
+Liga sozinho no Render (variável RENDER, que o próprio Render define). Local: PAINEL_LOCAL=1.
 A gravação é em segundo plano: se o banco cair, o site não sente.
 """
-import csv
 import hashlib
-import io
 import json
 import os
 import queue
 import re
-import sqlite3
+import secrets
 import threading
 import time
 import urllib.parse
 import urllib.request
-from contextlib import closing
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
 
-from flask import Response, abort, g, jsonify, render_template, request, template_rendered
+from flask import g, request, template_rendered
 
 BRT = timezone(timedelta(hours=-3))
-ARQUIVO = Path(__file__).resolve().parent.parent / "data" / "painel.sqlite"
-CAMPOS = ("ts", "tipo", "bairro", "zona", "modo", "erro", "cindacta_falhou",
-          "desenho_falhou", "lat", "lon", "dispositivo")
-MAX_LINHAS = 50000  # teto de leitura do painel
+# Endereço do projeto e chave pública: não são segredo (a chave publishable é feita para ir ao navegador).
+SUPABASE_URL = os.environ.get("SUPABASE_URL", "https://stzyupmnecfdqxwmgtti.supabase.co").rstrip("/")
+SUPABASE_CHAVE = os.environ.get("SUPABASE_KEY", "sb_publishable_14UjF-WUf11reBTuzZFk3g_xjsIhjvd")
 
-_RE_ROBO = re.compile(r"bot|crawl|spider|monitor|uptime|ping|preview|headless|python-requests|curl|whatsapp|facebookexternalhit|skype", re.I)
-_fila: "queue.Queue[dict]" = queue.Queue(maxsize=2000)
-_recentes: dict = {}  # impressão -> horário; só na memória, para não contar recarga
+PAGINAS = {"/": "home", "/consulta": "consulta", "/sobre": "sobre", "/apoiar": "apoiar", "/exemplos": "exemplos",
+           "/privacidade": "privacidade", "/baixar-dxf": "baixar-dxf", "/como-consultar-zoneamento-bh": "guia"}
+ACOES = {"cta_consultar", "cta_dxf", "cta_3d", "busca_enviada", "busca_falhou", "mapa_3d", "baixar_entorno_3d",
+         "baixou_dxf", "estudo_beta_aberto", "estudo_bloqueado_celular", "slider_altura_usado", "link_copiado",
+         "info_aberta", "tema_alternado", "relato_enviado", "reportar_desenho", "contato_email_clicado",
+         "clique_campus_mobile", "clique_guia", "chegada_lote", "mapa_pronto", "erro_js", "parte_indisponivel",
+         "apoio_aberto", "pix_copiado"}
+
+_RE_ROBO = re.compile(r"bot|crawl|spider|monitor|uptime|ping|preview|headless|python-requests|curl|wget|"
+                      r"whatsapp|facebookexternalhit|skype|slurp|lighthouse|pagespeed", re.I)
+_fila: "queue.Queue[dict]" = queue.Queue(maxsize=3000)
+_recentes: dict = {}
 _trava = threading.Lock()
-
-
-def _supabase():
-    url, chave = os.environ.get("SUPABASE_URL", "").strip(), os.environ.get("SUPABASE_SERVICE_KEY", "").strip()
-    return (url.rstrip("/"), chave) if url and chave else None
+_sal = {"dia": None, "valor": b""}
 
 
 def ativo() -> bool:
-    return bool(os.environ.get("PAINEL_SENHA") or _supabase())
+    return bool(SUPABASE_URL and SUPABASE_CHAVE and (os.environ.get("RENDER") or os.environ.get("PAINEL_LOCAL")))
 
 
-# ---------------------------------------------------------------- armazenamento
-def _pedir(metodo, caminho, corpo=None):
-    url, chave = _supabase()
-    cab = {"apikey": chave, "Content-Type": "application/json", "Prefer": "return=minimal"}
-    if chave.startswith("eyJ"):  # chave antiga (JWT); a nova (sb_secret_) vai só em apikey
-        cab["Authorization"] = "Bearer " + chave
-    req = urllib.request.Request(url + "/rest/v1/" + caminho, method=metodo, headers=cab,
-                                 data=None if corpo is None else json.dumps(corpo).encode())
+# ---------------------------------------------------------------- gravação
+def _gravar_lote(registros: list) -> None:
+    req = urllib.request.Request(
+        SUPABASE_URL + "/rest/v1/eventos", method="POST", data=json.dumps(registros).encode(),
+        headers={"apikey": SUPABASE_CHAVE, "Content-Type": "application/json", "Prefer": "return=minimal"})
     with urllib.request.urlopen(req, timeout=8) as r:
-        dados = r.read()
-    return json.loads(dados) if dados else None
-
-
-def _sqlite():
-    ARQUIVO.parent.mkdir(parents=True, exist_ok=True)
-    con = sqlite3.connect(ARQUIVO, timeout=5)
-    con.execute("CREATE TABLE IF NOT EXISTS eventos (" + ",".join(CAMPOS) + ")")
-    return con
-
-
-def gravar(registro: dict) -> None:
-    if _supabase():
-        _pedir("POST", "eventos", registro)
-        return
-    with closing(_sqlite()) as con, con:
-        con.execute(f"INSERT INTO eventos VALUES ({','.join('?' * len(CAMPOS))})",
-                    [registro.get(c) for c in CAMPOS])
-
-
-def ler(desde: str) -> list:
-    """Registros com ts >= desde (ISO em UTC), mais novos primeiro."""
-    if not _supabase():
-        with closing(_sqlite()) as con:
-            cur = con.execute("SELECT * FROM eventos WHERE ts >= ? ORDER BY ts DESC LIMIT ?", (desde, MAX_LINHAS))
-            return [dict(zip(CAMPOS, linha)) for linha in cur.fetchall()]
-    linhas = []
-    while len(linhas) < MAX_LINHAS:
-        filtro = urllib.parse.urlencode({"select": ",".join(CAMPOS), "ts": "gte." + desde,
-                                         "order": "ts.desc", "limit": 1000, "offset": len(linhas)})
-        parte = _pedir("GET", "eventos?" + filtro) or []
-        linhas += parte
-        if len(parte) < 1000:
-            break
-    return linhas
+        r.read()
 
 
 def _escritor():
     while True:
-        registro = _fila.get()
+        lote = [_fila.get()]
+        time.sleep(2)  # junta o que chegar nesse meio-tempo num envio só
+        while len(lote) < 200:
+            try:
+                lote.append(_fila.get_nowait())
+            except queue.Empty:
+                break
         for tentativa in range(3):
             try:
-                gravar(registro)
+                _gravar_lote(lote)
                 break
             except Exception as e:  # nunca derruba nada; só avisa no log
-                print(f"[PAINEL][aviso] falha ao gravar ({tentativa + 1}/3): {type(e).__name__}", flush=True)
+                print(f"[CENTRAL][aviso] falha ao gravar {len(lote)} ({tentativa + 1}/3): {type(e).__name__}", flush=True)
                 time.sleep(5 * (tentativa + 1))
 
 
-# ---------------------------------------------------------------- coleta
-def _visitante_real() -> bool:
-    """Tira o lixo: robôs, o dono (cookie de /?interno=1), prefetch e fetch de script."""
+# ---------------------------------------------------------------- quem é
+def _ip():
+    return (request.headers.get("CF-Connecting-IP")
+            or request.headers.get("X-Forwarded-For", "").split(",")[0].strip() or request.remote_addr or "")
+
+
+def _visitante() -> str:
+    dia = datetime.now(BRT).strftime("%Y-%m-%d")
+    with _trava:
+        if _sal["dia"] != dia:
+            _sal["dia"], _sal["valor"] = dia, secrets.token_bytes(16)
+        sal = _sal["valor"]
+    return hashlib.sha256(sal + (_ip() + "|" + request.headers.get("User-Agent", "")).encode()).hexdigest()[:12]
+
+
+def _dono() -> bool:
+    return request.cookies.get("gab_interno") == "1" or request.args.get("interno") == "1"
+
+
+def _humano() -> bool:
     h = request.headers
-    if request.method == "HEAD" or _RE_ROBO.search(h.get("User-Agent", "")):
-        return False
-    if request.cookies.get("gab_interno") == "1" or request.args.get("interno") == "1":
+    if request.method == "HEAD" or _RE_ROBO.search(h.get("User-Agent", "")) or _dono():
         return False
     if h.get("Sec-Purpose") or h.get("Purpose"):
         return False
     return bool(h.get("Sec-Fetch-Mode"))  # sem isso é quase sempre script ou robô de e-mail
 
 
-def _repetida() -> bool:
-    """A mesma pessoa abrindo a mesma ficha em 10 min conta uma vez."""
-    ip = (request.headers.get("CF-Connecting-IP")
-          or request.headers.get("X-Forwarded-For", "").split(",")[0] or request.remote_addr or "")
-    alvo = "|".join([ip, request.headers.get("User-Agent", ""), request.full_path,
-                     json.dumps(sorted(request.form.items()))])
-    chave = hashlib.sha256(alvo.encode()).hexdigest()
+def _repetida(extra="") -> bool:
+    """A mesma pessoa repetindo a mesma coisa em 10 min conta uma vez (recarregar a página não infla)."""
+    chave = hashlib.sha256("|".join([_ip(), request.headers.get("User-Agent", ""), request.full_path,
+                                     json.dumps(sorted(request.form.items())), extra]).encode()).hexdigest()
     agora = time.time()
     with _trava:
-        if len(_recentes) > 5000:
-            _recentes.clear()
+        if len(_recentes) > 8000:
+            for k in [k for k, t in _recentes.items() if agora - t > 600]:
+                _recentes.pop(k, None)
+            if len(_recentes) > 8000:
+                _recentes.clear()
         antes = _recentes.get(chave, 0)
         _recentes[chave] = agora
     return agora - antes < 600
 
 
+def _origem():
+    utm = request.args.get("utm_source")
+    if utm:
+        return ("utm:" + re.sub(r"[^a-z0-9._-]", "", utm.lower()))[:80]
+    ref = request.headers.get("Referer", "")
+    try:
+        host = (urllib.parse.urlsplit(ref).hostname or "").lower()
+    except ValueError:
+        return None
+    if not host or host.endswith("gabaritoarq.com.br") or host.endswith("onrender.com"):
+        return None
+    return host[4:80] if host.startswith("www.") else host[:80]
+
+
+def _num(v):
+    try:
+        v = round(float(v), 2)
+        return v if v == v else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _bh(lat, lon):
+    lat, lon = _num(lat), _num(lon)
+    if lat is None or lon is None or not (-20.3 <= lat <= -19.6 and -44.3 <= lon <= -43.7):
+        return None, None
+    return lat, lon
+
+
+def _cortar(v, n):
+    return None if v in (None, "") else str(v)[:n]
+
+
 def registrar_evento(tipo: str, **campos) -> None:
-    registro = dict.fromkeys(CAMPOS)
-    registro.update(campos)
-    registro["ts"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    registro["tipo"] = tipo
-    registro["cindacta_falhou"] = bool(registro["cindacta_falhou"])
-    registro["desenho_falhou"] = bool(registro["desenho_falhou"])
     ua = request.headers.get("User-Agent", "")
-    registro["dispositivo"] = "celular" if re.search(r"Mobi|Android|iPhone", ua) else "computador"
+    registro = {
+        "ts": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "tipo": tipo,
+        "dispositivo": "celular" if re.search(r"Mobi|Android|iPhone|iPad", ua) else "computador",
+        "visitante": _visitante(),
+        "cindacta_falhou": bool(campos.pop("cindacta_falhou", False)),
+        "desenho_falhou": bool(campos.pop("desenho_falhou", False)),
+    }
+    limites = {"bairro": 80, "zona": 40, "modo": 20, "erro": 60, "pagina": 60, "origem": 80, "acao": 40}
+    for k, n in limites.items():
+        registro[k] = _cortar(campos.get(k), n)
+    registro["lat"], registro["lon"] = _bh(campos.get("lat"), campos.get("lon"))
     try:
         _fila.put_nowait(registro)
     except queue.Full:
         pass
 
 
-def _arredondar(v):
-    try:
-        return round(float(v), 2)
-    except (TypeError, ValueError):
-        return None
-
-
+# ---------------------------------------------------------------- coleta no servidor
 def _guardar_contexto(_app, template, context, **_):
     if template.name == "consulta.html":
         g.painel_ctx = context
@@ -167,35 +184,38 @@ def _guardar_contexto(_app, template, context, **_):
 
 def _coletar(resp):
     try:
-        if not ativo() or not _visitante_real():
+        if not ativo() or not _humano():
             return resp
-        if request.path == "/consulta/dxf":
+        caminho = request.path.rstrip("/") or "/"
+        if caminho == "/consulta/dxf":
             if resp.status_code in (200, 422) and not _repetida():
                 registrar_evento("dxf", erro="dxf_sem_desenho" if resp.status_code == 422 else None,
-                                 lat=_arredondar(request.args.get("lat")), lon=_arredondar(request.args.get("lon")))
+                                 lat=request.args.get("lat"), lon=request.args.get("lon"))
             return resp
+        navegacao = request.headers.get("Sec-Fetch-Mode") == "navigate"
         ctx = g.get("painel_ctx")
-        if request.path != "/consulta" or ctx is None or resp.status_code != 200 or _repetida():
-            return resp
-        res = ctx.get("resultado")
-        modo = ctx.get("modo")
-        if res:
-            zon = res.get("zoneamento") or {}
-            estudo = ctx.get("estudo") or {}
-            ponto = estudo
-            registrar_evento(
-                "consulta", modo=modo, bairro=res.get("bairro_oficial"), zona=zon.get("sigla"),
-                cindacta_falhou=not (ctx.get("cindacta") or {}).get("disponivel"),
-                desenho_falhou=bool(estudo.get("anexo_indisponivel")),
-                lat=_arredondar(ponto.get("lat")), lon=_arredondar(ponto.get("lon")))
-        elif ctx.get("tipo_erro"):
-            registrar_evento("erro", modo=modo, erro=ctx["tipo_erro"])
+        if caminho == "/consulta" and ctx is not None and resp.status_code == 200:
+            res, modo = ctx.get("resultado"), ctx.get("modo")
+            if res and not _repetida():
+                zon = res.get("zoneamento") or {}
+                estudo = ctx.get("estudo") or {}
+                registrar_evento(
+                    "consulta", modo=modo, bairro=res.get("bairro_oficial"), zona=zon.get("sigla"),
+                    cindacta_falhou=not (ctx.get("cindacta") or {}).get("disponivel"),
+                    desenho_falhou=bool(estudo.get("anexo_indisponivel")),
+                    lat=estudo.get("lat"), lon=estudo.get("lon"), origem=_origem())
+                return resp
+            if ctx.get("tipo_erro") and not _repetida():
+                registrar_evento("erro", modo=modo, erro=ctx["tipo_erro"])
+                return resp
+        if (navegacao and request.method == "GET" and resp.status_code == 200 and caminho in PAGINAS
+                and not (caminho == "/consulta" and request.args) and not _repetida()):
+            registrar_evento("visita", pagina=PAGINAS[caminho], origem=_origem())
     except Exception as e:  # a coleta nunca pode derrubar uma página
-        print(f"[PAINEL][aviso] coleta: {type(e).__name__}", flush=True)
+        print(f"[CENTRAL][aviso] coleta: {type(e).__name__}", flush=True)
     return resp
 
 
-# ---------------------------------------------------------------- painel
 def registrar(app, excedeu_limite):
     template_rendered.connect(_guardar_contexto, app)
     app.after_request(_coletar)
@@ -205,55 +225,14 @@ def registrar(app, excedeu_limite):
     def _flag():
         return {"painel_ativo": ativo()}
 
-    def _exigir_senha():
-        senha = os.environ.get("PAINEL_SENHA", "")
-        if not senha:
-            abort(404)
-        dada = (request.authorization.password if request.authorization else "") or ""
-        if hashlib.sha256(dada.encode()).digest() == hashlib.sha256(senha.encode()).digest():
-            return None
-        if dada and excedeu_limite("painel", 10, 600):
-            return Response("Muitas tentativas. Espere alguns minutos.", 429)
-        return Response("Senha necessária.", 401, {"WWW-Authenticate": 'Basic realm="Painel", charset="UTF-8"'})
-
-    def _periodo():
+    @app.route("/e", methods=["POST"])
+    def evento_cliente():
+        """Cliques do navegador (espelho dos eventos do GA4, funciona mesmo com bloqueador)."""
         try:
-            dias = min(max(int(request.args.get("dias", 7)), 1), 3650)
-        except ValueError:
-            dias = 7
-        hoje = datetime.now(BRT).replace(hour=0, minute=0, second=0, microsecond=0)
-        return (hoje - timedelta(days=dias - 1)).astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-
-    def _privado(resp):
-        resp.headers["Cache-Control"] = "no-store"
-        resp.headers["X-Robots-Tag"] = "noindex, nofollow"
-        return resp
-
-    @app.route("/painel")
-    def painel():
-        negado = _exigir_senha()
-        return negado or _privado(Response(render_template("painel.html"), mimetype="text/html"))
-
-    @app.route("/painel/dados")
-    def painel_dados():
-        negado = _exigir_senha()
-        if negado:
-            return negado
-        try:
-            linhas = ler(_periodo())
+            nome = request.get_data(as_text=True)[:40].strip()
+            if (ativo() and nome in ACOES and not _RE_ROBO.search(request.headers.get("User-Agent", ""))
+                    and not _dono() and not excedeu_limite("evento", 120, 600) and not _repetida(nome)):
+                registrar_evento("acao", acao=nome)
         except Exception as e:
-            return _privado(jsonify({"erro": f"Não consegui ler o banco ({type(e).__name__})."})), 502
-        return _privado(jsonify({"linhas": linhas, "banco": "supabase" if _supabase() else "arquivo",
-                                 "cortado": len(linhas) >= MAX_LINHAS}))
-
-    @app.route("/painel/csv")
-    def painel_csv():
-        negado = _exigir_senha()
-        if negado:
-            return negado
-        saida = io.StringIO()
-        w = csv.DictWriter(saida, fieldnames=CAMPOS, extrasaction="ignore")
-        w.writeheader()
-        w.writerows(ler(_periodo()))
-        return _privado(Response(saida.getvalue(), mimetype="text/csv",
-                                 headers={"Content-Disposition": "attachment; filename=gabarito_eventos.csv"}))
+            print(f"[CENTRAL][aviso] evento: {type(e).__name__}", flush=True)
+        return ("", 204, {"Cache-Control": "no-store"})

@@ -9,7 +9,8 @@
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-DKFJ0FHDN6"></script>
 <script>
   window.dataLayer = window.dataLayer || [];
-  function gtag(){dataLayer.push(arguments);}
+  /* cada evento do GA4 também vai, só o nome, para a contagem própria (/e): funciona com bloqueador */
+  function gtag(){dataLayer.push(arguments);{% if painel_ativo %}try{if(arguments[0]==='event'&&!gabInterno&&navigator.sendBeacon)navigator.sendBeacon('/e',String(arguments[1]).slice(0,40))}catch(e){}{% endif %}}
   gtag('js', new Date());
   /* Tráfego interno (do dono): abrir o site uma vez com ?interno=1 marca este navegador; ?interno=0 desmarca.
      O GA4 recebe traffic_type=internal e o filtro de dados do GA4 exclui. Independe de IP/cidade. */
