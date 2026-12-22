@@ -422,7 +422,10 @@
     // 30 s por página (conta de novo a cada página aberta); dentro da própria página de apoio não faz sentido
     var segundos = 0;
     var naPaginaApoio = location.pathname.indexOf("/apoiar") === 0;
-    var relogio = naPaginaApoio ? 0 : setInterval(function () {
+    /* celular lendo uma ficha: o aviso cobriria metade da tela no meio da leitura. Ali ele não sobe sozinho; o cartão
+       de apoio no fim da ficha e o "Apoiar" do topo continuam. */
+    var celLendoFicha = !!document.getElementById("ficha-meta") && window.matchMedia && window.matchMedia("(max-width: 560px)").matches;
+    var relogio = (naPaginaApoio || celLendoFicha) ? 0 : setInterval(function () {
       if (dispensado()) { clearInterval(relogio); return; }
       if (document.visibilityState !== "visible" || !doacao.hidden) return;
       segundos++;
