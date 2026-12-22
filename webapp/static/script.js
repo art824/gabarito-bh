@@ -1143,7 +1143,11 @@
       relatoStatus.hidden = false;
       relatoStatus.classList.toggle("relato-status-erro", !!erro);
     }
-    function fecharRelato() {
+    var janelaRelato = null;
+    function fecharRelato(peloHistorico) {
+      if (modalRelato.hidden) return;
+      if (janelaRelato && window.GabaritoJanela && peloHistorico !== true) window.GabaritoJanela.fechou(janelaRelato);
+      janelaRelato = null;
       modalRelato.hidden = true;
       relatoStatus.hidden = true;
       relatoEnviar.disabled = false;
@@ -1151,11 +1155,16 @@
     }
 
     btnAbrirRelato.addEventListener("click", function () {
+      if (!modalRelato.hidden) return;
       modalRelato.hidden = false;
-      relatoMsg.focus();
+      modalRelato.scrollTop = 0;
+      // a página atrás não rola e o "voltar" do celular fecha a janela
+      if (window.GabaritoJanela) janelaRelato = window.GabaritoJanela.abrir(function () { fecharRelato(true); });
+      // no toque, sem foco automático: o teclado subiria por cima da explicação antes de a pessoa ler
+      if (!window.matchMedia("(pointer: coarse)").matches) relatoMsg.focus();
     });
     modalRelato.querySelectorAll("[data-fechar-relato]").forEach(function (el) {
-      el.addEventListener("click", fecharRelato);
+      el.addEventListener("click", function () { fecharRelato(); });
     });
     modalRelato.addEventListener("click", function (e) {
       if (e.target === modalRelato) fecharRelato();
@@ -1282,8 +1291,8 @@
       '<fieldset><legend>Coordenadas</legend><p class="exportar-nota">UTM real (SIRGAS 2000 / 23S), o mesmo sistema das plantas da Prefeitura. O desenho entra na posição certa sobre um levantamento topográfico, sem girar nada.</p></fieldset>' +
       (soContorno ? '<p class="exportar-aviso">Para este lote não foi possível calcular o envelope construtivo com segurança, então o arquivo leva só o contorno oficial (e as construções existentes, quando houver).</p>' : '') +
       '</div></div>' +
-      '<div class="exportar-rodape">' +
       '<p class="exportar-cred">É um estudo preliminar: não substitui o projeto nem a consulta oficial à Prefeitura.</p>' +
+      '<div class="exportar-rodape">' +
       '<p class="exportar-tam" data-tam aria-live="polite"></p>' +
       '<button type="button" class="exportar-baixar">Baixar arquivo .dxf</button></div></div>';
     document.body.appendChild(fundo);
@@ -1298,7 +1307,11 @@
       /* medido em um lote real: o arquivo completo tem 35 KB e cada camada pesa de 0,2 a 1,8 KB, então quase não muda com a escolha */
       tam.textContent = n ? "Arquivo pequeno: cerca de 35 KB (" + n + (n === 1 ? " camada)" : " camadas)") : "Escolha ao menos um item.";
     }
-    function fechar() {
+    var janela = null, fechado = false;
+    function fechar(peloHistorico) {
+      if (fechado) return;
+      fechado = true;
+      if (janela && window.GabaritoJanela && peloHistorico !== true) window.GabaritoJanela.fechou(janela);
       fundo.classList.remove("aberto");
       document.removeEventListener("keydown", tecla);
       setTimeout(function () { fundo.remove(); }, 260);
@@ -1306,8 +1319,10 @@
     function tecla(e) { if (e.key === "Escape") fechar(); }
     fundo.addEventListener("change", atualizar);
     fundo.addEventListener("click", function (e) { if (e.target === fundo) fechar(); });
-    fundo.querySelector(".exportar-fechar").addEventListener("click", fechar);
+    fundo.querySelector(".exportar-fechar").addEventListener("click", function () { fechar(); });
     document.addEventListener("keydown", tecla);
+    // a página atrás não rola e o "voltar" do celular fecha a janela
+    if (window.GabaritoJanela) janela = window.GabaritoJanela.abrir(function () { fechar(true); });
     botao.addEventListener("click", function () {
       var lista = marcadas(); if (!lista.length) return;
       var link = document.createElement("a");

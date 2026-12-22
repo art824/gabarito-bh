@@ -499,8 +499,9 @@
       '<button type="button" data-v="local" class="on">Perto de zero</button><button type="button" data-v="utm">UTM real</button></div></fieldset>' +
       '<p class="exportar-nota" data-nota></p>' +
       '</div></div>' +
-      '<div class="exportar-rodape">' +
+      // os créditos ficam fora do rodapé: o rodapé fica preso no pé da janela (botão Baixar sempre à vista) e precisa ser curto
       '<p class="exportar-cred">Prédios: Overture Maps e OpenStreetMap; altura: Prefeitura de Belo Horizonte (BHMap, 2015). Terreno: curvas de nível da Prefeitura de Belo Horizonte / Prodabel (2015), CC BY. Ruas: OpenStreetMap (ODbL), largura estimada pela classe da via.</p>' +
+      '<div class="exportar-rodape">' +
       '<p class="exportar-tam" data-tam aria-live="polite">Calculando o tamanho…</p>' +
       '<button type="button" class="exportar-baixar">Baixar</button><p class="exportar-erro" role="alert" hidden></p></div></div>' +
       '<div class="exportar-painel exportar-formatos" id="painel-formatos" role="dialog" aria-modal="true" aria-label="Qual formato escolher" hidden>' +
@@ -705,13 +706,20 @@
       }, 120);
     }
 
-    function alternar(abrirPainel) {
+    var janela = null;
+    function alternar(abrirPainel, peloHistorico) {
+      if (abrirPainel === estado.aberto) return;
       estado.aberto = abrirPainel;
       if (abrirPainel) {
         fundo.hidden = false;
+        painel.scrollTop = 0; fundo.scrollTop = 0;   // reabre sempre do começo (não onde a pessoa tinha parado)
+        // a página atrás não rola e o "voltar" do celular fecha a janela (script.js)
+        if (window.GabaritoJanela) janela = window.GabaritoJanela.abrir(function () { alternar(false, true); });
         requestAnimationFrame(function () { fundo.classList.add("aberto"); });
         estimar();
       } else {
+        if (janela && window.GabaritoJanela && !peloHistorico) window.GabaritoJanela.fechou(janela);
+        janela = null;
         fundo.classList.remove("aberto");
         ajuda.hidden = true; ajudaCoord.hidden = true; painel.hidden = false;
         setTimeout(function () { if (!estado.aberto) fundo.hidden = true; }, 260);

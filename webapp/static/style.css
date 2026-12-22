@@ -915,24 +915,27 @@ input[type="range"]::-moz-range-thumb {
 .modal-fundo {
   position: fixed; inset: 0; z-index: 100;
   background: rgba(20,32,44,.55);
-  display: flex; align-items: center; justify-content: center;
-  padding: 20px;
+  display: flex; align-items: flex-start; justify-content: center; box-sizing: border-box;
+  height: 100vh; height: 100dvh; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+  padding: max(20px, env(safe-area-inset-top, 0px)) 20px max(20px, env(safe-area-inset-bottom, 0px));
 }
 .modal-caixa {
   background: var(--papel-vivo);
   border: 2px solid var(--tinta);
   box-shadow: var(--sombra3d, 10px 10px 0 rgba(0,0,0,.3));
-  max-width: 520px; width: 100%;
+  max-width: 520px; width: 100%; box-sizing: border-box;
   padding: 30px 34px;
-  position: relative;
+  position: relative; margin: auto;   /* centrada; mais alta que a tela (teclado aberto), rola no fundo sem cortar o topo */
 }
+@media (max-width: 640px) { .modal-caixa { padding: 24px 18px 20px; } }
 .modal-caixa h3 {
   font-family: var(--serif); font-size: 24px; font-weight: 600;
   letter-spacing: -0.01em; margin: 0 0 16px;
 }
 .modal-acoes { display: flex; align-items: center; justify-content: center; gap: 18px; flex-wrap: wrap; }
 .modal-fechar {
-  position: absolute; top: 10px; right: 14px;
+  position: absolute; top: 4px; right: 6px;
+  display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0;
   background: none; border: none; cursor: pointer;
   font-size: 26px; line-height: 1; color: var(--grafite);
 }
@@ -2145,7 +2148,10 @@ dialog.info-dialog.fechando::backdrop { animation: dialogo-fundo-sai .2s ease bo
 .apoio-home { padding-top: 80px; padding-bottom: 0; } /* 80 abaixo da ultima faixa */
 .apoio-home .doacao-cartao { margin: 0 auto; max-width: 760px; } /* mesma coluna do FAQ (.faq = 760px) */
 @media (max-width: 560px) {
-  .doacao-popup { right: 12px; left: 12px; bottom: 12px; width: auto; padding: 20px 18px 10px; }
+  /* iPhone: acima da barra de gestos e nunca mais alto que a parte visível da tela (rola por dentro) */
+  .doacao-popup { right: 12px; left: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); width: auto; padding: 20px 18px 10px;
+    box-sizing: border-box; max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    overflow-y: auto; overscroll-behavior: contain; }
   .doacao-corpo, .doacao-cartao { flex-direction: column; align-items: stretch; }
   /* no celular a pessoa não lê o QR da própria tela: só o botão de copiar */
   .doacao-qr { display: none; }
@@ -2349,14 +2355,19 @@ html.mapa-cheio, html.mapa-cheio body { overflow: hidden; }
 /* os dois botões do mapa têm o mesmo tamanho, a mesma grade e o mesmo canto direito */
 .mapa-dxf, .mapa-exportar { box-sizing: border-box; width: 188px; min-height: 40px; justify-content: center; line-height: 1.2; }
 .mapa-exportar { bottom: calc(var(--faixa-b, 98px) + 14px + 48px); cursor: pointer; }
+/* iPhone: a janela cabe na altura VISÍVEL (dvh, sem a barra do Safari), respeita o entalhe (safe-area), rola por dentro sem
+   arrastar a página atrás (overscroll contain + html.janela-aberta) e mantém título/✕ em cima e o botão Baixar embaixo (sticky) */
 .exportar-fundo {
-  position: fixed; inset: 0; z-index: 1001; display: flex; align-items: center; justify-content: center; padding: 14px;
+  position: fixed; inset: 0; z-index: 1001; display: flex; align-items: flex-start; justify-content: center; box-sizing: border-box;
+  height: 100vh; height: 100dvh; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+  padding: max(14px, env(safe-area-inset-top, 0px)) max(14px, env(safe-area-inset-right, 0px)) max(14px, env(safe-area-inset-bottom, 0px)) max(14px, env(safe-area-inset-left, 0px));
   background: rgba(20, 32, 44, .38); opacity: 0; transition: opacity .25s ease;
 }
 .exportar-fundo[hidden] { display: none; }
 .exportar-fundo.aberto { opacity: 1; }
 .exportar-painel {
-  width: min(380px, 100%); max-height: calc(100vh - 28px); overflow-y: auto;
+  margin: auto; box-sizing: border-box; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+  width: min(380px, 100%); max-height: calc(100vh - 28px); max-height: calc(100dvh - max(14px, env(safe-area-inset-top, 0px)) - max(14px, env(safe-area-inset-bottom, 0px))); overflow-y: auto;
   background: var(--papel-vivo, #FBF8F0); color: var(--tinta); border: 1.5px solid var(--tinta); padding: 16px 18px 18px;
   box-shadow: 0 16px 40px rgba(0, 0, 0, .35); font-family: var(--sans); font-size: 13px; line-height: 1.45;
   transform: translateY(10px) scale(.985); transition: transform .25s ease;
@@ -2372,8 +2383,16 @@ html.mapa-cheio, html.mapa-cheio body { overflow: hidden; }
 @media (max-width: 760px) { .exportar-grade { grid-template-columns: 1fr; } }
 .exportar-grade .exportar-seg button[disabled] { cursor: default; }
 :root[data-tema="escuro"] .exportar-painel { background: var(--elevado); border-color: var(--linha, #3A3A3A); }
-.exportar-topo { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; font-size: 15px; }
-.exportar-fechar { background: none; border: 0; color: var(--tinta); font-size: 22px; line-height: 1; cursor: pointer; padding: 2px 6px; }
+.exportar-topo {
+  display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 15px;
+  position: sticky; top: -16px; z-index: 2; margin: -16px -18px 4px; padding: 10px 6px 6px 18px; background: inherit;
+}
+/* ✕: alvo de 44 px sem aumentar a linha do título */
+.exportar-fechar {
+  flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px;
+  background: none; border: 0; color: var(--tinta); font-size: 24px; line-height: 1; cursor: pointer; padding: 0;
+}
+.exportar-fechar:focus-visible { outline: 2px solid var(--terra); outline-offset: -4px; }
 .exportar-painel fieldset { border: 0; margin: 0 0 12px; padding: 0; min-width: 0; }
 .exportar-painel legend { display: flex; justify-content: space-between; align-items: baseline; width: 100%; font-family: var(--mono); font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--grafite); padding: 0; margin-bottom: 6px; }
 .exportar-ajuda { font: inherit; font-size: 11px; letter-spacing: 0; text-transform: none; color: var(--terra); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
@@ -2393,6 +2412,7 @@ html.mapa-cheio, html.mapa-cheio body { overflow: hidden; }
 .exportar-seg button:disabled { cursor: not-allowed; }
 .exportar-nota, .exportar-aviso, .exportar-cred { margin: 0 0 8px; color: var(--grafite); font-size: 12px; }
 .exportar-cred { font-size: 11px; }
+.exportar-painel > .exportar-cred { margin: 12px 0 0; }
 .exportar-tam { margin: 10px 0 8px; font-weight: 600; }
 .exportar-baixar {
   width: 100%; font: inherit; font-weight: 700; padding: 11px; cursor: pointer; color: #FFF4EC; background: var(--acao, #B0402C);
@@ -2427,7 +2447,10 @@ html.mapa-cheio, html.mapa-cheio body { overflow: hidden; }
 .guia-destaque { margin: 26px 0 8px; padding: 18px 20px 6px; border: 1.5px solid var(--terra); background: rgba(176, 64, 44, .06); }
 .guia-destaque h2 { font-family: var(--serif); font-size: 24px; line-height: 1.2; margin: 0 0 10px; }
 .guia-novo { display: inline-block; margin: 0 0 8px; padding: 2px 8px; font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: #FFF4EC; background: var(--terra); }
-.exportar-rodape { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--linha, #D9D1BD); }
+.exportar-rodape {
+  position: sticky; bottom: -18px; z-index: 2; margin: 14px -18px -18px; padding: 10px 18px 18px;
+  background: inherit; border-top: 1px solid var(--linha, #D9D1BD);
+}
 .exportar-rodape .exportar-tam { margin: 8px 0; }
 .exportar-grade .exportar-aviso { margin-top: 12px; }
 
