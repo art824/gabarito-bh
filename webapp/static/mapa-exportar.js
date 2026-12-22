@@ -777,11 +777,14 @@
       gerar().then(function (m) {
         if (!m.n.lote && !m.n.entorno && !estado.lote) throw new Error("Nenhum prédio dentro do raio escolhido.");
         var blob = new Blob([m.texto], { type: "text/plain;charset=utf-8" });
-        var a = document.createElement("a");
-        a.href = URL.createObjectURL(blob);
-        a.download = "gabarito-entorno-3d-" + estado.raio + "m." + estado.formato;
-        document.body.appendChild(a); a.click(); a.remove();
-        setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+        var nome = "gabarito-entorno-3d-" + estado.raio + "m." + estado.formato;
+        if (window.GabaritoEntregar) window.GabaritoEntregar(blob, nome);
+        else {
+          var a = document.createElement("a"), u = URL.createObjectURL(blob);
+          a.href = u; a.download = nome;
+          document.body.appendChild(a); a.click(); a.remove();
+          setTimeout(function () { URL.revokeObjectURL(u); }, 60000);
+        }
         try { if (typeof window.gtag === "function") window.gtag("event", "baixar_entorno_3d", { formato: estado.formato, raio: estado.raio, lote: estado.lote, predios: estado.predios, terreno: estado.terreno }); } catch (e) { /* analytics é opcional */ }
       }).catch(function (e) {
         erroEl.textContent = "Não consegui montar o arquivo (" + (e && e.message ? e.message : "erro") + "). Tente de novo.";

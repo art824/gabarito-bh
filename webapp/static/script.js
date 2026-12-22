@@ -54,6 +54,37 @@
     });
   })();
 
+  /* Entregar um arquivo gerado (DXF do lote, entorno 3D). No toque, a folha de compartilhar do sistema quando ela aceita
+     arquivos (no iPhone é o caminho para "Salvar em Arquivos"); senão, download por link. O endereço temporário do
+     arquivo só é apagado depois de 60 s (celular lento começava a gravar depois de apagado). Devolve uma promessa com
+     "compartilhado", "baixado", "cancelado" ou "precisa-toque" (o navegador pediu um toque novo para compartilhar). */
+  (function () {
+    function porLink(blob, nome) {
+      var url = URL.createObjectURL(blob), a = document.createElement("a");
+      a.href = url; a.download = nome; a.rel = "noopener";
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+      return "baixado";
+    }
+    window.GabaritoEntregar = function (blob, nome) {
+      var toque = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+      if (toque && navigator.share && navigator.canShare && typeof File === "function") {
+        var arq = null;
+        try { arq = new File([blob], nome, { type: blob.type || "application/octet-stream" }); } catch (e) { arq = null; }
+        var pode = false;
+        try { pode = !!arq && navigator.canShare({ files: [arq] }); } catch (e) { pode = false; }
+        if (pode) {
+          return navigator.share({ files: [arq], title: nome }).then(function () { return "compartilhado"; }, function (e) {
+            if (e && e.name === "AbortError") return "cancelado";
+            if (e && e.name === "NotAllowedError") return "precisa-toque";
+            return porLink(blob, nome);
+          });
+        }
+      }
+      return Promise.resolve(porLink(blob, nome));
+    };
+  })();
+
   /* ficha carregada = uma consulta bem-sucedida foi exibida */
   /* Parâmetros anônimos da ficha: zona e bairro oficial (nunca o endereço), e se o CINDACTA / o desenho
      ficaram indisponíveis. Lê o #ficha-meta (consulta.html). Alimenta as dimensões do GA4. */
@@ -1298,14 +1329,19 @@
       '<p class="exportar-cred">É um estudo preliminar: não substitui o projeto nem a consulta oficial à Prefeitura.</p>' +
       '<div class="exportar-rodape">' +
       '<p class="exportar-tam" data-tam aria-live="polite"></p>' +
-      '<button type="button" class="exportar-baixar">Baixar arquivo .dxf</button></div></div>';
+      '<button type="button" class="exportar-baixar">Baixar arquivo .dxf</button><p class="exportar-erro" role="alert" hidden></p></div></div>';
     document.body.appendChild(fundo);
-    var botao = fundo.querySelector(".exportar-baixar"), tam = fundo.querySelector("[data-tam]");
+    var botao = fundo.querySelector(".exportar-baixar"), tam = fundo.querySelector("[data-tam]"), erroCad = fundo.querySelector(".exportar-erro");
+    var gerando = false, pronto = null, nomeArq = "gabarito_lote.dxf";
     function marcadas() {
       return Array.prototype.filter.call(fundo.querySelectorAll("input[data-c]"), function (c) { return c.checked; })
         .map(function (c) { return c.getAttribute("data-c"); });
     }
     function atualizar() {
+      if (gerando) return;
+      pronto = null;   // mudou a escolha: o arquivo já baixado não vale mais
+      erroCad.hidden = true;
+      botao.textContent = "Baixar arquivo .dxf";
       var n = marcadas().length;
       botao.disabled = !n;
       /* medido em um lote real: o arquivo completo tem 35 KB e cada camada pesa de 0,2 a 1,8 KB, então quase não muda com a escolha */
@@ -1327,13 +1363,49 @@
     document.addEventListener("keydown", tecla);
     // a página atrás não rola e o "voltar" do celular fecha a janela
     if (window.GabaritoJanela) janela = window.GabaritoJanela.abrir(function () { fechar(true); });
+    /* o arquivo vem por fetch: a janela fica aberta dizendo o que está acontecendo (o servidor grátis pode levar ~1 min
+       para acordar), o erro aparece em português e a entrega é a mesma do 3D (GabaritoEntregar: no iPhone, Salvar em Arquivos) */
+    function entregarCad() {
+      return window.GabaritoEntregar(pronto, nomeArq).then(function (como) {
+        if (como === "cancelado" || como === "precisa-toque") {
+          botao.disabled = false; botao.textContent = "Salvar o arquivo";
+          tam.textContent = "Arquivo pronto. Toque em Salvar o arquivo.";
+          return;
+        }
+        botao.textContent = "Pronto ✓";
+        tam.textContent = como === "compartilhado" ? "Arquivo entregue." : "Arquivo baixado: fica em Downloads (no celular, em Arquivos ou Downloads) e abre no programa de CAD do computador.";
+        setTimeout(fechar, como === "compartilhado" ? 900 : 2600);
+      });
+    }
     botao.addEventListener("click", function () {
+      if (gerando) return;
+      if (pronto) { entregarCad(); return; }
       var lista = marcadas(); if (!lista.length) return;
-      var link = document.createElement("a");
-      link.href = a.href + (a.href.indexOf("?") < 0 ? "?" : "&") + "camadas=" + lista.join(",");
-      link.download = ""; document.body.appendChild(link); link.click(); link.remove();
+      var url = a.href + (a.href.indexOf("?") < 0 ? "?" : "&") + "camadas=" + lista.join(",");
+      gerando = true; erroCad.hidden = true;
+      botao.disabled = true; botao.textContent = "Gerando o arquivo…";
+      tam.textContent = "Gerando o arquivo… pode levar até 1 min se o servidor estiver acordando.";
       ga("baixou_dxf", { onde: onde, camadas: lista.length });
-      setTimeout(fechar, 250);
+      fetch(url, { credentials: "same-origin" }).then(function (r) {
+        if (!r.ok) { var e = new Error("http " + r.status); e.status = r.status; throw e; }
+        var m = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(r.headers.get("Content-Disposition") || "");
+        if (m) nomeArq = decodeURIComponent(m[1]);
+        return r.blob();
+      }).then(function (b) {
+        gerando = false;
+        pronto = new Blob([b], { type: "application/octet-stream" });
+        return entregarCad();
+      }).catch(function (e) {
+        gerando = false;
+        var s = e && e.status;
+        erroCad.textContent = s === 429 ? "Muitos pedidos seguidos. Espere um minuto e tente de novo."
+          : s === 422 ? "Este lote não tem desenho para exportar (não foi identificado no cadastro)."
+          : s === 400 ? "Escolha ao menos um item."
+          : "Não consegui gerar o arquivo agora (o servidor pode estar acordando). Tente de novo em instantes.";
+        erroCad.hidden = false;
+        botao.disabled = false; botao.textContent = "Tentar de novo";
+        tam.textContent = "";
+      });
     });
     atualizar();
     fundo.hidden = false;
