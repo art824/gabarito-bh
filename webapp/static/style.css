@@ -2633,3 +2633,21 @@ html.chegando.com-quadro body::before { display: none; }
   .consulta-topo.com-ficha .caixa-busca .dica { display: none; }
   .consulta-topo.com-ficha .modo { padding: 8px 12px; font-size: 10.5px; }
 }
+
+/* ---------- botão "Explorar a cidade" na barra: vazado e "em breve" (a busca ao contrário ainda não está no ar) ---------- */
+nav .links .nav-explorar {
+  display: inline-flex; align-items: center; gap: 7px; color: var(--tinta); background: transparent;
+  border: 2px solid var(--tinta); padding: 7px 14px; font-weight: 600; cursor: default; opacity: .62;
+  transition: opacity .25s ease;
+}
+nav .links .nav-explorar:hover, nav .links .nav-explorar:focus-visible { opacity: .8; }
+nav .links .nav-explorar .tag-breve {
+  font: 600 9.5px var(--mono, monospace); letter-spacing: .06em; text-transform: uppercase;
+  background: var(--terra); color: var(--papel); padding: 2px 5px;
+}
+nav .links .nav-explorar + a.destaque { margin-left: 10px; }
+@media (max-width: 760px) { nav .links .nav-explorar .nav-lote { display: none; } }
+@media (max-width: 420px) { nav .links .nav-explorar { padding: 6px 9px; gap: 5px; } nav .links .nav-explorar + a.destaque { margin-left: 6px; } }
+@media (max-width: 520px) { nav .links .nav-explorar { white-space: nowrap; } nav .links .nav-explorar .tag-breve { display: none; } nav .links .nav-explorar::after { content: "·breve"; font: 600 9px var(--mono); color: var(--terra); text-transform: uppercase; } }
+@media (max-width: 520px) { nav .links a.destaque .nav-lote { display: none; } nav .links .nav-explorar ~ a.destaque { padding-left: 11px; padding-right: 11px; } }
+@media (max-width: 400px) { nav .links .nav-explorar ~ a.destaque ~ * { margin-left: 4px; } .wordmark .bh { display: none; } nav .links .nav-explorar::after { content: none; } }

@@ -119,8 +119,8 @@
        "CAD" aciona o botão de sempre; "Entorno 3D" acende quando o mapa-exportar.js fica pronto. #}
     <div class="baixar-cel">
       <span class="baixar-cel-rotulo">Baixar:</span>
-      {% if resultado.lote_real %}<button type="button" class="botao botao-mini" data-abre-cad>CAD (.dxf)</button>{% endif %}
       <button type="button" class="botao botao-mini" data-abre-3d disabled>Entorno 3D</button>
+      {% if resultado.lote_real %}<button type="button" class="botao botao-mini" data-abre-cad>CAD (.dxf)</button>{% endif %}
     </div>
 
     <!-- cabeçalho que só aparece na impressão/PDF -->
@@ -849,12 +849,12 @@
 
 
     <div class="estudo-dxf estudo-dxf-fora">
+      <button type="button" class="botao botao-mini botao-3d" data-abre-3d disabled>Baixar entorno 3D</button>
       {% if resultado.lote_real %}
       <a id="baixar-dxf" class="botao botao-mini" href="/consulta/dxf?lat={{ resultado.entrada.lat }}&amp;lon={{ resultado.entrada.lon }}{% if identificacao and identificacao.indice_cadastral %}&amp;indice={{ identificacao.indice_cadastral|urlencode }}{% endif %}" download
          {% if identificacao and identificacao.indice_cadastral %}data-indice="{{ identificacao.indice_cadastral }}"{% endif %}
          {% if not desenho or desenho.sem_afastamentos %}data-so-contorno="1"{% endif %}>Baixar para CAD (.dxf)</a>
       {% endif %}
-      <button type="button" class="botao botao-mini botao-3d" data-abre-3d disabled>Baixar entorno 3D</button>
       {% if resultado.lote_real %}
       <span class="mono">{% if desenho and not desenho.sem_afastamentos %}contorno do lote, envelope e projeção{% else %}contorno do lote (o envelope não pôde ser calculado){% endif %}, em UTM (SIRGAS 2000 / 23S)</span>
       {% endif %}

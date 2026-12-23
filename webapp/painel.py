@@ -36,7 +36,7 @@ SUPABASE_CHAVE = os.environ.get("SUPABASE_KEY", "sb_publishable_14UjF-WUf11reBTu
 
 PAGINAS = {"/": "home", "/consulta": "consulta", "/sobre": "sobre", "/apoiar": "apoiar", "/exemplos": "exemplos",
            "/privacidade": "privacidade", "/baixar-lote-dxf-bh": "baixar-dxf", "/como-consultar-zoneamento-bh": "guia"}
-ACOES = {"cta_consultar", "cta_dxf", "cta_3d", "busca_enviada", "busca_falhou", "mapa_3d", "baixar_entorno_3d",
+ACOES = {"cta_consultar", "cta_explorar_em_breve", "cta_dxf", "cta_3d", "busca_enviada", "busca_falhou", "mapa_3d", "baixar_entorno_3d",
          "baixou_dxf", "estudo_beta_aberto", "estudo_bloqueado_celular", "slider_altura_usado", "link_copiado",
          "info_aberta", "tema_alternado", "relato_enviado", "reportar_desenho", "contato_email_clicado",
          "clique_campus_mobile", "clique_guia", "chegada_lote", "mapa_pronto", "erro_js", "parte_indisponivel",
