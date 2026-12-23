@@ -40,7 +40,8 @@ ACOES = {"cta_consultar", "cta_dxf", "cta_3d", "busca_enviada", "busca_falhou", 
          "baixou_dxf", "estudo_beta_aberto", "estudo_bloqueado_celular", "slider_altura_usado", "link_copiado",
          "info_aberta", "tema_alternado", "relato_enviado", "reportar_desenho", "contato_email_clicado",
          "clique_campus_mobile", "clique_guia", "chegada_lote", "mapa_pronto", "erro_js", "parte_indisponivel",
-         "apoio_aberto", "pix_copiado"}
+         "apoio_aberto", "pix_copiado", "apoio_clicado", "doacao_pix_copiado", "doacao_aviso_aberto",
+         "doacao_aviso_fechado", "doacao_contato_aberto", "doacao_link_clicado", "link_compartilhado"}
 
 _RE_ROBO = re.compile(r"bot|crawl|spider|monitor|uptime|ping|preview|headless|python-requests|curl|wget|"
                       r"whatsapp|facebookexternalhit|skype|slurp|lighthouse|pagespeed", re.I)

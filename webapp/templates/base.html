@@ -6,7 +6,9 @@
 <title>{% block titulo %}Gabarito — parâmetros urbanísticos de BH{% endblock %}</title>
 {% if resultado %}<meta name="robots" content="noindex">{% endif %}
 <!-- Google tag (gtag.js) -->
-<script async src="https://www.googletagmanager.com/gtag/js?id=G-DKFJ0FHDN6"></script>
+<script>/* teste local (localhost, 127.0.0.1, rede da casa): nada vai ao GA4 de produção */
+  window.gabLocal = /^(localhost|127\.|\[::1\]|0\.0\.0\.0|192\.168\.|10\.)|\.(localhost|test)$/.test(location.hostname);
+  if (!window.gabLocal) { var _g = document.createElement('script'); _g.async = true; _g.src = 'https://www.googletagmanager.com/gtag/js?id=G-DKFJ0FHDN6'; document.head.appendChild(_g); }</script>
 <script>
   window.dataLayer = window.dataLayer || [];
   /* cada evento do GA4 também vai, só o nome, para a contagem própria (/e): funciona com bloqueador */
@@ -18,7 +20,7 @@
   try {
     if (location.search.indexOf('interno=1') > -1) localStorage.setItem('gab_interno', '1');
     if (location.search.indexOf('interno=0') > -1) localStorage.removeItem('gab_interno');
-    gabInterno = localStorage.getItem('gab_interno') === '1';
+    gabInterno = localStorage.getItem('gab_interno') === '1' || window.gabLocal;
   } catch (e) {}
   gtag('config', 'G-DKFJ0FHDN6', gabInterno ? { traffic_type: 'internal' } : {});
 </script>

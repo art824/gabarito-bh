@@ -97,6 +97,15 @@
       _p.cindacta = _meta.getAttribute("data-cindacta") || "ok";
       _p.desenho = _meta.getAttribute("data-desenho") || "ok";
     }
+    /* modo da busca, tempo do clique até a ficha pronta (ms, do navegador) e quantas fichas esta aba já abriu
+       (1 = primeira; mede quem consulta vários lotes seguidos). Nada disso identifica a pessoa. */
+    try {
+      var _m = document.querySelector("[name=modo]"); if (_m && _m.value) _p.modo = _m.value;
+      var _nav = performance.getEntriesByType && performance.getEntriesByType("navigation")[0];
+      if (_nav && _nav.responseEnd) _p.ms_ficha = Math.round(_nav.responseEnd);
+      var _n = parseInt(sessionStorage.getItem("gab_fichas") || "0", 10) + 1;
+      sessionStorage.setItem("gab_fichas", String(_n)); _p.ficha_n = _n;
+    } catch (e) {}
     ga("consulta_visualizada", _p);
     /* zona e bairro vão junto para cruzar a falha com o lugar no GA4 */
     if (_p.cindacta === "indisponivel") ga("parte_indisponivel", { parte: "cindacta", zona: _p.zona, bairro: _p.bairro });
