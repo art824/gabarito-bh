@@ -525,13 +525,20 @@
 
   /* baixa a vizinhança larga e a põe no mapa (invisível até mostrarVizinhos). Uma vez só: a segunda chamada devolve a mesma promessa. */
   var largaPedida = null;
+  /* O servidor atende um pedido por vez. Numa visita nova a vizinhança larga (~6 s no servidor) entrava na fila antes dos prédios e o 3D só
+     aparecia uns 7 s depois da ficha. Ela espera o 3D ligar, desistir ou 12 s. */
+  var depoisDo3D = new Promise(function (ok) {
+    document.addEventListener("gabarito-3d-pronto", ok);
+    document.addEventListener("gabarito-3d-fora", ok);
+    setTimeout(ok, sem3D() ? 0 : 12000);
+  });
   function porLarga(map, zd, largura, altura) {
     if (largaPedida) return largaPedida;
     var zLonge = Math.max(15, zd - 2);
     var mpp = function (z) { return 78271.517 * Math.cos(lat * Math.PI / 180) / Math.pow(2, z); };
     var rx = Math.min(1000, Math.ceil(largura / 2 * mpp(zLonge) * 1.08));
     var ry = Math.min(450, Math.ceil(altura / 2 * mpp(zLonge) * 1.15));
-    largaPedida = fetch("/consulta/mapa?lat=" + lat.toFixed(6) + "&lon=" + lon.toFixed(6) + "&rx=" + rx + "&ry=" + ry)
+    largaPedida = depoisDo3D.then(function () { return fetch("/consulta/mapa?lat=" + lat.toFixed(6) + "&lon=" + lon.toFixed(6) + "&rx=" + rx + "&ry=" + ry); })
       .then(function (r) { if (!r.ok) throw new Error("vizinhança larga: " + r.status); return r.json(); })
       .then(function (larga) {
         if (desistiu || !larga.features || !larga.features.length) return null;
@@ -712,6 +719,22 @@
     if (sem3D()) return;
     script3D().then(function (M) { if (M && M.preparar) M.preparar(lote, BASE_3D, JS_3D); });
   }
+  /* O ponto do lote já se sabe antes do contorno: o código do 3D e os pedaços de prédios em volta são pedidos logo, para a câmera
+     inclinar assim que a ficha aparece. Ficam guardados pelo navegador e o 3D os reaproveita. */
+  function adiantar3D() {
+    if (sem3D()) return;
+    script3D();
+    fetch(BASE_3D + "/meta.json").then(function (r) { return r.ok ? r.json() : null; }).then(function (m) {
+      if (!m || !m.zoom) return;
+      // a vista inclinada pede bem mais que o entorno do lote: cobre o que a tela vai mostrar, ou a câmera espera o resto
+      var n = Math.pow(2, m.zoom), cel = window.matchMedia("(pointer: coarse)").matches || window.innerWidth <= 780;
+      var dLat = (cel ? 450 : 650) / 110540, dLon = (cel ? 350 : Math.min(1100, window.innerWidth * 0.75)) / (111320 * Math.cos(lat * Math.PI / 180));
+      var X = function (lo) { return Math.floor((lo + 180) / 360 * n); };
+      var Y = function (la) { return Math.floor((1 - Math.asinh(Math.tan(la * Math.PI / 180)) / Math.PI) / 2 * n); };
+      for (var x = X(lon - dLon); x <= X(lon + dLon); x++) for (var y = Y(lat + dLat); y <= Y(lat - dLat); y++)
+        fetch(BASE_3D + "/" + m.zoom + "/" + x + "/" + y + ".pbf?v=" + encodeURIComponent(m.versao || "1")).catch(function () {});
+    }).catch(function () {});
+  }
   function carregar3D(map, lote) {
     if (sem3D()) return liberarVeu3D();
     script3D().then(function (M) {
@@ -807,6 +830,7 @@
       return d;
     });
   dadosPromessa.catch(function (e) { desistir(e.message); });
+  adiantar3D();                                  // depois do contorno na fila do servidor, antes de tudo o mais
 
   carregarJs(LIB_JS, function () {
     if (!window.maplibregl) return desistir("biblioteca não carregou");

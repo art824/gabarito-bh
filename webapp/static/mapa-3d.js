@@ -18,8 +18,9 @@
   // a 60/s de qualquer jeito enquanto a câmera muda (os nomes das ruas entram e saem por fade), então o limite só fazia tremer.
   var PAUSA_ANTES_MS = 500;           // espera depois do aviso de carregamento sumir (na chegada com zoom não há pausa: a câmera não para)
   var ACELERA_GIRO_MS = 1600;         // o giro ganha velocidade aos poucos, ainda durante a inclinação
-  var DURACAO_INCLINAR_MS = 3150;     // era 1800: 75% mais longa (pedido do dono, 17/12/2026)
-  var DURACAO_APARECER_MS = 1575;     // era 900: os prédios surgem no mesmo compasso
+  var ESPERA_CAMERA_MS = 400;         // depois de a ficha começar a subir
+  var DURACAO_INCLINAR_MS = 2800;
+  var DURACAO_APARECER_MS = 900;      // mais curta em 24/12: os prédios precisam aparecer logo
   var GIRO_CEL_S = 30;        // no celular o giro para sozinho, para não gastar bateria
   var ZOOM_MINIMO = 15;       // mais de longe os prédios não aparecem: o mapa fica plano
   var FOLGA_CAMADA_M = 11;    // dois prédios a menos disso de distância contam como vizinhos de "uma camada"
@@ -265,6 +266,7 @@
         fundoEscondido.forEach(function (x) { map.setPaintProperty(x[0], x[1], x[2]); });
       } catch (e) { /* mapa já desfeito */ }
       el.classList.remove("mapa-3d");
+      try { if (map.getPitch() > 1) map.easeTo({ pitch: 0, bearing: 0, duration: 700 }); } catch (e) {}   // inclinou antes da hora e não vai ter 3D
       evento(motivo);
     }
 
@@ -322,7 +324,7 @@
           if (!inclinado) pitch0 = map.getPitch();
           inclinado += dt * 1000;
           var p = Math.min(1, inclinado / DURACAO_INCLINAR_MS);
-          cam.pitch = pitch0 + (alvoPitch - pitch0) * (0.5 - 0.5 * Math.cos(Math.PI * p));
+          cam.pitch = pitch0 + (alvoPitch - pitch0) * Math.sin(Math.PI / 2 * p);   // arranca na hora e pousa macio (pedido do dono, 24/12)
         }
         vel = Math.min(1, vel + dt * 1000 / ACELERA_GIRO_MS);
         cam.bearing = map.getBearing() + dt * GRAUS_POR_S * vel * vel * (3 - 2 * vel);
@@ -490,13 +492,27 @@
     }
     document.addEventListener("gabarito-tema", function () { try { pintar(); } catch (e) {} });
 
+    /* A passagem para o 3D tem que acontecer logo que a ficha abre (pedido do dono, 24/12). Se os prédios ainda não chegaram, a câmera
+       inclina e começa a girar assim mesmo, e eles surgem durante o movimento. */
+    if (op.chegada) {
+      var adiantarCamera = function () {
+        document.removeEventListener("gabarito-veu-fora", adiantarCamera);
+        setTimeout(function () {
+          if (morto || parado || girando || document.visibilityState === "hidden" || map.getZoom() < ZOOM_MINIMO - 0.5) return;
+          podeGirar = true; girar();
+        }, ESPERA_CAMERA_MS);
+      };
+      if (document.documentElement.classList.contains("chegando")) document.addEventListener("gabarito-veu-fora", adiantarCamera);
+      else adiantarCamera();
+    }
+
     var pre = preparar(lote, base, op.js || "/static/mapa-3d.js");
     pre.meta.then(function (m) {
-        if (!m) return evento("sem_dados");
+        if (!m) return desmontar("sem_dados");
         meta = m;
         // o degradê já costuma estar pronto; se demorar mais de 2,5 s o mapa segue pelo caminho antigo
         return Promise.race([pre.listas, new Promise(function (ok) { setTimeout(function () { ok(null); }, 2500); })]).then(function (r) { prontas = r; ligar(); });
-      }).catch(function () { evento("falha"); });
+      }).catch(function () { desmontar("falha"); });
     function ligar() {
       exportador();                        // o download do entorno já fica disponível, liguem ou não os prédios na tela
       if (map.getZoom() < ZOOM_MINIMO) {
