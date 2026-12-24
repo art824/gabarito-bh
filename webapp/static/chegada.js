@@ -182,8 +182,9 @@
     });
   }
 
-  /* Já se sabe onde é o lote e o servidor ainda vai levar uns segundos: baixa para o cache do navegador as ruas do caminho e os prédios do
-     destino. A ficha encontra tudo pronto e a descida não passa por pedaços em branco. */
+  /* Já se sabe onde é o lote e o servidor ainda vai levar uns segundos: baixa para o cache do navegador as ruas do caminho. A ficha
+     as encontra prontas e a descida não passa por pedaços em branco. Só as ruas, que vêm de fora: o nosso servidor atende um pedido por vez e
+     está ocupado com a ficha (medido em 24/12/2026: um pedaço de prédios pedido agora esperou 8,5 s, até a ficha sair). */
   function adiantar(lon, lat) {
     var rede = navigator.connection || {};
     if (/2g|3g/.test(rede.effectiveType || "")) return;                  // rede lenta: não disputa com a própria ficha
@@ -201,9 +202,6 @@
     var L = window.innerWidth, A = window.innerHeight;
     fetch("https://tiles.openfreemap.org/planet").then(function (r) { return r.json(); }).then(function (tj) {
       baixar(tj.tiles[0], pedacos(12, L * 0.6, A * 0.6).concat(pedacos(13, L, A), pedacos(14, L * 0.5, A * 0.5)));
-    }).catch(function () {});
-    fetch("/predios/meta.json").then(function (r) { return r.ok ? r.json() : null; }).then(function (m) {
-      if (m) baixar(window.location.origin + "/predios/{z}/{x}/{y}.pbf?v=" + encodeURIComponent(m.versao || "1"), pedacos(m.zoom, L * 0.25, A * 0.25));
     }).catch(function () {});
   }
 
