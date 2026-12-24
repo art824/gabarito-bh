@@ -598,15 +598,15 @@
       '<div class="exportar-painel exportar-formatos" id="painel-formatos" role="dialog" aria-modal="true" aria-label="Qual formato escolher" hidden>' +
       '<div class="exportar-topo"><strong>Qual formato é melhor para você?</strong><button type="button" class="exportar-fechar" data-fecha-ajuda aria-label="Voltar">×</button></div>' +
       '<div class="exportar-tabela-caixa"><table class="exportar-tabela"><thead><tr><th></th><th>DAE</th><th>DXF 3D</th><th>OBJ</th></tr></thead><tbody>' +
-      '<tr><th>Abre no SketchUp Pro</th><td>Sim (Arquivo &gt; Importar)</td><td>Sim</td><td>Não: o arquivo nem aparece na lista de importação</td></tr>' +
+      '<tr><th>Abre no SketchUp Pro</th><td>Sim (Arquivo &gt; Importar)</td><td>Sim</td><td>Não direto: o OBJ nem aparece na lista de importação (só com extensão)</td></tr>' +
       '<tr><th>Cores</th><td>Sim: o prédio do lote em vermelho, o entorno em cinza, as ruas em preto</td><td>Sim, por camada</td><td>Não guarda</td></tr>' +
-      '<tr><th>Camadas</th><td>Cada prédio é um componente separado; o nome diz altura, pavimentos aproximados e de onde veio o dado</td><td>Sim: LOTE, PREDIO_DO_LOTE, PREDIOS_ENTORNO, TERRENO e RUAS</td><td>Grupos separados, conforme o programa</td></tr>' +
-      '<tr><th>Bom para</th><td>SketchUp, Blender, Rhino e maquete 3D</td><td>AutoCAD, ArchiCAD, Revit, Rhino e CAD em geral</td><td>Blender e outros programas de modelagem</td></tr>' +
+      '<tr><th>Camadas</th><td>Cada prédio é um componente separado; o nome diz altura, pavimentos aproximados e de onde veio o dado</td><td>LOTE, PREDIO_<wbr>DO_<wbr>LOTE, PREDIOS_<wbr>ENTORNO, TERRENO e RUAS; cada prédio é um bloco separado</td><td>Um grupo por prédio, com altura e fonte no nome</td></tr>' +
+      '<tr><th>Bom para</th><td>SketchUp e Rhino</td><td>AutoCAD, ArchiCAD, Revit, Rhino e CAD em geral</td><td>Blender (a versão 5 não abre mais DAE), Rhino e Revit</td></tr>' +
       '<tr><th>Terreno liso</th><td>Traz a informação de superfície lisa; no SketchUp, selecione o terreno e use "Suavizar arestas"</td><td>As diagonais da malha vão marcadas como ocultas; depende do programa respeitar</td><td>Traz a informação de superfície lisa (Blender: "Shade Smooth")</td></tr>' +
       '<tr><th>Alinha com o DXF do lote</th><td>Sim, se escolher "UTM real"</td><td>Sim, se escolher "UTM real"</td><td>Sim, se escolher "UTM real"</td></tr>' +
-      '<tr><th>Tamanho</th><td>Médio</td><td>Maior (cada face é escrita por extenso)</td><td>Menor</td></tr>' +
+      '<tr><th>Tamanho</th><td>O menor</td><td>O maior: 3 a 5 vezes o DAE</td><td>Cerca de um terço maior que o DAE</td></tr>' +
       '</tbody></table></div>' +
-      '<p class="exportar-aviso">Regra prática: vai para o SketchUp? Use DAE e, na janela de importação, confira se a unidade é Metros. Vai para CAD ou quer separar por camadas? Use DXF. Não testei os arquivos em todos os programas; a compatibilidade depende da versão.</p>' +
+      '<p class="exportar-aviso">Regra prática: vai para o SketchUp? Use DAE e, na janela de importação, confira se a unidade é Metros. Vai para CAD ou quer separar por camadas? Use DXF. Vai para o Blender? Use OBJ. Não testei os arquivos em todos os programas; a compatibilidade depende da versão.</p>' +
       '<button type="button" class="exportar-baixar" data-fecha-ajuda>Entendi</button></div>' +
       '<div class="exportar-painel exportar-formatos" id="painel-coord" role="dialog" aria-modal="true" aria-label="Qual coordenada escolher" hidden>' +
       '<div class="exportar-topo"><strong>Qual coordenada é melhor para você?</strong><button type="button" class="exportar-fechar" data-fecha-ajuda aria-label="Voltar">×</button></div>' +
