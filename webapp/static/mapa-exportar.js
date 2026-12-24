@@ -173,27 +173,92 @@
     triangular(r).forEach(function (t) { this.f.push([ids[t[0]], ids[t[1]], ids[t[2]]]); }, this);
   };
 
-  /* rua: faixa de largura w seguindo a linha (em metros), cada ponto no chão pela função zf(x, y); só dentro do círculo (cx, cy, raio) */
-  Malha.prototype.fita = function (linha, w, zf, passo, c, raio) {
+  /* ---------- borda do recorte: círculo ou quadrado, com o lado liso ---------- */
+  function contorno(forma, c, raio) {                       // polígono convexo, sentido anti-horário
+    if (forma === "quadrado") return [[c[0] - raio, c[1] - raio], [c[0] + raio, c[1] - raio], [c[0] + raio, c[1] + raio], [c[0] - raio, c[1] + raio]];
+    var p = [];
+    for (var i = 0; i < 144; i++) { var a = i / 144 * 2 * Math.PI; p.push([c[0] + raio * Math.cos(a), c[1] + raio * Math.sin(a)]); }
+    return p;
+  }
+  function dentroDaBorda(x, y, forma, c, raio) {
+    var dx = x - c[0], dy = y - c[1];
+    return forma === "quadrado" ? Math.abs(dx) <= raio && Math.abs(dy) <= raio : dx * dx + dy * dy <= raio * raio;
+  }
+  // corta o polígono pela janela convexa (anti-horária); o z dos pontos novos é interpolado
+  function recortar(pol, janela) {
+    for (var i = 0; i < janela.length && pol.length; i++) {
+      var a = janela[i], b = janela[(i + 1) % janela.length], ex = b[0] - a[0], ey = b[1] - a[1], sai = [];
+      var lado = function (p) { return ex * (p[1] - a[1]) - ey * (p[0] - a[0]); };
+      for (var k = 0; k < pol.length; k++) {
+        var p = pol[k], q = pol[(k + 1) % pol.length], lp = lado(p), lq = lado(q);
+        if (lp >= -1e-9) sai.push(p);
+        if ((lp > 1e-9 && lq < -1e-9) || (lp < -1e-9 && lq > 1e-9)) {
+          var t = lp / (lp - lq), n = [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+          if (p.length > 2) n.push(p[2] + (q[2] - p[2]) * t);
+          sai.push(n);
+        }
+      }
+      pol = sai;
+    }
+    return pol;
+  }
+  // acrescenta o polígono como leque de triângulos, reaproveitando vértices; as diagonais do leque ficam ocultas
+  Malha.prototype.leque = function (pol, ids, ocultoA, ocultoZ) {
+    var eu = this, v = pol.map(function (p) {
+      var k = p[0].toFixed(3) + " " + p[1].toFixed(3) + " " + p[2].toFixed(3);
+      return k in ids ? ids[k] : (ids[k] = eu.ponto(p[0], p[1], p[2]));
+    });
+    for (var i = 1; i + 1 < v.length; i++) {
+      if (v[0] === v[i] || v[i] === v[i + 1] || v[0] === v[i + 1]) continue;
+      var oc = (i > 1 || ocultoA ? 1 : 0) | (i + 2 < v.length || ocultoZ ? 8 : 0);
+      if (oc) this.ocul[this.f.length] = oc;
+      this.f.push([v[0], v[i], v[i + 1]]);
+    }
+  };
+
+  /* rua: faixa de largura w seguindo a linha. Cada pedaço da faixa é cortado pelos MESMOS triângulos do terreno e assenta neles,
+     um pouco acima: antes a faixa tinha triângulos próprios e o terreno claro furava o preto. terr = {passo, origem, z(i,j)} ou null. */
+  Malha.prototype.fita = function (linha, w, terr, borda, ids) {
+    var m = this, ant = null;
     var pts = [], i, j;
     for (i = 0; i + 1 < linha.length; i++) {
-      var a = linha[i], b = linha[i + 1], d = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(d / passo));
+      var a = linha[i], b = linha[i + 1], d = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(d / 6));
       for (j = 0; j < n; j++) pts.push([a[0] + (b[0] - a[0]) * j / n, a[1] + (b[1] - a[1]) * j / n]);
     }
     pts.push(linha[linha.length - 1]);
-    var ant = null, m = this;
+    function por(tri) {
+      var area = (tri[1][0] - tri[0][0]) * (tri[2][1] - tri[0][1]) - (tri[1][1] - tri[0][1]) * (tri[2][0] - tri[0][0]);
+      if (Math.abs(area) < 1e-6) return;
+      if (area < 0) tri = [tri[0], tri[2], tri[1]];
+      var corte = recortar(tri.map(function (p) { return [p[0], p[1], 0.03]; }), borda);
+      if (corte.length < 3) return;
+      if (!terr) return m.leque(corte, ids, true, true);
+      var s = terr.passo, ox = terr.origem[0], oy = terr.origem[1], xs = corte.map(function (p) { return p[0] + ox; }), ys = corte.map(function (p) { return p[1] + oy; });
+      for (var ci = Math.floor(Math.min.apply(null, xs) / s); ci <= Math.floor(Math.max.apply(null, xs) / s); ci++)
+        for (var cj = Math.floor(Math.min.apply(null, ys) / s); cj <= Math.floor(Math.max.apply(null, ys) / s); cj++) {
+          var q = [[ci, cj], [ci + 1, cj], [ci + 1, cj + 1], [ci, cj + 1]].map(function (n) { return [n[0] * s - ox, n[1] * s - oy, terr.z(n[0], n[1])]; });
+          if (q.some(function (p) { return p[2] === null; })) continue;
+          [[q[0], q[1], q[2]], [q[0], q[2], q[3]]].forEach(function (t) {
+            var r = recortar(corte, t); if (r.length < 3) return;
+            var ux = t[1][0] - t[0][0], uy = t[1][1] - t[0][1], uz = t[1][2] - t[0][2], vx = t[2][0] - t[0][0], vy = t[2][1] - t[0][1], vz = t[2][2] - t[0][2], det = ux * vy - uy * vx;
+            m.leque(r.map(function (p) {
+              var px = p[0] - t[0][0], py = p[1] - t[0][1], f1 = (px * vy - py * vx) / det, f2 = (ux * py - uy * px) / det;
+              return [p[0], p[1], t[0][2] + f1 * uz + f2 * vz + 0.15];
+            }), ids, true, true);
+          });
+        }
+    }
     pts.forEach(function (p, k) {
-      if (Math.hypot(p[0] - c[0], p[1] - c[1]) > raio) { ant = null; return; }   // fora do círculo: não cria nada
       var q = pts[Math.min(k + 1, pts.length - 1)], o = pts[Math.max(k - 1, 0)], tx = q[0] - o[0], ty = q[1] - o[1], l = Math.hypot(tx, ty) || 1;
-      var nx = -ty / l * w / 2, ny = tx / l * w / 2;
-      var L = [p[0] + nx, p[1] + ny], R = [p[0] - nx, p[1] - ny];
-      var par = { L: m.ponto(L[0], L[1], zf(L[0], L[1])), R: m.ponto(R[0], R[1], zf(R[0], R[1])) };
-      if (ant) {
-        m.f.push([ant.L, ant.R, par.R]); m.f.push([ant.L, par.R, par.L]);
-      }
+      var nx = -ty / l * w / 2, ny = tx / l * w / 2, par = { L: [p[0] + nx, p[1] + ny], R: [p[0] - nx, p[1] - ny] };
+      if (ant) { por([ant.L, ant.R, par.R]); por([ant.L, par.R, par.L]); }
       ant = par;
     });
   };
+
+  // de onde veio a altura de cada prédio (campo "f" dos pedaços, ver /predios/meta.json)
+  var FONTE_ALTURA = { 0: "altura medida pela Prefeitura (2015)", 1: "altura do OpenStreetMap", 2: "altura estimada pela área construída do IPTU", 3: "sem dado de altura: 2 pavimentos supostos" };
+  var FONTE_CURTA = { 0: "PBH2015", 1: "OSM", 2: "estimIPTU", 3: "semDado" };
 
   /* ---------- escritores ---------- */
   function normaisSuaves(m) {                               // normal média por vértice: superfície lisa nos programas que a usam
@@ -211,7 +276,7 @@
     grupos.forEach(function (g) {
       if (!g.malha.f.length) return;
       var nv = g.suave ? normaisSuaves(g.malha) : null;
-      L.push("o " + g.nome);
+      L.push("o " + (g.curto || g.nome));
       g.malha.v.forEach(function (p) { L.push("v " + p[0].toFixed(3) + " " + p[1].toFixed(3) + " " + p[2].toFixed(3)); });
       if (nv) nv.forEach(function (n) { L.push("vn " + n[0].toFixed(3) + " " + n[1].toFixed(3) + " " + n[2].toFixed(3)); });
       g.malha.f.forEach(function (f) { L.push("f " + f.map(function (i) { return (i + 1 + off) + (nv ? "//" + (i + 1 + off) : ""); }).join(" ")); });
@@ -221,11 +286,13 @@
   }
   /* DXF R12 com cabeçalho: $INSUNITS = 6 diz ao programa que a unidade é o metro (sem isso o SketchUp lê polegadas e tudo sai ~40 vezes menor) */
   function escreverDXF(grupos) {
-    var L = ["0", "SECTION", "2", "HEADER", "9", "$ACADVER", "1", "AC1009", "9", "$INSUNITS", "70", "6", "9", "$MEASUREMENT", "70", "1", "0", "ENDSEC",
-      "0", "SECTION", "2", "TABLES", "0", "TABLE", "2", "LAYER", "70", String(grupos.length)];
-    grupos.forEach(function (g) { L.push("0", "LAYER", "2", g.camada, "70", "0", "62", String(g.aci || 7), "6", "CONTINUOUS"); });
-    L.push("0", "ENDTAB", "0", "ENDSEC", "0", "SECTION", "2", "ENTITIES");
-    grupos.forEach(function (g) {
+    var L = ["0", "SECTION", "2", "HEADER", "9", "$ACADVER", "1", "AC1009", "9", "$INSUNITS", "70", "6", "9", "$MEASUREMENT", "70", "1", "0", "ENDSEC"];
+    var camadas = [], cores = {};
+    grupos.forEach(function (g) { if (!(g.camada in cores)) { camadas.push(g.camada); cores[g.camada] = g.aci || 7; } });
+    L.push("0", "SECTION", "2", "TABLES", "0", "TABLE", "2", "LAYER", "70", String(camadas.length));
+    camadas.forEach(function (c) { L.push("0", "LAYER", "2", c, "70", "0", "62", String(cores[c]), "6", "CONTINUOUS"); });
+    L.push("0", "ENDTAB", "0", "ENDSEC");
+    function faces(g) {
       g.malha.f.forEach(function (f, fi) {
         var p = f.map(function (i) { return g.malha.v[i]; });
         if (p.length === 3) p.push(p[2]);                    // 3DFACE tem sempre 4 cantos
@@ -233,9 +300,21 @@
         for (var k = 0; k < 4; k++) {
           L.push(String(10 + k), p[k][0].toFixed(3), String(20 + k), p[k][1].toFixed(3), String(30 + k), p[k][2].toFixed(3));
         }
-        var oc = g.malha.ocul && g.malha.ocul[fi];            // aresta diagonal da malha do terreno: marcada como invisível
+        var oc = g.malha.ocul && g.malha.ocul[fi];            // aresta diagonal: marcada como invisível
         if (oc) L.push("70", String(oc));
       });
+    }
+    // cada prédio é um BLOCO com o nome dizendo o que ele é: no SketchUp entra como componente separado
+    L.push("0", "SECTION", "2", "BLOCKS");
+    grupos.forEach(function (g) {
+      if (!g.bloco) return;
+      L.push("0", "BLOCK", "8", g.camada, "2", g.curto, "70", "0", "10", "0", "20", "0", "30", "0", "3", g.curto);
+      faces(g);
+      L.push("0", "ENDBLK", "8", g.camada);
+    });
+    L.push("0", "ENDSEC", "0", "SECTION", "2", "ENTITIES");
+    grupos.forEach(function (g) {
+      if (g.bloco) L.push("0", "INSERT", "8", g.camada, "2", g.curto, "10", "0", "20", "0", "30", "0"); else faces(g);
     });
     L.push("0", "ENDSEC", "0", "EOF");
     return L.join("\n") + "\n";
@@ -243,12 +322,14 @@
   /* Collada (.dae): guarda cores e a unidade (metro); é o que o SketchUp importa */
   function escreverDAE(grupos, cabecalho) {
     function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
-    var ef = "", mt = "", ge = "", nos = "";
+    var ef = "", mt = "", ge = "", nos = "", feitos = {};
     grupos.forEach(function (g) {
       if (!g.malha.f.length) return;
-      var id = g.camada, m = g.malha, c = g.cor || [0.8, 0.8, 0.8];
-      ef += '<effect id="e_' + id + '"><profile_COMMON><technique sid="common"><lambert><diffuse><color>' + c.join(" ") + ' 1</color></diffuse></lambert></technique></profile_COMMON></effect>';
-      mt += '<material id="m_' + id + '" name="' + id + '"><instance_effect url="#e_' + id + '"/></material>';
+      var id = g.id || g.camada, mat = g.camada, m = g.malha, c = g.cor || [0.8, 0.8, 0.8];
+      if (!feitos[mat]) { feitos[mat] = 1;
+      ef += '<effect id="e_' + mat + '"><profile_COMMON><technique sid="common"><lambert><diffuse><color>' + c.join(" ") + ' 1</color></diffuse></lambert></technique></profile_COMMON></effect>';
+      mt += '<material id="m_' + mat + '" name="' + mat + '"><instance_effect url="#e_' + mat + '"/></material>';
+      }
       var pos = [], tri = [];
       m.v.forEach(function (p) { pos.push(p[0].toFixed(3), p[1].toFixed(3), p[2].toFixed(3)); });
       m.f.forEach(function (f) { for (var k = 1; k + 1 < f.length; k++) tri.push(f[0], f[k], f[k + 1]); });
@@ -257,10 +338,10 @@
         var na = []; nv.forEach(function (n) { na.push(n[0].toFixed(3), n[1].toFixed(3), n[2].toFixed(3)); });
         norm = '<source id="g_' + id + '-nor"><float_array id="g_' + id + '-nor-a" count="' + na.length + '">' + na.join(" ") + '</float_array><technique_common><accessor source="#g_' + id + '-nor-a" count="' + nv.length + '" stride="3"><param name="X" type="float"/><param name="Y" type="float"/><param name="Z" type="float"/></accessor></technique_common></source>';
       }
-      ge += '<geometry id="g_' + id + '" name="' + id + '"><mesh><source id="g_' + id + '-pos"><float_array id="g_' + id + '-pos-a" count="' + pos.length + '">' + pos.join(" ") + '</float_array><technique_common><accessor source="#g_' + id + '-pos-a" count="' + m.v.length + '" stride="3"><param name="X" type="float"/><param name="Y" type="float"/><param name="Z" type="float"/></accessor></technique_common></source>' + norm +
+      ge += '<geometry id="g_' + id + '" name="' + esc(g.nome) + '"><mesh><source id="g_' + id + '-pos"><float_array id="g_' + id + '-pos-a" count="' + pos.length + '">' + pos.join(" ") + '</float_array><technique_common><accessor source="#g_' + id + '-pos-a" count="' + m.v.length + '" stride="3"><param name="X" type="float"/><param name="Y" type="float"/><param name="Z" type="float"/></accessor></technique_common></source>' + norm +
         '<vertices id="g_' + id + '-v"><input semantic="POSITION" source="#g_' + id + '-pos"/></vertices><triangles material="mat" count="' + (tri.length / 3) + '"><input semantic="VERTEX" source="#g_' + id + '-v" offset="0"/>' +
         (nv ? '<input semantic="NORMAL" source="#g_' + id + '-nor" offset="0"/>' : "") + '<p>' + tri.join(" ") + '</p></triangles></mesh></geometry>';
-      nos += '<node id="n_' + id + '" name="' + g.nome + '"><instance_geometry url="#g_' + id + '"><bind_material><technique_common><instance_material symbol="mat" target="#m_' + id + '"/></technique_common></bind_material></instance_geometry></node>';
+      nos += '<node id="n_' + id + '" name="' + esc(g.nome) + '"><instance_geometry url="#g_' + id + '"><bind_material><technique_common><instance_material symbol="mat" target="#m_' + mat + '"/></technique_common></bind_material></instance_geometry></node>';
     });
     return '<?xml version="1.0" encoding="UTF-8"?>\n<COLLADA xmlns="http://www.collada.org/2005/11/COLLADASchema" version="1.4.1">\n<asset><contributor><authoring_tool>Gabarito (gabaritoarq.com.br)</authoring_tool><comments>' +
       esc(cabecalho.join(" | ")) + '</comments></contributor><unit name="meter" meter="1"/><up_axis>Z_UP</up_axis></asset>\n<library_effects>' + ef + '</library_effects>\n<library_materials>' + mt +
@@ -364,23 +445,25 @@
     };
   }
   // grade do círculo pedido (nós alinhados ao UTM), duas faces triangulares por célula
-  function malhaTerreno(alt, cu, raio, passo, origem, z0) {
-    var m = new Malha(), ids = {}, R = raio + passo, R2 = R * R;
+  function malhaTerreno(alt, cu, raio, passo, origem, z0, forma) {
+    var m = new Malha(), ids = {}, nos = {};
+    var borda = contorno(forma, [cu[0] - origem[0], cu[1] - origem[1]], raio);
     function no(i, j) {
       var chave = i + "_" + j;
-      if (chave in ids) return ids[chave];
-      var E = i * passo, N = j * passo, dx = E - cu[0], dy = N - cu[1], z = dx * dx + dy * dy <= R2 ? alt(E, N) : null;
-      return (ids[chave] = z === null ? -1 : m.ponto(E - origem[0], N - origem[1], z - z0));
+      if (chave in nos) return nos[chave];
+      var E = i * passo, N = j * passo, longe = Math.max(Math.abs(E - cu[0]), Math.abs(N - cu[1])) > raio + 2 * passo, z = longe ? null : alt(E, N);
+      return (nos[chave] = z === null ? null : [E - origem[0], N - origem[1], z - z0]);
     }
-    var i0 = Math.floor((cu[0] - R) / passo), i1 = Math.ceil((cu[0] + R) / passo);
-    var j0 = Math.floor((cu[1] - R) / passo), j1 = Math.ceil((cu[1] + R) / passo);
+    var i0 = Math.floor((cu[0] - raio) / passo), i1 = Math.ceil((cu[0] + raio) / passo);
+    var j0 = Math.floor((cu[1] - raio) / passo), j1 = Math.ceil((cu[1] + raio) / passo);
     for (var i = i0; i < i1; i++) for (var j = j0; j < j1; j++) {
-      var mx = (i + 0.5) * passo - cu[0], my = (j + 0.5) * passo - cu[1];
-      if (mx * mx + my * my > raio * raio) continue;
       var a = no(i, j), b = no(i + 1, j), c = no(i + 1, j + 1), d = no(i, j + 1);
-      if (a < 0 || b < 0 || c < 0 || d < 0) continue;
-      m.ocul[m.f.length] = 8; m.f.push([a, b, c]);          // a diagonal a-c não deve aparecer como aresta
-      m.ocul[m.f.length] = 1; m.f.push([a, c, d]);
+      if (!a || !b || !c || !d) continue;
+      [[a, b, c, false, true], [a, c, d, true, false]].forEach(function (t) {   // a diagonal a-c não aparece como aresta
+        var tri = [t[0], t[1], t[2]];
+        if (tri.every(function (p) { return dentroDaBorda(p[0] + origem[0], p[1] + origem[1], forma, cu, raio); })) return m.leque(tri, ids, t[3], t[4]);
+        var r = recortar(tri, borda); if (r.length >= 3) m.leque(r, ids, false, false);
+      });
     }
     return m;
   }
@@ -406,9 +489,8 @@
     var z0 = alt && !op.utmReal ? Math.round(cota * 10) / 10 : 0;
     function chao(x, y) { var z = alt(x + ox, y + oy); return (z === null ? cota : z) - z0; }
     var gl = { nome: "lote", camada: "LOTE", malha: new Malha(), cor: [0.88, 0.64, 0.35], aci: 40 };
-    var gp = { nome: "predio_do_lote", camada: "PREDIO_DO_LOTE", malha: new Malha(), cor: [0.69, 0.25, 0.17], aci: 12 };
-    var ge = { nome: "predios_entorno", camada: "PREDIOS_ENTORNO", malha: new Malha(), cor: [0.79, 0.77, 0.74], aci: 252 };
-    var R2 = op.raio * op.raio, vistos = {}, n = { lote: 0, entorno: 0, semAltura: 0 };
+    var predios = [], forma = op.forma || "circulo";
+    var vistos = {}, n = { lote: 0, entorno: 0, semAltura: 0 };
     if (op.lotePlaca) {
       var g = lote.geometry, aneis = g.type === "Polygon" ? [g.coordinates[0]] : g.coordinates.map(function (q) { return q[0]; });
       aneis.forEach(function (a) { gl.malha.placa(a.map(proj), alt ? function (x, y) { return chao(x, y) + 0.2; } : 0.05); });
@@ -419,12 +501,10 @@
           // anel de furo (sentido oposto ao do primeiro) é ignorado: pátio interno sai preenchido
           var ref = f.aneis[0];
           if (k > 0 && areaAssinada(a) * areaAssinada(ref) < 0) return;
-          var m = a.map(proj), perto = false;
-          for (var i = 0; i < m.length; i++) {
-            var dx = m[i][0] - (op.utmReal ? cu[0] : cu[0] - ox), dy = m[i][1] - (op.utmReal ? cu[1] : cu[1] - oy);
-            if (dx * dx + dy * dy <= R2) { perto = true; break; }
-          }
-          if (!perto) return;
+          var m = a.map(proj), mx = 0, my = 0;
+          m.forEach(function (q) { mx += q[0] / m.length; my += q[1] / m.length; });
+          // entra o prédio cujo MEIO cai dentro da borda: os de fora deixavam blocos flutuando além do terreno
+          if (!dentroDaBorda(mx + ox, my + oy, forma, cu, op.raio)) return;
           var chave = (f.id || 0) + ":" + m.length + ":" + m[0][0].toFixed(1) + ":" + m[0][1].toFixed(1);
           if (vistos[chave]) return;
           vistos[chave] = true;
@@ -436,24 +516,33 @@
             pe = Math.min.apply(null, zs);
             alto = zs.reduce(function (s, z) { return s + z; }, 0) / zs.length + h - pe;
           }
-          if (f.id === cod) { gp.malha.prisma(m, alto, pe); n.lote++; } else { ge.malha.prisma(m, alto, pe); n.entorno++; }
+          var doLote = f.id === cod, num = ("00" + (predios.length + 1)).slice(-4), m2 = Math.round(Math.abs(areaAssinada(m)));
+          var metros = Math.round(h * 10) / 10, pav = Math.max(1, Math.round(h / 3)), fonte = f.props.f || 0;
+          var g1 = { nome: (doLote ? "Prédio do lote " : "Prédio ") + num + " · " + String(metros).replace(".", ",") + " m · aprox. " + pav + " pav. · " + FONTE_ALTURA[fonte] + " · " + m2 + " m² em planta",
+            curto: (doLote ? "LOTE_" : "P_") + num + "_" + String(metros).replace(".", "-") + "m_" + pav + "pav_" + FONTE_CURTA[fonte], id: "predio_" + num,
+            camada: doLote ? "PREDIO_DO_LOTE" : "PREDIOS_ENTORNO", malha: new Malha(), cor: doLote ? [0.69, 0.25, 0.17] : [0.79, 0.77, 0.74], aci: doLote ? 12 : 252, bloco: true };
+          g1.malha.prisma(m, alto, pe); predios.push(g1);
+          if (doLote) n.lote++; else n.entorno++;
         });
       });
     }
-    var grupos = [gl, gp, ge];
+    var grupos = [gl].concat(predios);
     var passoT = op.passo || 5;
-    if (alt) grupos.push({ nome: "terreno", camada: "TERRENO", malha: malhaTerreno(alt, cu, op.raio, passoT, [ox, oy], z0), cor: [0.91, 0.88, 0.83], aci: 254, suave: true });
+    if (alt) grupos.push({ nome: "terreno", camada: "TERRENO", malha: malhaTerreno(alt, cu, op.raio, passoT, [ox, oy], z0, forma), cor: [0.91, 0.88, 0.83], aci: 254, suave: true });
     if (op.ruas && op.ruas.length) {
-      var tri = alt ? alturaNaMalha(alt, passoT) : null, gr = { nome: "ruas", camada: "RUAS", malha: new Malha(), cor: [0.07, 0.07, 0.07], aci: 250, suave: true };
-      var cl = [cu[0] - ox, cu[1] - oy];
-      var zr = alt ? function (x, y) { var z = tri(x + ox, y + oy); return (z === null ? cota : z) - z0 + 0.08; } : function () { return 0.03; };
-      op.ruas.forEach(function (r) { if (r.linha.length > 1) gr.malha.fita(r.linha.map(proj), r.l, zr, 4, cl, op.raio); });
+      var gr = { nome: "ruas", camada: "RUAS", malha: new Malha(), cor: [0.07, 0.07, 0.07], aci: 250, suave: true };
+      var cl = [cu[0] - ox, cu[1] - oy], borda = contorno(forma, cl, op.raio), alturas = {}, idsR = {};
+      var terr = alt ? { passo: passoT, origem: [ox, oy], z: function (i, j) { var k = i + "_" + j; if (!(k in alturas)) { var z = alt(i * passoT, j * passoT); alturas[k] = z === null ? null : z - z0; } return alturas[k]; } } : null;
+      op.ruas.forEach(function (r) {
+        var l = r.linha.map(proj);
+        if (l.length > 1 && l.some(function (p) { return Math.hypot(p[0] - cl[0], p[1] - cl[1]) < op.raio * 1.5 + 60; })) gr.malha.fita(l, r.l, terr, borda, idsR);
+      });
       grupos.push(gr); n.ruas = op.ruas.length;
     }
     return { grupos: grupos, origem: [ox, oy], contagem: n, cota: cota, z0: z0 };
   }
 
-  var nucleo = { utm: utm, tileDe: tileDe, decodificarPedaco: decodificarPedaco, triangular: triangular, Malha: Malha, montar: montar, decodificarTerreno: decodificarTerreno, amostrador: amostrador, decodificarCurvas: decodificarCurvas, amostradorCurvas: amostradorCurvas, malhaTerreno: malhaTerreno, escreverOBJ: escreverOBJ, escreverDXF: escreverDXF, escreverDAE: escreverDAE, alturaNaMalha: alturaNaMalha, areaAssinada: areaAssinada };
+  var nucleo = { contorno: contorno, recortar: recortar, utm: utm, tileDe: tileDe, decodificarPedaco: decodificarPedaco, triangular: triangular, Malha: Malha, montar: montar, decodificarTerreno: decodificarTerreno, amostrador: amostrador, decodificarCurvas: decodificarCurvas, amostradorCurvas: amostradorCurvas, malhaTerreno: malhaTerreno, escreverOBJ: escreverOBJ, escreverDXF: escreverDXF, escreverDAE: escreverDAE, alturaNaMalha: alturaNaMalha, areaAssinada: areaAssinada };
   if (typeof module !== "undefined" && module.exports) { module.exports = nucleo; return; }
   window.GabaritoExportar = { nucleo: nucleo, abrir: abrir };
 
@@ -465,9 +554,9 @@
     var cx = ctx.centro[0], cy = ctx.centro[1];
     var dxf = document.getElementById("baixar-dxf-mapa");
     if (document.getElementById("baixar-3d-mapa")) return;
-    var estado = { raio: 300, lote: true, predios: true, terreno: false, ruas: true, passo: 5, formato: "dae", utmReal: false, aberto: false };
+    var estado = { forma: "circulo", raio: 300, lote: true, predios: true, terreno: false, ruas: true, passo: 5, formato: "dae", utmReal: false, aberto: false };
     var pctSem = meta && meta.por_fonte && meta.predios ? Math.round(100 * (meta.por_fonte["3"] || 0) / meta.predios) : 0;
-    var RAIO_MAX = 500;
+    var RAIO_MAX = 500, CANTO = 1.42;   // o canto do quadrado fica a raio x 1,42 do lote
 
     var botao = document.createElement("button");
     botao.type = "button"; botao.id = "baixar-3d-mapa"; botao.className = "mapa-dxf mapa-exportar" + (dxf ? "" : " mapa-exportar-so");
@@ -494,6 +583,7 @@
       '</div><div>' +
       '<fieldset><legend>Raio em volta do lote</legend><div class="exportar-seg" data-g="raio">' +
       '<button type="button" data-v="150">150 m</button><button type="button" data-v="300" class="on">300 m</button><button type="button" data-v="500">500 m</button></div></fieldset>' +
+      '<fieldset><legend>Borda do recorte</legend><div class="exportar-seg" data-g="forma"><button type="button" data-v="circulo" class="on">Círculo</button><button type="button" data-v="quadrado">Quadrado</button></div></fieldset>' +
       '<fieldset><legend>Formato <button type="button" class="exportar-ajuda">Qual escolher?</button></legend><div class="exportar-seg" data-g="formato">' +
       '<button type="button" data-v="dae" class="on">DAE (SketchUp)</button><button type="button" data-v="dxf">DXF 3D (CAD)</button><button type="button" data-v="obj">OBJ</button></div></fieldset>' +
       '<fieldset><legend>Coordenadas <button type="button" class="exportar-ajuda exportar-ajuda-coord">Qual escolher?</button></legend><div class="exportar-seg" data-g="coord">' +
@@ -510,7 +600,7 @@
       '<div class="exportar-tabela-caixa"><table class="exportar-tabela"><thead><tr><th></th><th>DAE</th><th>DXF 3D</th><th>OBJ</th></tr></thead><tbody>' +
       '<tr><th>Abre no SketchUp Pro</th><td>Sim (Arquivo &gt; Importar)</td><td>Sim</td><td>Não: o arquivo nem aparece na lista de importação</td></tr>' +
       '<tr><th>Cores</th><td>Sim: o prédio do lote em vermelho, o entorno em cinza, as ruas em preto</td><td>Sim, por camada</td><td>Não guarda</td></tr>' +
-      '<tr><th>Camadas</th><td>Cada parte vem como um grupo separado</td><td>Sim: LOTE, PREDIO_DO_LOTE, PREDIOS_ENTORNO, TERRENO e RUAS</td><td>Grupos separados, conforme o programa</td></tr>' +
+      '<tr><th>Camadas</th><td>Cada prédio é um componente separado; o nome diz altura, pavimentos aproximados e de onde veio o dado</td><td>Sim: LOTE, PREDIO_DO_LOTE, PREDIOS_ENTORNO, TERRENO e RUAS</td><td>Grupos separados, conforme o programa</td></tr>' +
       '<tr><th>Bom para</th><td>SketchUp, Blender, Rhino e maquete 3D</td><td>AutoCAD, ArchiCAD, Revit, Rhino e CAD em geral</td><td>Blender e outros programas de modelagem</td></tr>' +
       '<tr><th>Terreno liso</th><td>Traz a informação de superfície lisa; no SketchUp, selecione o terreno e use "Suavizar arestas"</td><td>As diagonais da malha vão marcadas como ocultas; depende do programa respeitar</td><td>Traz a informação de superfície lisa (Blender: "Shade Smooth")</td></tr>' +
       '<tr><th>Alinha com o DXF do lote</th><td>Sim, se escolher "UTM real"</td><td>Sim, se escolher "UTM real"</td><td>Sim, se escolher "UTM real"</td></tr>' +
@@ -543,7 +633,8 @@
     /* círculo do que será exportado, desenhado no mapa enquanto o popup está aberto */
     function circulo() {
       var kx = 111320 * Math.cos(cy * Math.PI / 180), ky = 110540, pts = [];
-      for (var i = 0; i <= 72; i++) { var a = i / 72 * 2 * Math.PI; pts.push([cx + estado.raio * Math.cos(a) / kx, cy + estado.raio * Math.sin(a) / ky]); }
+      var c = contorno(estado.forma, [0, 0], estado.raio);
+      c.concat([c[0]]).forEach(function (p) { pts.push([cx + p[0] / kx, cy + p[1] / ky]); });
       return { type: "Feature", geometry: { type: "LineString", coordinates: pts } };
     }
     function mostrarRaio(on) {
@@ -563,7 +654,7 @@
     function carregar() {
       if (carga) return carga;
       var kx = 111320 * Math.cos(cy * Math.PI / 180), ky = 110540, z = meta.zoom;
-      var a = tileDe(cx - RAIO_MAX / kx, cy + RAIO_MAX / ky, z), b = tileDe(cx + RAIO_MAX / kx, cy - RAIO_MAX / ky, z), pedidos = [];
+      var a = tileDe(cx - RAIO_MAX * CANTO / kx, cy + RAIO_MAX * CANTO / ky, z), b = tileDe(cx + RAIO_MAX * CANTO / kx, cy - RAIO_MAX * CANTO / ky, z), pedidos = [];
       for (var x = a[0]; x <= b[0]; x++) for (var y = a[1]; y <= b[1]; y++) {
         (function (x, y) {
           pedidos.push(fetch(base + "/" + z + "/" + x + "/" + y + ".pbf?v=" + encodeURIComponent(meta.versao || "1"))
@@ -585,7 +676,7 @@
         var modelo = tj.tiles && tj.tiles[0], z = 14;
         if (!modelo) throw new Error("sem tiles");
         var kx = 111320 * Math.cos(cy * Math.PI / 180), ky = 110540;
-        var a = tileDe(cx - (RAIO_MAX + 40) / kx, cy + (RAIO_MAX + 40) / ky, z), b = tileDe(cx + (RAIO_MAX + 40) / kx, cy - (RAIO_MAX + 40) / ky, z), pedidos = [];
+        var a = tileDe(cx - (RAIO_MAX * CANTO + 40) / kx, cy + (RAIO_MAX * CANTO + 40) / ky, z), b = tileDe(cx + (RAIO_MAX * CANTO + 40) / kx, cy - (RAIO_MAX * CANTO + 40) / ky, z), pedidos = [];
         for (var x = a[0]; x <= b[0]; x++) for (var y = a[1]; y <= b[1]; y++) (function (x, y) {
           pedidos.push(fetch(modelo.replace("{z}", z).replace("{x}", x).replace("{y}", y)).then(function (r) { return r.ok ? r.arrayBuffer() : null; })
             .then(function (buf) { return buf ? decodificarPedaco(new Uint8Array(buf), z, x, y, { tipo: 2, camada: "transportation" }) : []; }));
@@ -629,7 +720,7 @@
       return scriptD;
     }
     function terreno1m() {
-      var cu = utm(cx, cy), L = metaC.lado, folga = 150 + 160, pedidos = [];
+      var cu = utm(cx, cy), L = metaC.lado, folga = 150 * CANTO + 160, pedidos = [];
       for (var x = Math.floor((cu[0] - folga) / L); x <= Math.floor((cu[0] + folga) / L); x++)
         for (var y = Math.floor((cu[1] - folga) / L); y <= Math.floor((cu[1] + folga) / L); y++) (function (e, n) {
           var k = e + "_" + n;
@@ -641,13 +732,13 @@
           pedidos.push(cargaC[k]);
         })(x, y);
       return Promise.all([carregarD(), Promise.all(pedidos)]).then(function (r) {
-        return amostradorCurvas([].concat.apply([], r[1]), cu, estado.raio, 1, r[0]);
+        return amostradorCurvas([].concat.apply([], r[1]), cu, estado.raio * CANTO, 1, r[0]);
       });
     }
     // altitude ao redor do lote (os quadrados que cobrem o raio máximo)
     function terreno() {
       if (estado.passo === 1) return terreno1m();
-      var cu = utm(cx, cy), L = metaT.lado, folga = RAIO_MAX + 100, pedidos = [];
+      var cu = utm(cx, cy), L = metaT.lado, folga = RAIO_MAX * CANTO + 100, pedidos = [];
       for (var x = Math.floor((cu[0] - folga) / L); x <= Math.floor((cu[0] + folga) / L); x++)
         for (var y = Math.floor((cu[1] - folga) / L); y <= Math.floor((cu[1] + folga) / L); y++) (function (k) {
           if (!cargaT[k]) {
@@ -666,13 +757,13 @@
     /* monta o arquivo da escolha atual; o mesmo texto serve para estimar o tamanho e para baixar */
     var memo = { chave: "", texto: "", n: null };
     function gerar() {
-      var chave = [estado.raio, estado.lote, estado.predios, estado.terreno, estado.ruas, estado.passo, estado.formato, estado.utmReal].join("|");
+      var chave = [estado.forma, estado.raio, estado.lote, estado.predios, estado.terreno, estado.ruas, estado.passo, estado.formato, estado.utmReal].join("|");
       if (memo.chave === chave) return Promise.resolve(memo);
       return Promise.all([estado.predios ? carregar() : [], estado.terreno ? terreno() : null, estado.ruas ? ruasCarregar() : []]).then(function (dados) {
-        var r = montar(dados[0], lote, cod, [cx, cy], { raio: estado.raio, lotePlaca: estado.lote, predios: estado.predios, utmReal: estado.utmReal, alt: dados[1], passo: estado.passo, ruas: dados[2] });
+        var r = montar(dados[0], lote, cod, [cx, cy], { raio: estado.raio, forma: estado.forma, lotePlaca: estado.lote, predios: estado.predios, utmReal: estado.utmReal, alt: dados[1], passo: estado.passo, ruas: dados[2] });
         if (estado.terreno && r.cota === null) throw new Error("sem dado de terreno neste ponto; desmarque Terreno");
         var cab = [
-          "Gabarito (gabaritoarq.com.br): entorno 3D do lote, raio de " + estado.raio + " m",
+          "Gabarito (gabaritoarq.com.br): entorno 3D do lote, " + (estado.forma === "quadrado" ? "quadrado de " + 2 * estado.raio + " m de lado" : "raio de " + estado.raio + " m"),
           "Unidade: metro. Z para cima. Sistema: SIRGAS 2000 / UTM 23S (EPSG:31983)",
           estado.utmReal ? "Coordenadas em UTM real (mesmas do DXF do lote)" : "Origem deslocada: some E=" + r.origem[0] + " e N=" + r.origem[1] + " para voltar ao UTM",
           "Prédios: Overture Maps e OpenStreetMap; altura: Prefeitura de Belo Horizonte (BHMap, 2015); " + (pctSem || 0) + "% sem altura medida = 2 andares",
@@ -761,6 +852,7 @@
         grupo.querySelectorAll("button").forEach(function (x) { x.classList.toggle("on", x === b); });
         var v = b.getAttribute("data-v"), g = grupo.getAttribute("data-g");
         if (g === "raio") { estado.raio = +v; mostrarRaio(true); }
+        else if (g === "forma") { estado.forma = v; mostrarRaio(true); }
         else if (g === "formato") estado.formato = v;
         else if (g === "passo") { estado.passo = +v; limitarRaio(); }
         else { estado.utmReal = v === "utm"; nota(); }
