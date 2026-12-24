@@ -2661,3 +2661,4 @@ nav .links .nav-explorar.avisando .diz-breve { opacity: 1; }
 :root[data-tema="escuro"] .mapa-lote .maplibregl-ctrl-group { background: #1C1C1C; box-shadow: 0 0 0 1.5px #55524A; }
 :root[data-tema="escuro"] .mapa-lote .maplibregl-ctrl-group button + button { border-top-color: #55524A; }
 :root[data-tema="escuro"] .mapa-lote .maplibregl-ctrl-group button .maplibregl-ctrl-icon { filter: invert(1) brightness(.92); }
+nav .links .nav-explorar > .nav-lote { margin-left: -4px; }

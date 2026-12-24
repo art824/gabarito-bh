@@ -406,6 +406,8 @@
 
     function entrar() {
       if (morto) return;
+      // lote enorme (ex.: campus da UFMG): a câmera para longe demais para os prédios aparecerem; inclinar um mapa vazio não ajuda ninguém
+      if (map.getZoom() < ZOOM_MINIMO - 0.5) return evento("longe");
       try {
         // somem os prédios chapados do fundo (senão sobram sombras tortas) e as placas de rodovia,
         // que no 3D caíam na frente do lote
