@@ -67,6 +67,23 @@
     });
   }
 
+  /* Aparelho lento: mede o intervalo entre quadros enquanto o mapa desce. Abaixo de ~18 por segundo o mapa daqui passa a ter menos pixels e a
+     ficha é avisada (mapa.js entra no modo leve: sem nomes de rua durante o voo, menos pixels, voo mais curto). */
+  var lento = false;
+  function medirAparelho() {
+    var ant = 0, soma = 0, n = 0;
+    (function q(t) {
+      if (!ativa || lento) return;
+      if (ant && t - ant < 1500) { soma += t - ant; n++; }
+      ant = t;
+      if (n >= 3 && soma > 500) {
+        if (soma / n > 55) { lento = true; try { if (mapa) mapa.setPixelRatio(1); } catch (e) {} return; }
+        soma = n = 0;                     // continua de olho: o aparelho pode engasgar só quando as ruas chegam
+      }
+      requestAnimationFrame(q);
+    })(0);
+  }
+
   /* velocidade da aproximação agora, em níveis de zoom por segundo: a foto de passagem continua nesse ritmo na página seguinte */
   var amostras = [];
   function amostrar() {
@@ -87,6 +104,7 @@
         t: Date.now(),
         z: mapa && correndo ? mapa.getZoom() : ZOOM_INICIAL,
         v: ritmo(),
+        lento: lento || undefined,
         c: c && correndo ? [c.lng, c.lat] : CENTRO_BH
       }));
     } catch (e) { /* sem sessionStorage: a ficha abre sem a chegada */ }
@@ -263,6 +281,7 @@
     pedirBiblioteca();
     arrancar();
     localizar();
+    medirAparelho();
     window.addEventListener("pagehide", guardar);
     // servidor grátis dormindo: diz a verdade em vez de ficar mudo
     setTimeout(function () {

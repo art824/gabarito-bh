@@ -35,6 +35,7 @@
     }
   }
   var chegando = !!chegada;
+  var leve = !!(chegada && chegada.lento);      // a página anterior mediu um aparelho lento (chegada.js)
   var Z_PRE = 15.4, DURACAO_DESCIDA_MS = 8000, VOO_MAX_MS = 5600;
   var fase1ok = false, dadosOk = false, pronto3d = false, fase2feita = false, fimFeito = false, pediu3d = false, camada3d = false;
   var mapaC = null, loteC = null, alvoC = null, dadosC = null, t0Chegada = performance.now();
@@ -178,6 +179,12 @@
         }
       } catch (e) { /* camada sem essa propriedade: ignora */ }
     });
+    if (leve) {
+      // posicionar os nomes é quase metade do custo de cada quadro num aparelho lento: durante o voo eles não entram, só já perto do lote
+      (map.getStyle().layers || []).forEach(function (c) {
+        if (c.type === "symbol" && !((c.minzoom || 0) >= 15.5)) try { map.setLayerZoomRange(c.id, 15.5, c.maxzoom || 24); } catch (e) {}
+      });
+    }
     if (chegando) {
     (map.getStyle().layers || []).forEach(function (c) {
       var mz = c.minzoom, prop = c.type === "fill" ? "fill-opacity" : c.type === "line" ? "line-opacity" : null;
@@ -327,7 +334,7 @@
      carrega a vista de longe, vai até o lote, baixa ruas e prédios, monta o 3D e volta. Tudo o que travava a descida (download, envio à placa
      de vídeo, compilação dos programas de desenho) acontece aqui, onde não se vê. Com tudo pronto a descida é um voo só; se demorar mais que o
      teto, a cortina abre e segue o caminho antigo (desce devagar e acelera quando o 3D ficar pronto). */
-  var TETO_BASTIDORES_MS = 4200, bastidores = false;
+  var TETO_BASTIDORES_MS = 4200, bastidores = false, voarSem3D = false;
   // desde que a ficha chegou ao navegador (performance.now() sozinho contaria também a espera do servidor, até 1 min quando ele dorme)
   function decorrido() { return performance.now() - t0Chegada; }
   function nosBastidores(map) {
@@ -352,7 +359,8 @@
       pronto(function () {
         if (acabou) return; acabou = true;
         longe.zoom = zoomDaFoto(); map.jumpTo(longe);
-        var n = 0, pintou = function () { if (++n < 2) return; map.off("render", pintou); bastidores = false; fase1(map); };   // só aqui o voo pode começar
+        var n = 0, pintou = function () { if (++n < 2) return map.triggerRepaint();   // pede o 2º desenho: em repouso ele não viria sozinho
+          map.off("render", pintou); bastidores = false; fase1(map); };   // só aqui o voo pode começar
         map.on("render", pintou); map.triggerRepaint();
       }, 1800);                                       // a cortina nunca abre para um mapa em branco
     }
@@ -385,7 +393,8 @@
 
   function fase1(map) {
     if (fase2feita || fimFeito) return;
-    if (dadosOk && pronto3d && loteC) {               // tudo pronto nos bastidores: um voo só, de longe até o lote
+    if (dadosOk && loteC && html._gabFoto) {          // um voo só, de longe até o lote. Se os prédios não ficaram prontos no prazo, voa assim mesmo:
+      voarSem3D = true;                               // eles entram quando chegarem (esperar por eles descendo devagar levava a 17 s)
       map.jumpTo({ zoom: zoomDaFoto() });
       el.classList.add("mapa-visivel");
       fase1ok = true;
@@ -422,14 +431,14 @@
   /* 2ª metade: tudo pronto (ficha e prédios do 3D, ou o teto de 11 s) => ACELERA: o último "boom" até o enquadramento do lote.
      Se estiver pronto antes de a descida lenta chegar, a câmera acelera de onde estiver. */
   function fase2() {
-    if (!chegando || bastidores || fase2feita || fimFeito || !mapaC || !dadosOk || !pronto3d) return;
+    if (!chegando || bastidores || fase2feita || fimFeito || !mapaC || !dadosOk || !(pronto3d || voarSem3D)) return;
     fase2feita = true;
     if (!loteC) return fimChegada();
     var b = bandaPronta, pad = { top: Math.round(b.ya), bottom: Math.max(0, Math.round(el.clientHeight - b.yb)), left: 0, right: 0 };
     alvoC = calcularAlvo(mapaC, loteC, pad.top, pad.bottom);
     var dz = alvoC.zd - mapaC.getZoom();
     var dur = Math.round(Math.min(2600, Math.max(1100, 900 + Math.abs(dz) * 260))), v0 = fase1ok ? VEL_ESPERA : 0.3;
-    if (dz > 3) { dur = Math.round(Math.min(VOO_MAX_MS, 1400 + dz * 620)); v0 = velHome(); }        // voo inteiro, de BH ao lote, sem parada
+    if (dz > 3) { dur = Math.round(Math.min(leve ? 3200 : VOO_MAX_MS, 1400 + dz * 620)); v0 = velHome(); }        // voo inteiro, de BH ao lote, sem parada
     mapaC.easeTo({ center: alvoC.centro, zoom: alvoC.zd, padding: pad, duration: dur, easing: hermite(v0, 0, dur / 1000, dz), essential: true });
     // só DEPOIS do easeTo: ele interrompe o movimento anterior e esse "moveend" não conta
     mapaC.once("moveend", fimChegada);
@@ -566,7 +575,7 @@
         touchZoomRotate: false, doubleClickZoom: false, boxZoom: false, keyboard: false,
         touchPitch: false, pitchWithRotate: false,
         maxZoom: 19.5, minZoom: chegando ? 9 : 13,
-        pixelRatio: Math.min(window.devicePixelRatio || 1, toque ? 1.5 : 2)   // celular 2-3x: bem menos pixels com os prédios 3D (no toque 1,5), sem perda visível; PC segue até 2
+        pixelRatio: leve ? 1 : Math.min(window.devicePixelRatio || 1, toque ? 1.5 : 2)   // celular 2-3x: bem menos pixels com os prédios 3D (no toque 1,5), sem perda visível; PC segue até 2
       });
     } catch (e) { return desistir("WebGL indisponível"); }
     // refaz a tela do mapa só quando o tamanho mudou de verdade

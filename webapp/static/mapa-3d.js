@@ -497,7 +497,16 @@
       }).catch(function () { evento("falha"); });
     function ligar() {
       exportador();                        // o download do entorno já fica disponível, liguem ou não os prédios na tela
-      if (map.getZoom() < ZOOM_MINIMO) return evento("longe");
+      if (map.getZoom() < ZOOM_MINIMO) {
+        if (!op.chegada || morto) return evento("longe");
+        // a câmera ainda está descendo (aparelho ou rede lentos): os prédios esperam ela chegar perto, em vez de desistir
+        var perto = function () { if (map.getZoom() < ZOOM_MINIMO + 0.05) return; map.off("zoom", perto); ligarCamadas(); };
+        document.dispatchEvent(new Event("gabarito-3d-fora"));
+        return void map.on("zoom", perto);
+      }
+      ligarCamadas();
+    }
+    function ligarCamadas() {
       try {
         criarCamadas();
       } catch (e) { return desmontar("falha"); }
