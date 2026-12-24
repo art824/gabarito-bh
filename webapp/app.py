@@ -1384,6 +1384,29 @@ def reportar_desenho():
     return jsonify({"ok": True})
 
 
+@app.route("/recado", methods=["POST"])
+def recado_apoio():
+    """Nome e recado (opcionais) de quem está apoiando por Pix. Entregue pelos mesmos canais dos relatos.
+    O site não vê o pagamento: o dono cruza pelo nome e pela hora com o extrato do banco."""
+    if _excedeu_limite("recado", 5, 600):
+        return jsonify({"ok": False, "erro": "Muitos envios seguidos. Tente de novo em alguns minutos."}), 429
+    dados = request.get_json(silent=True) or {}
+    if not isinstance(dados, dict):
+        dados = {}
+    nome = " ".join(str(dados.get("nome") or "").split())[:60]
+    mensagem = str(dados.get("mensagem") or "").strip()[:500]
+    if not (nome or mensagem):
+        return jsonify({"ok": False, "erro": "Escreva seu nome ou um recado."}), 400
+    _entregar_relato({
+        "origem": "recado de apoio",
+        "tipo": nome,
+        "timestamp": datetime.now(timezone(timedelta(hours=-3))).strftime("%d/%m/%Y %H:%M (Brasília)"),
+        "nome": nome,
+        "mensagem": mensagem,
+    })
+    return jsonify({"ok": True})
+
+
 @app.route("/reportar", methods=["POST"])
 def reportar_geral():
     """Feedback geral (botão do rodapé, em qualquer página). Substitui o
@@ -1673,13 +1696,16 @@ def sitemap_xml():
 
 _LLMS_TXT = """# Gabarito
 
-> Ferramenta gratuita que mostra, numa tela só, os parâmetros urbanísticos de qualquer lote de Belo Horizonte (MG): zoneamento, ADEs, coeficientes de aproveitamento, quota, afastamentos, taxas de ocupação e permeabilidade, proteção cultural e altura máxima liberada pelo CINDACTA. Inclui mapa do lote em 3D, estudo de altura, download do lote em DXF (CAD) e do entorno em 3D com terreno (DAE, DXF, OBJ). Grátis e sem cadastro.
+> Ferramenta gratuita que mostra, numa tela só, os parâmetros urbanísticos de qualquer lote de Belo Horizonte (MG): zoneamento, ADEs, coeficientes de aproveitamento, quota, afastamentos, taxas de ocupação e permeabilidade, proteção cultural e altura máxima liberada pelo CINDACTA. Inclui mapa do lote em 3D, estudo de altura, estudo de sol e sombra e download do lote em DXF (CAD). Grátis e sem cadastro.
 
 ## O que dá para baixar
 - Lote em DXF: contorno oficial, envelope construtivo, projeção máxima, taxa permeável e construções de 2015, em camadas e em UTM (SIRGAS 2000 / 23S).
-- Entorno em 3D (raio de 150, 300 ou 500 m): prédios vizinhos com altura, ruas e terreno (relevo a partir das curvas de nível da Prefeitura; malha de 5 m ou 10 m, ou 1 m até 150 m de raio).
-- Formatos do entorno: DAE (SketchUp, com cores), DXF 3D (CAD, com camadas) e OBJ (Blender e outros).
-- Limites: os prédios são blocos; cerca de 37% não têm altura medida e saem com 2 andares. Não substitui levantamento topográfico.
+- Imagens do estudo de sol e sombra do lote (PNG), com data e hora.
+- Em breve (ainda não liberado): entorno em 3D com prédios, ruas e terreno em DAE, DXF ou OBJ.
+
+## Sol e sombra
+- Na ficha do lote: modelo 3D do entorno com as sombras em qualquer dia e hora, horas de sol no chão do lote e teste de um volume hipotético.
+- Limites: prédios são blocos; árvores, telhados e muros não entram. Não substitui análise de insolação assinada.
 
 Para quem é: arquitetos, engenheiros, corretores e estudantes que fazem estudo preliminar em Belo Horizonte.
 Feito por Arthur Cunha Ferreira, graduando em Arquitetura e Urbanismo pela UFMG.
@@ -1692,9 +1718,9 @@ Feito por Arthur Cunha Ferreira, graduando em Arquitetura e Urbanismo pela UFMG.
 ## Páginas
 - [Página inicial](https://gabaritoarq.com.br/): o que é e perguntas frequentes
 - [Exemplos de ficha](https://gabaritoarq.com.br/exemplos): três fichas completas de lotes reais (Savassi, Pampulha, Horto), com todas as seções
-- [Explorar a cidade](https://gabaritoarq.com.br/onde): mapa de BH em que se escolhem regras (quanto a lei deixa construir, patrimônio, risco, zona, área do terreno) e aparecem os lotes que respondem, por regional e bairro; tem um modo arquiteto com filtros técnicos
+- [Explorar a cidade](https://gabaritoarq.com.br/onde) (em breve, uso ainda não liberado): mapa de BH em que se escolhem regras (quanto a lei deixa construir, patrimônio, risco, zona, área do terreno) e aparecem os lotes que respondem, por regional e bairro; tem um modo arquiteto com filtros técnicos
 - [Como consultar o zoneamento de um lote em BH](https://gabaritoarq.com.br/como-consultar-zoneamento-bh): os caminhos (SIURBE, GeoSiurbe, BHMAP, lei) e onde o Gabarito entra
-- [Baixar o lote em DXF e o entorno em 3D](https://gabaritoarq.com.br/baixar-lote-dxf-bh): camadas, coordenadas UTM, terreno e formatos DAE, DXF e OBJ
+- [Baixar o lote em DXF](https://gabaritoarq.com.br/baixar-lote-dxf-bh): camadas e coordenadas UTM (o entorno em 3D vem em breve)
 - [Sobre](https://gabaritoarq.com.br/sobre): autoria, fontes e limites
 - [Consultar lote](https://gabaritoarq.com.br/consulta): busca por endereço ou índice cadastral
 - [Privacidade](https://gabaritoarq.com.br/privacidade)

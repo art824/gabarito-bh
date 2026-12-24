@@ -306,6 +306,58 @@
      ela fechar. Fechou (X, "Não, obrigado" ou Esc): não volta sozinho em nenhuma página por
      30 minutos (o estado fica no aparelho, então vale também ao consultar um lote). Copiou o
      Pix: não volta por 1 dia. Os links "Apoiar" do topo e do rodapé abrem o aviso quando a pessoa quiser. */
+  /* ---------- "em breve": recursos à vista, mas ainda sem uso liberado ----------
+     ?liberar=1 libera neste aparelho (para o dono testar); ?liberar=0 volta ao normal. É só um aviso, não uma trava. */
+  (function () {
+    var lib = false;
+    try {
+      var q = new URLSearchParams(location.search).get("liberar");
+      if (q === "1") localStorage.setItem("gab_liberado", "1");
+      if (q === "0") localStorage.removeItem("gab_liberado");
+      lib = localStorage.getItem("gab_liberado") === "1";
+    } catch (e) { /* sem armazenamento: fica fechado */ }
+    window.GabaritoLiberado = lib;
+  })();
+  var avisoBreve = null;
+  window.GabaritoEmBreve = function (oQue, id) {
+    ga("em_breve_clicado", { recurso: id || "" });
+    if (avisoBreve) return;
+    var quem = document.activeElement, f = document.createElement("div");
+    f.className = "modal-fundo breve-fundo";
+    f.innerHTML = '<div class="modal-caixa breve-caixa" role="dialog" aria-modal="true" aria-label="Em breve"><button type="button" class="modal-fechar" aria-label="Fechar">×</button>' +
+      '<p class="rotulo-secao">Em breve</p><h3></h3><p>Você já pode ver como vai ser. O uso ainda não está liberado.</p><button type="button" class="botao botao-mini">Entendi</button></div>';
+    f.querySelector("h3").textContent = (oQue || "Isto") + " vem em breve.";
+    document.body.appendChild(f); avisoBreve = f;
+    function sair() { if (!avisoBreve) return; f.remove(); avisoBreve = null; document.removeEventListener("keydown", tecla, true); if (quem && quem.focus && quem.tagName !== "INPUT") quem.focus(); }
+    function tecla(e) { if (e.key === "Escape") { e.stopPropagation(); sair(); } }
+    f.addEventListener("click", function (e) { if (e.target === f || e.target.closest("button")) sair(); });
+    document.addEventListener("keydown", tecla, true);
+    f.querySelector(".botao").focus();
+  };
+
+  /* ---------- recado junto do apoio (nome e mensagem opcionais), entregue por e-mail ao dono ---------- */
+  var recadoEnviado = "";
+  function enviarRecado(caixa) {
+    if (!caixa) return null;
+    var nome = caixa.querySelector(".recado-nome").value.trim(), msg = caixa.querySelector(".recado-msg").value.trim();
+    var st = caixa.querySelector(".recado-status");
+    if (!nome && !msg) return null;
+    var chave = nome + "\n" + msg;
+    if (chave === recadoEnviado) { st.textContent = "Esse recado já foi enviado."; return null; }
+    st.textContent = "Enviando o recado…";
+    return fetch("/recado", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ nome: nome, mensagem: msg }), keepalive: true })
+      .then(function (r) { return r.json(); })
+      .then(function (d) { if (!d.ok) throw new Error(d.erro || ""); recadoEnviado = chave; st.textContent = "Recado enviado. Obrigado!"; ga("recado_enviado"); })
+      .catch(function (e) { st.textContent = e && e.message && e.message.length < 90 && e.message.indexOf("fetch") < 0 ? e.message : "Não consegui enviar o recado. Tente de novo."; });
+  }
+  Array.prototype.forEach.call(document.querySelectorAll(".recado-enviar"), function (b) {
+    b.addEventListener("click", function () {
+      var caixa = b.closest(".recado"), v = caixa.querySelector(".recado-nome").value.trim() + caixa.querySelector(".recado-msg").value.trim();
+      if (!v) { caixa.querySelector(".recado-status").textContent = "Escreva seu nome ou um recado."; return; }
+      enviarRecado(caixa);
+    });
+  });
+
   var doacao = document.getElementById("doacao-popup");
   var overlayEspera = document.getElementById("carregando-overlay");
   if (doacao) {
@@ -397,6 +449,7 @@
     Array.prototype.forEach.call(document.querySelectorAll(".doacao-copiar"), function (b) {
       b.addEventListener("click", function () {
         var codigo = b.getAttribute("data-pix") || "";
+        var area = b.closest(".doacao-popup, .doacao-cartao, .apoiar-pagina"); if (area) enviarRecado(area.querySelector(".recado"));
         var pronto = function () {
           var antes = b.getAttribute("data-rotulo") || b.textContent;
           b.setAttribute("data-rotulo", antes);

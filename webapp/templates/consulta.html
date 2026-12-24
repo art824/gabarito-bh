@@ -122,6 +122,7 @@
       <button type="button" class="botao botao-mini" data-abre-3d disabled>Entorno 3D</button>
       {% if resultado.lote_real %}<button type="button" class="botao botao-mini" data-abre-cad>CAD (.dxf)</button>{% endif %}
     </div>
+    <div class="sol-cel"><button type="button" class="botao" data-abre-sol data-sol-js="{{ asset('sol.js') }}" disabled>Estudo de sol e sombra deste lote</button></div>
 
     <!-- cabeçalho que só aparece na impressão/PDF -->
     <div class="print-cabecalho somente-print">
@@ -849,6 +850,7 @@
 
 
     <div class="estudo-dxf estudo-dxf-fora">
+      <button type="button" class="botao botao-mini botao-3d" data-abre-sol disabled>Sol e sombra</button>
       <button type="button" class="botao botao-mini botao-3d" data-abre-3d disabled>Baixar entorno 3D</button>
       {% if resultado.lote_real %}
       <a id="baixar-dxf" class="botao botao-mini" href="/consulta/dxf?lat={{ resultado.entrada.lat }}&amp;lon={{ resultado.entrada.lon }}{% if identificacao and identificacao.indice_cadastral %}&amp;indice={{ identificacao.indice_cadastral|urlencode }}{% endif %}" download

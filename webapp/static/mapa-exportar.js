@@ -701,7 +701,7 @@
       subT.classList.toggle("exportar-off", !on);
       subT.querySelectorAll("button").forEach(function (b) { b.disabled = !on || (b === botUm && !metaC); });
     }
-    fetch("/terreno/meta.json").then(function (r) { return r.ok ? r.json() : Promise.reject(); }).then(function (m) {
+    var promT = fetch("/terreno/meta.json").then(function (r) { return r.ok ? r.json() : Promise.reject(); }).then(function (m) {
       metaT = m; caixaT.disabled = false; caixaT.checked = true; estado.terreno = true;
       chaveT.classList.remove("exportar-off"); subLigado();
       if (estado.aberto) estimar();
@@ -736,8 +736,8 @@
       });
     }
     // altitude ao redor do lote (os quadrados que cobrem o raio máximo)
-    function terreno() {
-      if (estado.passo === 1) return terreno1m();
+    function terreno(passo) {
+      if ((passo || estado.passo) === 1) return terreno1m();
       var cu = utm(cx, cy), L = metaT.lado, folga = RAIO_MAX * CANTO + 100, pedidos = [];
       for (var x = Math.floor((cu[0] - folga) / L); x <= Math.floor((cu[0] + folga) / L); x++)
         for (var y = Math.floor((cu[1] - folga) / L); y <= Math.floor((cu[1] + folga) / L); y++) (function (k) {
@@ -777,12 +777,13 @@
         return memo;
       });
     }
-    var EM_BREVE = false;
+    /* download "em breve": a janela abre com todas as escolhas; só o ato de baixar mostra o aviso (script.js) */
+    var EM_BREVE = !window.GabaritoLiberado;
     var tempo = 0, versao = 0;
     function estimar() {
       clearTimeout(tempo);
       var vazio = !(estado.lote || estado.predios || estado.terreno || estado.ruas);
-      baixar.disabled = vazio || EM_BREVE;
+      baixar.disabled = vazio;
       if (vazio) { tamEl.textContent = "Escolha ao menos um item."; return; }
       tamEl.textContent = "Calculando o tamanho…";
       var minha = ++versao;
@@ -797,6 +798,34 @@
         }).catch(function () { if (minha === versao) tamEl.textContent = "Não consegui estimar o tamanho."; });
       }, 120);
     }
+
+    /* estudo de sol e sombra (sol.js, baixado só quando a pessoa abre): a mesma cena do download, com terreno de 5 m */
+    var solJs = null;
+    function cenaSol(raio) {
+      var relevo = promT.then(function () { return metaT ? terreno(5) : null; }).catch(function () { return null; });
+      return Promise.all([carregar(), relevo, ruasCarregar()]).then(function (d) {
+        return montar(d[0], lote, cod, [cx, cy], { raio: raio, forma: "circulo", lotePlaca: true, predios: true, utmReal: false, alt: d[1], passo: 5, ruas: d[2] });
+      });
+    }
+    function abrirSol() {
+      var caminho = (document.querySelector("[data-sol-js]") || {}).getAttribute;
+      var src = caminho ? document.querySelector("[data-sol-js]").getAttribute("data-sol-js") : "/static/sol.js";
+      if (!solJs) solJs = new Promise(function (ok, erro) {
+        var sc = document.createElement("script"); sc.src = src; sc.onload = ok; sc.onerror = function () { solJs = null; sc.remove(); erro(new Error("sol.js")); };
+        document.head.appendChild(sc);
+      });
+      solJs.then(function () {
+        window.GabaritoSol.abrir({ cena: cenaSol, centro: [cx, cy], lote: lote, utm: utm, endereco: el.getAttribute("data-endereco") || "" });
+        try { if (typeof window.gtag === "function") window.gtag("event", "sol_aberto"); } catch (e) { /* opcional */ }
+      }).catch(function () { alert("Não consegui abrir o estudo agora. Tente de novo."); });
+    }
+    var botaoSol = document.createElement("button");
+    botaoSol.type = "button"; botaoSol.className = "mapa-dxf mapa-sol" + (dxf ? "" : " mapa-sol-so");
+    botaoSol.setAttribute("aria-haspopup", "dialog");
+    botaoSol.innerHTML = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg> Sol e sombra';
+    el.appendChild(botaoSol);
+    botaoSol.addEventListener("click", abrirSol);
+    document.querySelectorAll("[data-abre-sol]").forEach(function (b) { b.disabled = false; b.addEventListener("click", abrirSol); });
 
     var janela = null;
     function alternar(abrirPainel, peloHistorico) {
@@ -860,10 +889,8 @@
       });
     });
 
-    /* Em teste: o popup abre e mostra as escolhas, mas o download fica bloqueado até a importação em SketchUp/CAD ficar correta. */
-    if (EM_BREVE) { baixar.disabled = true; baixar.textContent = "Download em breve"; }
     baixar.addEventListener("click", function () {
-      if (EM_BREVE) return;
+      if (EM_BREVE && window.GabaritoEmBreve) { window.GabaritoEmBreve("O download do entorno em 3D", "entorno_3d"); return; }
       erroEl.hidden = true;
       baixar.disabled = true; baixar.textContent = "Preparando…";
       gerar().then(function (m) {
