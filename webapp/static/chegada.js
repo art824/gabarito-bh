@@ -18,6 +18,7 @@
   var ESTILO = "https://tiles.openfreemap.org/styles/positron";
   var CENTRO_BH = [-43.9386, -19.9208];
   var ZOOM_INICIAL = 10.2;
+  var LARGURA_FOTO = window.matchMedia && window.matchMedia("(pointer: coarse)").matches ? 640 : 1200;   // a foto fica ~2 s na tela da ficha: no computador precisa ser nítida
   var ZOOM_PERTO = 15;   // até onde a home leva a câmera (a ficha continua daí)
   var alvo = null, ultimoForm = null;
   var ativa = false, mapa = null, cobertura = null, estiloPronto = false, correndo = false, libPedida = false, preparada = false;
@@ -66,12 +67,26 @@
     });
   }
 
+  /* velocidade da aproximação agora, em níveis de zoom por segundo: a foto de passagem continua nesse ritmo na página seguinte */
+  var amostras = [];
+  function amostrar() {
+    var t = performance.now();
+    amostras.push([t, mapa.getZoom()]);
+    while (amostras.length > 2 && t - amostras[0][0] > 400) amostras.shift();
+  }
+  function ritmo() {
+    var a = amostras[0], b = amostras[amostras.length - 1];
+    if (!a || !b || b[0] - a[0] < 60 || performance.now() - b[0] > 300) return 0.12;
+    return Math.round((b[1] - a[1]) / (b[0] - a[0]) * 1e6) / 1e3;
+  }
+
   function guardar() {
     try {
       var c = mapa ? mapa.getCenter() : null;
       sessionStorage.setItem("gab-chegada", JSON.stringify({
         t: Date.now(),
         z: mapa && correndo ? mapa.getZoom() : ZOOM_INICIAL,
+        v: ritmo(),
         c: c && correndo ? [c.lng, c.lat] : CENTRO_BH
       }));
     } catch (e) { /* sem sessionStorage: a ficha abre sem a chegada */ }
@@ -79,7 +94,7 @@
       sessionStorage.removeItem("gab-quadro");
       if (mapa && correndo && estiloPronto) {
         /* o quadro é só uma foto de passagem: encolhida (bem mais rápida de gerar que a tela cheia de um celular de 3x), para o clique não travar */
-        var tela = mapa.getCanvas(), esc = Math.min(1, 640 / tela.width), mini = document.createElement("canvas");
+        var tela = mapa.getCanvas(), esc = Math.min(1, LARGURA_FOTO / tela.width), mini = document.createElement("canvas");
         /* o canvas do mapa (WebGL) pode estar vazio no instante do clique: transparente vira PRETO no JPEG (o quadro preto
            que aparecia na passagem). Confere numa amostra 8x8 se há algo desenhado; vazio = não guarda (entra o esboço). */
         var prova = document.createElement("canvas"); prova.width = prova.height = 8;
@@ -175,6 +190,7 @@
       tingir(mapa);
       estiloPronto = true;
       cobertura.classList.add("com-mapa");
+      mapa.on("zoom", function () { if (ativa) amostrar(); });
       arrancar();
     });
     mapa.on("error", function () { /* um ladrilho que falha não derruba a cobertura */ });

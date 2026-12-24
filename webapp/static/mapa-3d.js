@@ -14,8 +14,10 @@
 
   var INCLINACAO = 55, INCLINACAO_CEL = 50;
   var GRAUS_POR_S = 2.2;
-  var FPS_GIRO_PC = 20, FPS_GIRO_CEL = 15;   // a 2,2°/s o giro move menos de 1 pixel por quadro: 20/s parece liso e gasta 1/3 menos que 30/s
-  var PAUSA_ANTES_MS = 500;           // espera depois do mapa pronto e do aviso de carregamento sumir
+  // o giro anda a CADA quadro da tela. Antes eram 20 passos por segundo, "para economizar": medido em 24/12/2026, o mapa redesenha
+  // a 60/s de qualquer jeito enquanto a câmera muda (os nomes das ruas entram e saem por fade), então o limite só fazia tremer.
+  var PAUSA_ANTES_MS = 500;           // espera depois do aviso de carregamento sumir (na chegada com zoom não há pausa: a câmera não para)
+  var ACELERA_GIRO_MS = 1600;         // o giro ganha velocidade aos poucos, ainda durante a inclinação
   var DURACAO_INCLINAR_MS = 3150;     // era 1800: 75% mais longa (pedido do dono, 17/12/2026)
   var DURACAO_APARECER_MS = 1575;     // era 900: os prédios surgem no mesmo compasso
   var GIRO_CEL_S = 30;        // no celular o giro para sozinho, para não gastar bateria
@@ -35,10 +37,65 @@
       : { baixo: "#DED6C1", medio: "#CFC5AC", alto: "#BDB195", perto: "#CFC5AC", opPerto: 0.28, grad: [0.42, 0.58, 0.74, 0.88], lote: "#B0402C" };
   }
 
+  /* ---------- o lote em metros e o degradê calculado fora da tela (predios-vizinhos.js) ---------- */
+  function aneisDe(g) {
+    if (!g) return [];
+    if (g.type === "Polygon") return [g.coordinates[0]];
+    if (g.type === "MultiPolygon") return g.coordinates.map(function (p) { return p[0]; });
+    return [];
+  }
+  function medidas(lote) {
+    var caixa = [Infinity, Infinity, -Infinity, -Infinity], area = 0, aneis = aneisDe(lote.geometry);
+    aneis.forEach(function (a) {
+      a.forEach(function (p) {
+        caixa[0] = Math.min(caixa[0], p[0]); caixa[1] = Math.min(caixa[1], p[1]);
+        caixa[2] = Math.max(caixa[2], p[0]); caixa[3] = Math.max(caixa[3], p[1]);
+      });
+    });
+    var cx = (caixa[0] + caixa[2]) / 2, cy = (caixa[1] + caixa[3]) / 2, kx = 111320 * Math.cos(cy * Math.PI / 180), ky = 110540;
+    aneis.forEach(function (a) {
+      for (var i = 0; i < a.length - 1; i++) {
+        area += (a[i][0] - cx) * kx * (a[i + 1][1] - cy) * ky - (a[i + 1][0] - cx) * kx * (a[i][1] - cy) * ky;
+      }
+    });
+    return { cx: cx, cy: cy, kx: kx, ky: ky, raio: Math.sqrt(Math.abs(area / 2) / Math.PI) };
+  }
+  function ehCelular() { return window.matchMedia("(pointer: coarse)").matches || window.innerWidth <= 780; }
+
+  /* Pode ser chamado bem antes de o 3D entrar (mapa.js chama assim que o contorno do lote chega): baixa o meta.json e os pedaços em
+     volta do lote e já calcula o degradê. Guarda a promessa: a segunda chamada reaproveita. */
+  var preparo = null;
+  function preparar(lote, base, js) {
+    if (preparo) return preparo;
+    var meta = fetch(base + "/meta.json").then(function (r) { return r.ok ? r.json() : null; });
+    var listas = meta.then(function (m) {
+      if (!m || !window.Worker || !m.zoom) return null;
+      var o = medidas(lote), n = Math.pow(2, m.zoom), degrade = ehCelular() ? 220 : RAIO_DEGRADE_M;
+      var alcance = Math.max(degrade, o.raio + TETO_SOMBRA_M) + 20, dLon = alcance / o.kx, dLat = alcance / o.ky;
+      var X = function (lon) { return Math.floor((lon + 180) / 360 * n); };
+      var Y = function (la) { return Math.floor((1 - Math.asinh(Math.tan(la * Math.PI / 180)) / Math.PI) / 2 * n); };
+      var urls = [];
+      for (var x = X(o.cx - dLon); x <= X(o.cx + dLon); x++) for (var y = Y(o.cy + dLat); y <= Y(o.cy - dLat); y++) {
+        urls.push({ z: m.zoom, x: x, y: y, u: window.location.origin + base + "/" + m.zoom + "/" + x + "/" + y + ".pbf?v=" + encodeURIComponent(m.versao || "1") });
+      }
+      if (urls.length > 9) return null;          // lote gigantesco: fica o cálculo antigo
+      return new Promise(function (ok) {
+        var w, fim = function (r) { ok(r); try { w.terminate(); } catch (e) {} };
+        try { w = new Worker(js.replace("mapa-3d.js", "predios-vizinhos.js")); } catch (e) { return ok(null); }
+        w.onmessage = function (ev) { fim(ev.data && ev.data.listas ? ev.data : null); };
+        w.onerror = function () { fim(null); };
+        setTimeout(function () { fim(null); }, 12000);
+        w.postMessage({ urls: urls, cx: o.cx, cy: o.cy, cod: (lote.properties && lote.properties.cod) || -1, raioLote: o.raio,
+          raioDegrade: degrade, vizinho: RAIO_VIZINHO_M, teto: TETO_SOMBRA_M, folga: FOLGA_CAMADA_M, camadas: NUM_CAMADAS });
+      });
+    }).catch(function () { return null; });
+    return (preparo = { meta: meta, listas: listas });
+  }
+
   window.GabaritoMapa3D = function (op) {
     var map = op.map, el = op.el, lote = op.lote, base = op.base;
     var cod = lote.properties && lote.properties.cod ? lote.properties.cod : -1;
-    var celular = window.matchMedia("(pointer: coarse)").matches || window.innerWidth <= 780;
+    var celular = ehCelular();
     // decisão do dono (igual ao botão de tema): anima mesmo com "reduzir movimento" ligado no sistema.
     // O giro continua parando sozinho ao primeiro toque, roda ou tecla.
     var raioDegrade = celular ? 220 : RAIO_DEGRADE_M;   // celular: menos camadas de vizinhos para desenhar
@@ -57,34 +114,25 @@
       } catch (e) { /* analytics é opcional */ }
     }
 
-    /* ---------- o lote em metros, em volta do próprio centro ---------- */
-    function aneisDe(g) {
-      if (!g) return [];
-      if (g.type === "Polygon") return [g.coordinates[0]];
-      if (g.type === "MultiPolygon") return g.coordinates.map(function (p) { return p[0]; });
-      return [];
-    }
-    var caixa = [Infinity, Infinity, -Infinity, -Infinity];
-    aneisDe(lote.geometry).forEach(function (a) {
-      a.forEach(function (p) {
-        caixa[0] = Math.min(caixa[0], p[0]); caixa[1] = Math.min(caixa[1], p[1]);
-        caixa[2] = Math.max(caixa[2], p[0]); caixa[3] = Math.max(caixa[3], p[1]);
-      });
-    });
-    var cx = (caixa[0] + caixa[2]) / 2, cy = (caixa[1] + caixa[3]) / 2;
-    var kx = 111320 * Math.cos(cy * Math.PI / 180), ky = 110540;
-    var area = 0;
-    aneisDe(lote.geometry).forEach(function (a) {
-      for (var i = 0; i < a.length - 1; i++) {
-        area += (a[i][0] - cx) * kx * (a[i + 1][1] - cy) * ky - (a[i + 1][0] - cx) * kx * (a[i][1] - cy) * ky;
-      }
-    });
-    var raioLote = Math.sqrt(Math.abs(area / 2) / Math.PI);
+    var med = medidas(lote), cx = med.cx, cy = med.cy, kx = med.kx, ky = med.ky, raioLote = med.raio;
+    var prontas = null;          // degradê já calculado pelo processo paralelo; null = cálculo antigo, na página (realcar)
 
     function prediosNaTela() { return map.querySourceFeatures("predios", { sourceLayer: "predios" }); }
 
     /* ---------- destaque: o do lote opaco, os que o cobririam transparentes ---------- */
+    /* filtros das camadas para as listas dadas (0 = transparentes mais próximos; 1..4 = degradê) */
+    function filtrosDe(listas) {
+      var tudo = [cod], r = { "predios-sel": ["==", ID, cod] };
+      listas.forEach(function (l) { tudo = tudo.concat(l); });
+      ["predios-perto", "predios-g1", "predios-g2", "predios-g3", "predios-g4"].forEach(function (id, i) {
+        r[id] = ["in", ID, ["literal", listas[i] && listas[i].length ? listas[i] : [-1]]];
+      });
+      r["predios-3d"] = ["!", ["in", ID, ["literal", tudo]]];
+      return r;
+    }
+
     function realcar() {
+      if (prontas) return;        // caminho normal: as camadas já nasceram com os filtros certos
       var perto = {}, doLote = [], todos = {};
       prediosNaTela().forEach(function (f) {
         if (!f.id) return;                       // fora de lote: fica como está
@@ -138,13 +186,8 @@
       // só refiltra se mudou: refiltrar reprocessa os pedaços e dispararia "sourcedata" em laço
       if (nova === chave) return;
       chave = nova;
-      var tudo = [cod];
-      listas.forEach(function (l) { tudo = tudo.concat(l); });
-      map.setFilter("predios-sel", ["==", ID, cod]);
-      ["predios-perto", "predios-g1", "predios-g2", "predios-g3", "predios-g4"].forEach(function (id, i) {
-        map.setFilter(id, ["in", ID, ["literal", listas[i].length ? listas[i] : [-1]]]);
-      });
-      map.setFilter("predios-3d", ["!", ["in", ID, ["literal", tudo]]]);
+      var fl = filtrosDe(listas);
+      Object.keys(fl).forEach(function (id) { map.setFilter(id, fl[id]); });
     }
 
     /* ---------- o que a nota do mapa e as fontes passam a dizer ---------- */
@@ -194,13 +237,14 @@
         type: "vector", minzoom: meta.zoom_min || meta.zoom, maxzoom: meta.zoom, bounds: meta.limites,
         tiles: [window.location.origin + base + "/{z}/{x}/{y}.pbf?v=" + encodeURIComponent(meta.versao || "1")]
       });
+      var fl = prontas ? filtrosDe(prontas.listas) : null;
       CAMADAS.forEach(function (id) {
         map.addLayer({
           id: id, type: "fill-extrusion", source: "predios", "source-layer": "predios", minzoom: ZOOM_MINIMO - 0.5,
-          filter: id === "predios-3d" ? ["has", "h"] : ["==", ID, -1],
+          filter: fl ? fl[id] : id === "predios-3d" ? ["has", "h"] : ["==", ID, -1],
           paint: {
             "fill-extrusion-height": ["get", "h"], "fill-extrusion-base": 0, "fill-extrusion-vertical-gradient": true,
-            "fill-extrusion-opacity": 0, "fill-extrusion-opacity-transition": { duration: DURACAO_APARECER_MS }
+            "fill-extrusion-opacity": 0, "fill-extrusion-opacity-transition": { duration: 0 }
           }
         });
       });
@@ -218,7 +262,7 @@
       try {
         CAMADAS.forEach(function (id) { if (map.getLayer(id)) map.removeLayer(id); });
         if (map.getSource("predios")) map.removeSource("predios");
-        fundoEscondido.forEach(function (id) { map.setLayoutProperty(id, "visibility", "visible"); if (map.getLayer(id).type === "fill") map.setPaintProperty(id, "fill-opacity", 1); });
+        fundoEscondido.forEach(function (x) { map.setPaintProperty(x[0], x[1], x[2]); });
       } catch (e) { /* mapa já desfeito */ }
       el.classList.remove("mapa-3d");
       evento(motivo);
@@ -233,45 +277,56 @@
           if (iniciado) realcar();
           else if (map.isSourceLoaded("predios") && prediosNaTela().length) iniciar();
         } catch (err) {}
-      }, 250);
+      }, prontas ? 60 : 250);
     }
 
-    /* ---------- giro ---------- */
+    /* ---------- câmera: inclina e gira num movimento só ---------- */
     // "parado" é definitivo (desmontou, ou o aparelho não aguenta); "capado" é só a pausa do celular
     // (ao voltar para a página o giro recomeça)
     var girando = false, capado = false, podeGirar = false, zerar = function () {}, arrastando = false;
+    var alvoPitch = celular ? INCLINACAO_CEL : INCLINACAO, inclinado = 0, pitch0 = 0;   // inclinado: ms já andados da inclinação
     function parar() {
       parado = true;
       girando = false;
       cancelAnimationFrame(quadro);
     }
+    /* Uma única conta por quadro move inclinação e giro juntos (antes eram duas animações em fila: a câmera parava entre elas).
+       Zoom, arrasto ou tela cheia mandam: enquanto o mapa se move por outro motivo esta conta espera, e depois retoma de onde estava,
+       ganhando velocidade aos poucos. */
     function girar() {
       if (parado || girando) return;
       girando = true;
-      var antes = 0, girou = 0, ultimo = 0, media = 16.7, ruins = 0, nivel = 0, passoMin = 1 / (celular ? FPS_GIRO_CEL : FPS_GIRO_PC);
-      zerar = function () { antes = 0; ultimo = 0; media = 16.7; ruins = 0; girou = 0; };
+      var antes = 0, girou = 0, media = 16.7, ruins = 0, nivel = 0, vel = 0;
+      zerar = function () { antes = 0; media = 16.7; ruins = 0; girou = 0; vel = 0; };
       function passo(agora) {
         if (parado) return;
         quadro = requestAnimationFrame(passo);
         // fora da tela, ou durante um zoom: espera (e não conta para a medida de fluidez)
-        if (!visivel || map.isMoving() || arrastando || !antes) { antes = agora; ultimo = 0; return; }
-        // guarda de fluidez: o intervalo entre quadros da página, em média móvel. Se o aparelho está
-        // arrastando (< 22 quadros/s) por uns 4 s seguidos, o giro cai para 8/s; se continuar, para de vez
-        // (o 3D fica parado e inclinado). Nunca deixar a página pesada por causa de um enfeite.
-        if (ultimo) { var gap = agora - ultimo; if (gap < 250) media += (gap - media) * 0.08; }
-        ultimo = agora;
-        if (girou > 3) {
-          if (media > 45) ruins++; else if (ruins > 0) ruins--;
-          if (ruins > 90) {
-            ruins = 0;
-            if (nivel === 0) { nivel = 1; passoMin = 1 / 8; } else { evento("leve"); parar(); return; }
+        if (!visivel || map.isMoving() || arrastando || !antes) { antes = agora; if (antes) vel = Math.min(vel, 0.2); return; }
+        var gap = agora - antes, dt = Math.min(gap, 50) / 1000;      // depois de um engasgo a câmera segue de onde estava, sem pulo
+        antes = agora;
+        // guarda de fluidez: intervalo entre quadros em média móvel. Se o aparelho não dá conta por ~2 s, primeiro o mapa fica com menos
+        // pixels (é o que pesa na placa); se ainda assim arrastar, o giro para de vez (o 3D fica parado e inclinado).
+        if (gap < 250) media += (gap - media) * 0.06;
+        if (girou > 2) {
+          if (media > 34) ruins += gap; else ruins = Math.max(0, ruins - 2 * gap);
+          if (ruins > 2200) {
+            ruins = 0; media = 16.7;
+            if (nivel === 0 && map.getPixelRatio() > 1) { nivel = 1; map.setPixelRatio(Math.max(1, map.getPixelRatio() * 0.66)); }
+            else if (nivel < 2) nivel = 2;                            // segunda chance: pode ter sido só outro programa pesando
+            else { evento("leve"); parar(); return; }
           }
         }
-        var dt = (agora - antes) / 1000;
-        if (dt < passoMin) return;
-        antes = agora;
-        dt = Math.min(dt, 0.25);
-        map.setBearing(map.getBearing() + dt * GRAUS_POR_S);
+        var cam = {};
+        if (inclinado < DURACAO_INCLINAR_MS) {
+          if (!inclinado) pitch0 = map.getPitch();
+          inclinado += dt * 1000;
+          var p = Math.min(1, inclinado / DURACAO_INCLINAR_MS);
+          cam.pitch = pitch0 + (alvoPitch - pitch0) * (0.5 - 0.5 * Math.cos(Math.PI * p));
+        }
+        vel = Math.min(1, vel + dt * 1000 / ACELERA_GIRO_MS);
+        cam.bearing = map.getBearing() + dt * GRAUS_POR_S * vel * vel * (3 - 2 * vel);
+        map.jumpTo(cam);
         girou += dt;
         if (celular && girou >= GIRO_CEL_S) { cancelAnimationFrame(quadro); girando = false; capado = true; }
       }
@@ -294,12 +349,36 @@
         if (!prediosNaTela().length) return desmontar("sem_dados");
         iniciado = true;
         clearTimeout(relogio);
-        realcar();
-        document.dispatchEvent(new Event("gabarito-3d-pronto"));   // prédios carregados: o aviso pode sair
-        // a passagem do plano para o 3D só começa 0,5 s depois do mapa pronto e do aviso
-        // "Desenhando o mapa" já ter saído: antes disso ninguém está olhando
-        depoisDoVeu(entrar);
+        if (prontas) avisoDoLote(prontas.origens); else realcar();
+        ensaiar(function () {
+          document.dispatchEvent(new Event("gabarito-3d-pronto"));   // prédios carregados: o aviso pode sair
+          // a passagem do plano para o 3D só começa depois de o aviso "Desenhando o mapa" já ter saído: antes disso ninguém está olhando
+          depoisDoVeu(entrar);
+        });
       } catch (e) { desmontar("falha"); }
+    }
+
+    /* Ensaio invisível: desenha os prédios por 2 quadros com opacidade 0,4% enquanto o aviso (ou a descida) ainda cobre a tela.
+       É quando a placa de vídeo recebe os prédios e compila os programas de desenho: na 1ª visita isso travava ~200 ms bem na hora de
+       o 3D aparecer (medido em 24/12/2026). */
+    function ensaiar(fazer) {
+      var ids = CAMADAS.slice(), n = 0, feito = false;
+      function op(v) { ids.forEach(function (id) { if (map.getLayer(id)) map.setPaintProperty(id, "fill-extrusion-opacity", v); }); }
+      function fim() {
+        if (feito) return; feito = true;
+        map.off("render", conta);
+        if (morto) return;
+        try {
+          op(0);
+          ids.forEach(function (id) { map.setPaintProperty(id, "fill-extrusion-opacity-transition", { duration: DURACAO_APARECER_MS }); });
+        } catch (e) { return desmontar("falha"); }
+        fazer();
+      }
+      function conta() { if (++n >= 3) fim(); }
+      op(0.004);
+      map.on("render", conta);
+      map.triggerRepaint();
+      setTimeout(fim, 700);
     }
 
     // espera o aviso "Desenhando o mapa" sair (mapa.js avisa com o evento "gabarito-veu-fora"), sem ficar perguntando
@@ -317,7 +396,7 @@
         }
         feito = true;
         document.removeEventListener("gabarito-veu-fora", ir);
-        setTimeout(function () { if (!morto) fazer(); }, PAUSA_ANTES_MS);
+        setTimeout(function () { if (!morto) fazer(); }, op.chegada ? 0 : PAUSA_ANTES_MS);
       }
       // sem aviso na tela e sem chegada em andamento (html.chegando, mapa.js): não há o que esperar
       if (!document.getElementById("overlay-mapa") && !document.documentElement.classList.contains("chegando")) return ir();
@@ -332,10 +411,12 @@
         // que no 3D caíam na frente do lote
         (map.getStyle().layers || []).forEach(function (l) {
           if (l["source-layer"] === "building" || /shield/.test(l.id)) {
-            fundoEscondido.push(l.id);
-            if (l.type !== "fill") return map.setLayoutProperty(l.id, "visibility", "none");
-            map.setPaintProperty(l.id, "fill-opacity-transition", { duration: DURACAO_APARECER_MS });
-            map.setPaintProperty(l.id, "fill-opacity", 0);
+            // só opacidade: esconder pela "visibility" fazia o mapa refazer todos os pedaços do fundo (engasgo na entrada do 3D)
+            (l.type === "fill" ? ["fill-opacity"] : l.type === "symbol" ? ["icon-opacity", "text-opacity"] : l.type === "line" ? ["line-opacity"] : []).forEach(function (pr) {
+              fundoEscondido.push([l.id, pr, map.getPaintProperty(l.id, pr)]);
+              map.setPaintProperty(l.id, pr + "-transition", { duration: DURACAO_APARECER_MS });
+              map.setPaintProperty(l.id, pr, 0);
+            });
           }
         });
         el.classList.add("mapa-3d");
@@ -344,7 +425,8 @@
         opacidades(cores(noite()));
         nota();
         realcar();
-        inclinar();
+        podeGirar = true;
+        girar();
         evento("ligado");
       } catch (e) { desmontar("falha"); }
     }
@@ -367,26 +449,6 @@
         };
         document.head.appendChild(sc);
       } catch (e) { /* idem */ }
-    }
-
-    /* inclina a câmera e só então gira (girar durante a inclinação a interromperia). Se um clique no
-       zoom cortar a inclinação no meio, ela é retomada quando o zoom acaba. */
-    function inclinar() {
-      var alvo = celular ? INCLINACAO_CEL : INCLINACAO;
-      if (semAnimacao) return map.jumpTo({ pitch: alvo });
-      map.once("moveend", function () {
-        if (morto) return;
-        if (map.getPitch() < alvo - 1) setTimeout(function retomar() {
-          // outro movimento cortou a inclinação (ex.: a câmera ainda indo ao lote): espera ele acabar, sem interromper
-          if (morto) return;
-          if (map.isMoving()) return void map.once("moveend", function () { setTimeout(retomar, 50); });
-          inclinar();
-        }, 50);
-        else { podeGirar = true; girar(); }
-      });
-      // essential: sem isso o MapLibre zera a duração quando o sistema pede "reduzir movimento"
-      // (foi o que cortou a passagem suave para o 3D no navegador do dono)
-      map.easeTo({ pitch: alvo, duration: DURACAO_INCLINAR_MS, essential: true });
     }
 
     /* girar com o dedo (ou o mouse): arrastar na horizontal gira o mapa, como na animação da home. O arrasto na
@@ -426,21 +488,24 @@
     }
     document.addEventListener("gabarito-tema", function () { try { pintar(); } catch (e) {} });
 
-    fetch(base + "/meta.json")
-      .then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (m) {
+    var pre = preparar(lote, base, op.js || "/static/mapa-3d.js");
+    pre.meta.then(function (m) {
         if (!m) return evento("sem_dados");
         meta = m;
-        exportador();                        // o download do entorno já fica disponível, liguem ou não os prédios na tela
-        if (map.getZoom() < ZOOM_MINIMO) return evento("longe");
-        try {
-          criarCamadas();
-        } catch (e) { return desmontar("falha"); }
-        // "idle" = tudo carregado; o teto generoso é para rede lenta de celular
-        map.on("sourcedata", aoChegarPedaco);
-        map.once("idle", iniciar);
-        relogio = setTimeout(iniciar, 20000);
-      })
-      .catch(function () { evento("falha"); });
+        // o degradê já costuma estar pronto; se demorar mais de 2,5 s o mapa segue pelo caminho antigo
+        return Promise.race([pre.listas, new Promise(function (ok) { setTimeout(function () { ok(null); }, 2500); })]).then(function (r) { prontas = r; ligar(); });
+      }).catch(function () { evento("falha"); });
+    function ligar() {
+      exportador();                        // o download do entorno já fica disponível, liguem ou não os prédios na tela
+      if (map.getZoom() < ZOOM_MINIMO) return evento("longe");
+      try {
+        criarCamadas();
+      } catch (e) { return desmontar("falha"); }
+      // "idle" = tudo carregado; o teto generoso é para rede lenta de celular
+      map.on("sourcedata", aoChegarPedaco);
+      map.once("idle", iniciar);
+      relogio = setTimeout(iniciar, 20000);
+    }
   };
+  window.GabaritoMapa3D.preparar = preparar;
 })();
