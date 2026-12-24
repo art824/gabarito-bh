@@ -46,7 +46,7 @@
           else if (t === "line" && /water/.test(id)) map.setPaintProperty(id, "line-color", "#202325");
           else if (t === "line" && /boundary/.test(id)) map.setPaintProperty(id, "line-color", "#454545");
           else if (t === "line") map.setPaintProperty(id, "line-color", "#3D3D3D");
-          else if (t === "symbol") { map.setPaintProperty(id, "text-color", "#A9A7A0"); map.setPaintProperty(id, "text-halo-color", "#141414"); }
+          else if (t === "symbol") { map.setPaintProperty(id, "text-color", "#A9A7A0"); map.setPaintProperty(id, "text-halo-color", "#141414"); if (/shield/.test(id)) { map.setPaintProperty(id, "icon-opacity", 0); map.setPaintProperty(id, "text-opacity", 0); } }
         } else if (t === "background") map.setPaintProperty(id, "background-color", "#F2EDE0");
         else if (t === "fill" && /water/.test(id)) map.setPaintProperty(id, "fill-color", "#D6DCD8");
         else if (t === "fill" && /landuse|park|landcover/.test(id)) map.setPaintProperty(id, "fill-opacity", 0.35);

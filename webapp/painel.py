@@ -275,7 +275,7 @@ def _coletar(resp):
                 zon = res.get("zoneamento") or {}
                 estudo = ctx.get("estudo") or {}
                 registrar_evento(
-                    "consulta", modo=modo, bairro=res.get("bairro_oficial"), zona=zon.get("sigla"),
+                    "consulta", modo=modo, bairro=res.get("bairro_popular") or res.get("bairro_oficial"), zona=zon.get("sigla"),
                     cindacta_falhou=(ctx.get("cindacta") or {}).get("disponivel", True) is None and not (ctx.get("cindacta") or {}).get("sem_valor"),
                     desenho_falhou=bool(estudo.get("anexo_indisponivel")),
                     lat=estudo.get("lat"), lon=estudo.get("lon"), origem=_origem())

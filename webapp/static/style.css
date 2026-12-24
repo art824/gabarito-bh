@@ -2651,3 +2651,13 @@ nav .links .nav-explorar + a.destaque { margin-left: 10px; }
 @media (max-width: 520px) { nav .links .nav-explorar { white-space: nowrap; } nav .links .nav-explorar .tag-breve { display: none; } nav .links .nav-explorar::after { content: "·breve"; font: 600 9px var(--mono); color: var(--terra); text-transform: uppercase; } }
 @media (max-width: 520px) { nav .links a.destaque .nav-lote { display: none; } nav .links .nav-explorar ~ a.destaque { padding-left: 11px; padding-right: 11px; } }
 @media (max-width: 400px) { nav .links .nav-explorar ~ a.destaque ~ * { margin-left: 4px; } .wordmark .bh { display: none; } nav .links .nav-explorar::after { content: none; } }
+
+/* toque em "Explorar" (ainda fechado): o rótulo dá lugar a "Em breve" por 2 s, sem mudar o tamanho do botão */
+nav .links .nav-explorar { position: relative; }
+nav .links .nav-explorar .diz-breve { position: absolute; inset: 0; display: grid; place-items: center; background: var(--terra); color: #FBF8F0; font: inherit; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .25s ease; }
+nav .links .nav-explorar.avisando { opacity: 1; }
+nav .links .nav-explorar.avisando .diz-breve { opacity: 1; }
+/* botões + e − do mapa no tema escuro: eram brancos */
+:root[data-tema="escuro"] .mapa-lote .maplibregl-ctrl-group { background: #1C1C1C; box-shadow: 0 0 0 1.5px #55524A; }
+:root[data-tema="escuro"] .mapa-lote .maplibregl-ctrl-group button + button { border-top-color: #55524A; }
+:root[data-tema="escuro"] .mapa-lote .maplibregl-ctrl-group button .maplibregl-ctrl-icon { filter: invert(1) brightness(.92); }

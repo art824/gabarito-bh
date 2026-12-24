@@ -163,6 +163,7 @@
           else if (t === "symbol") {
             pintar(map, id, "text-color", "#A9A7A0");
             pintar(map, id, "text-halo-color", "#141414");
+            if (/shield/.test(id)) { pintar(map, id, "icon-opacity", 0); pintar(map, id, "text-opacity", 0); }   // placas de rodovia: brancas, saltavam no escuro
           }
         } else if (t === "background") {
           pintar(map, id, "background-color", "#F2EDE0");

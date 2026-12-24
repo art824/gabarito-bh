@@ -453,6 +453,13 @@
     var el = e.target.closest ? e.target.closest("[data-ga]") : null;
     if (el) ga(el.getAttribute("data-ga"), { onde: el.getAttribute("data-ga-onde") || location.pathname });
   });
+  /* "Explorar" ainda não abre: no toque não existe a dica do mouse, então o próprio botão responde "Em breve" por 2 s */
+  Array.prototype.forEach.call(document.querySelectorAll(".nav-explorar.em-breve"), function (b) {
+    var volta = 0;
+    function dizer() { b.classList.add("avisando"); clearTimeout(volta); volta = setTimeout(function () { b.classList.remove("avisando"); }, 2000); }
+    b.addEventListener("click", dizer);
+    b.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); b.click(); } });
+  });
   /* busca enviada (home ou página de consulta): complementa consulta_visualizada, que só conta fichas exibidas */
   Array.prototype.forEach.call(document.querySelectorAll('form[action="/consulta"]'), function (f) {
     f.addEventListener("submit", function () {
