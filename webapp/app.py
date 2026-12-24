@@ -1328,10 +1328,14 @@ def _entregar_relato(registro: dict) -> None:
     linha = json.dumps(registro, ensure_ascii=False)
     print(f"[RELATO] {linha}", flush=True)  # canal 1: logs do Render
 
+    from painel import guardar_mensagem   # canal 2: banco (o que de fato chega: o Render grátis bloqueia SMTP)
+    guardar_mensagem(registro)
+
     remetente = os.environ.get("SMTP_USER")
     senha = os.environ.get("SMTP_PASS")
     destino = os.environ.get("RELATO_EMAIL", "arthurcunhaf@gmail.com")
-    if remetente and senha:  # canal 2: e-mail (só se configurado)
+
+    def _por_email():
         try:
             import smtplib
             from email.message import EmailMessage
@@ -1348,7 +1352,11 @@ def _entregar_relato(registro: dict) -> None:
         except Exception as e:  # nunca propaga — o relato já está no log
             print(f"[RELATO][aviso] e-mail não enviado: {e}", flush=True)
 
-    try:  # canal 3: arquivo (persiste só em execução local)
+    # canal 3: e-mail, em segundo plano: onde SMTP é bloqueado, a tentativa levava 10 s e parava o site inteiro
+    if remetente and senha:
+        threading.Thread(target=_por_email, daemon=True).start()
+
+    try:  # canal 4: arquivo (persiste só em execução local)
         caminho = BASE / "data" / "relatos_desenho.jsonl"
         caminho.parent.mkdir(parents=True, exist_ok=True)
         with open(caminho, "a", encoding="utf-8") as f:

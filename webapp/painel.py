@@ -109,6 +109,27 @@ def _escritor():
             time.sleep(60)
 
 
+def guardar_mensagem(registro: dict) -> bool:
+    """Relato ou recado escrito por alguém: vai para a tabela `mensagens` (só o dono lê, no painel do Supabase).
+    Existe porque o Render grátis bloqueia SMTP e o e-mail não sai. Nunca propaga erro."""
+    if not ativo():
+        return False
+    extra = [str(registro[k]) for k in ("tipo", "endereco", "lat", "lon") if registro.get(k) and registro.get("origem") == "desenho do lote"]
+    texto = str(registro.get("mensagem") or registro.get("comentario") or "")
+    linha = {"origem": registro.get("origem"), "nome": registro.get("nome"), "contato": registro.get("contato"),
+             "pagina": registro.get("pagina"), "mensagem": " | ".join(extra + [texto]) if extra else texto}
+    try:
+        req = urllib.request.Request(
+            SUPABASE_URL + "/rest/v1/mensagens", method="POST", data=json.dumps(linha).encode(),
+            headers={"apikey": SUPABASE_CHAVE, "Content-Type": "application/json", "Prefer": "return=minimal"})
+        with urllib.request.urlopen(req, timeout=5) as r:
+            r.read()
+        return True
+    except Exception as e:
+        print(f"[RELATO][aviso] não guardado no banco: {type(e).__name__} {getattr(e, 'code', '')}", flush=True)
+        return False
+
+
 # ---------------------------------------------------------------- quem é
 def _ip():
     return (request.headers.get("CF-Connecting-IP")
