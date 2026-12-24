@@ -314,10 +314,11 @@
     var ft = html._gabFoto;
     if (!chegada) return 0;
     if (!ft) return chegada.z;
-    var ms = 0; try { ms = Number(ft.a.currentTime) || 0; } catch (e) {}
-    return Math.min(17, chegada.z + ft.v * Math.min(12000, ms) / 1000);
+    return Math.min(17, chegada.z + ft.z(relogioDaFoto()));
   }
-  var VEL_HOME = html._gabFoto ? html._gabFoto.v : 0.2, VEL_ESPERA = 0.1;      // níveis de zoom por segundo: o ritmo lento da home e o da espera
+  function relogioDaFoto() { try { return Math.min(12, (Number(html._gabFoto.a.currentTime) || 0) / 1000); } catch (e) { return 0; } }
+  function velHome() { return html._gabFoto ? html._gabFoto.v(relogioDaFoto()) : 0.2; }     // o voo parte na velocidade em que a foto está
+  var VEL_ESPERA = 0.1;      // níveis de zoom por segundo: o ritmo lento da home e o da espera
 
   /* 1ª metade: do mapa de BH de longe até perto do lote, devagar, junto com o carregamento da ficha e dos prédios.
      Chegando perto sem os prédios prontos, segue descendo ainda mais devagar (nunca para). */
@@ -332,41 +333,53 @@
     if (!html._gabFoto) return fase1(map);            // sem foto em movimento não há o que cubra: caminho antigo
     bastidores = true;
     var acabou = false, longe = { center: chegada.c, pitch: 0, bearing: 0 };
-    function pronto(ok, limite) {                     // espera os pedaços da vista atual (ou o limite)
-      var t = performance.now();
+    /* espera a vista atual estar desenhada (ou o limite). Os 2 desenhos antes de perguntar são essenciais: logo depois de um jumpTo o mapa
+       ainda não pediu os pedaços novos e responde "tudo carregado". */
+    function pronto(ok, limite) {
+      var t = performance.now(), n = 0, conta = function () { n++; map.triggerRepaint(); };
+      map.on("render", conta); map.triggerRepaint();
       (function olhar() {
-        if (acabou) return;
-        if (performance.now() - t > limite || map.areTilesLoaded()) return ok();
-        setTimeout(olhar, 40);
+        if (acabou) return void map.off("render", conta);
+        if (performance.now() - t > limite || (n > 2 && map.areTilesLoaded())) { map.off("render", conta); return ok(); }
+        setTimeout(olhar, 30);
       })();
     }
     function abrir() {                                // volta para longe, espera desenhar (os pedaços já estão no cache da página anterior) e abre
       if (acabou) return;
       clearTimeout(teto);
       longe.zoom = zoomDaFoto(); map.jumpTo(longe);
-      setTimeout(function () { pronto(function () {
+      pronto(function () {
         if (acabou) return; acabou = true;
         longe.zoom = zoomDaFoto(); map.jumpTo(longe);
         var n = 0, pintou = function () { if (++n < 2) return; map.off("render", pintou); bastidores = false; fase1(map); };   // só aqui o voo pode começar
         map.on("render", pintou); map.triggerRepaint();
-      }, 900); }, 30);
+      }, 1800);                                       // a cortina nunca abre para um mapa em branco
     }
     var voltando = false, voltar = function () { if (!voltando) { voltando = true; abrir(); } };
     var teto = setTimeout(voltar, Math.max(300, TETO_BASTIDORES_MS - decorrido()));
-    camada3d = true; tentar3D(map);
-    (function esperar() {                             // contorno do lote + prédios desenhados uma vez (ensaio) + ruas do destino
+    /* ordem: 1. a vista de longe (é a que a cortina vai mostrar; os dados do lote ainda estão chegando mesmo); 2. o destino, com os prédios;
+       3. o meio do caminho; 4. de volta à de longe, que já está na memória */
+    var foi = false;
+    function irAoDestino() {
+      if (foi || acabou || voltando) return; foi = true;
+      map.jumpTo({ center: [lon, lat], zoom: 16.4 });
+      camada3d = true; tentar3D(map);
+      esperar();
+    }
+    pronto(function () { (function comDados() { if (dadosOk) irAoDestino(); else if (!acabou && !voltando) setTimeout(comDados, 30); })(); }, 1300);
+    function esperar() {                              // contorno do lote + prédios desenhados uma vez (ensaio) + ruas do destino
       if (acabou || voltando) return;
-      if (dadosOk && loteC && !largaPedida) {         // a vizinhança larga (~360 KB) também chega e é desenhada aqui, e não no pouso
+      if (loteC && !largaPedida) {         // a vizinhança larga (~360 KB) também chega e é desenhada aqui, e não no pouso
         var bp = bandaPronta;
         porLarga(map, calcularAlvo(map, loteC, Math.round(bp.ya), Math.max(0, Math.round(el.clientHeight - bp.yb))).zd, bp.larg, bp.alt);
       }
-      if (!dadosOk || !(pronto3d || !loteC)) return void setTimeout(esperar, 40);
+      if (!(pronto3d || !loteC)) return void setTimeout(esperar, 30);
       pronto(function () {
-        if (!loteC || decorrido() > TETO_BASTIDORES_MS - 1200) return voltar();
-        map.jumpTo({ pitch: 55 });                    // sobrou tempo: baixa também o horizonte que a vista inclinada vai mostrar
-        setTimeout(function () { pronto(voltar, 800); }, 30);
-      }, 1500);
-    })();
+        // o meio do caminho: sem isto a descida passava por pedaços em branco (o mapa chega lá antes das ruas)
+        map.jumpTo({ zoom: 13.6 });
+        pronto(voltar, Math.max(300, Math.min(900, TETO_BASTIDORES_MS - decorrido())));
+      }, 900);
+    }
   }
 
   function fase1(map) {
@@ -390,7 +403,7 @@
       if (fase2feita || fimFeito) return;
       var dz = Z_PRE - map.getZoom();
       var dur = Math.round(Math.min(DURACAO_DESCIDA_MS, Math.max(1600, Math.abs(dz) * 2600)));
-      map.easeTo({ center: [lon, lat], zoom: Math.max(Z_PRE, map.getZoom()), duration: dur, easing: hermite(VEL_HOME, VEL_ESPERA, dur / 1000, dz), essential: true });
+      map.easeTo({ center: [lon, lat], zoom: Math.max(Z_PRE, map.getZoom()), duration: dur, easing: hermite(velHome(), VEL_ESPERA, dur / 1000, dz), essential: true });
       map.once("moveend", function () {
         fase1ok = true;
         olha();
@@ -415,7 +428,7 @@
     alvoC = calcularAlvo(mapaC, loteC, pad.top, pad.bottom);
     var dz = alvoC.zd - mapaC.getZoom();
     var dur = Math.round(Math.min(2600, Math.max(1100, 900 + Math.abs(dz) * 260))), v0 = fase1ok ? VEL_ESPERA : 0.3;
-    if (dz > 3) { dur = Math.round(Math.min(VOO_MAX_MS, 1400 + dz * 620)); v0 = VEL_HOME; }        // voo inteiro, de BH ao lote, sem parada
+    if (dz > 3) { dur = Math.round(Math.min(VOO_MAX_MS, 1400 + dz * 620)); v0 = velHome(); }        // voo inteiro, de BH ao lote, sem parada
     mapaC.easeTo({ center: alvoC.centro, zoom: alvoC.zd, padding: pad, duration: dur, easing: hermite(v0, 0, dur / 1000, dz), essential: true });
     // só DEPOIS do easeTo: ele interrompe o movimento anterior e esse "moveend" não conta
     mapaC.once("moveend", fimChegada);
@@ -526,15 +539,22 @@
     try { map.setPaintProperty("vizinhos-linha", "line-opacity", 0.75); } catch (e) {}
   }
 
+  /* O MapLibre usa UM processo auxiliar no Chrome, e ele fazia fila: enquanto montava os ~37 mil prédios, nenhuma rua carregava e a descida
+     passava por um mapa em branco (medido em 24/12/2026). Com 3 (2 no celular) as ruas não esperam os prédios. */
+  function maisProcessos() {
+    try { if (maplibregl.setWorkerCount) maplibregl.setWorkerCount(Math.max(1, Math.min(matchMedia("(pointer: coarse)").matches ? 2 : 3, Math.floor((navigator.hardwareConcurrency || 2) / 2)))); } catch (e) {}
+  }
+
   function montar() {
+    maisProcessos();
     var toque = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
     var map;
     try {
       map = new maplibregl.Map({
         container: el,
         style: ESTILO,
-        center: chegando && !html._gabFoto ? chegada.c : [lon, lat],   // com a foto cobrindo, o mapa já nasce no lote (ver nosBastidores)
-        zoom: chegando ? (html._gabFoto ? 16.4 : chegada.z) : 17.2,
+        center: chegando ? chegada.c : [lon, lat],
+        zoom: chegando ? (html._gabFoto ? Math.min(17, chegada.z + html._gabFoto.z(relogioDaFoto() + 2.6)) : chegada.z) : 17.2,   // onde a foto vai estar quando a cortina abrir
         // crédito próprio na legenda (sempre visível, uma linha): o do MapLibre
         // se abria sozinho e cobria a faixa do mapa no celular
         attributionControl: false,

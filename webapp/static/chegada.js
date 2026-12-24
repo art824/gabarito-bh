@@ -164,6 +164,31 @@
     });
   }
 
+  /* Já se sabe onde é o lote e o servidor ainda vai levar uns segundos: baixa para o cache do navegador as ruas do caminho e os prédios do
+     destino. A ficha encontra tudo pronto e a descida não passa por pedaços em branco. */
+  function adiantar(lon, lat) {
+    var rede = navigator.connection || {};
+    if (/2g|3g/.test(rede.effectiveType || "")) return;                  // rede lenta: não disputa com a própria ficha
+    function pedacos(z, larg, alt) {                                     // os que cobrem larg x alt pixels em volta do lote, no zoom z
+      var n = Math.pow(2, z), x = (lon + 180) / 360 * n, y = (1 - Math.asinh(Math.tan(lat * Math.PI / 180)) / Math.PI) / 2 * n, r = [];
+      for (var i = Math.floor(x - larg / 1024); i <= Math.floor(x + larg / 1024); i++)
+        for (var j = Math.floor(y - alt / 1024); j <= Math.floor(y + alt / 1024); j++) r.push([z, i, j]);
+      return r;
+    }
+    function baixar(modelo, lista) {
+      lista.forEach(function (t) {
+        fetch(modelo.replace("{z}", t[0]).replace("{x}", t[1]).replace("{y}", t[2]), { priority: "low" }).catch(function () {});
+      });
+    }
+    var L = window.innerWidth, A = window.innerHeight;
+    fetch("https://tiles.openfreemap.org/planet").then(function (r) { return r.json(); }).then(function (tj) {
+      baixar(tj.tiles[0], pedacos(12, L * 0.6, A * 0.6).concat(pedacos(13, L, A), pedacos(14, L * 0.5, A * 0.5)));
+    }).catch(function () {});
+    fetch("/predios/meta.json").then(function (r) { return r.ok ? r.json() : null; }).then(function (m) {
+      if (m) baixar(window.location.origin + "/predios/{z}/{x}/{y}.pbf?v=" + encodeURIComponent(m.versao || "1"), pedacos(m.zoom, L * 0.25, A * 0.25));
+    }).catch(function () {});
+  }
+
   function localizar() {
     if (!ultimoForm || !window.fetch || !window.FormData) return;
     fetch("/consulta/local", { method: "POST", body: new FormData(ultimoForm) })
@@ -172,6 +197,7 @@
         if (!ativa || !d || !isFinite(d.lat) || !isFinite(d.lon)) return;
         alvo = [d.lon, d.lat];
         arrancar();
+        adiantar(d.lon, d.lat);
       })
       .catch(function () { /* sem a localização a ficha leva a câmera ao lote quando chegar */ });
   }
@@ -179,6 +205,7 @@
 
   function montar() {
     if (!window.maplibregl || !cobertura || mapa) return;
+    try { if (maplibregl.setWorkerCount) maplibregl.setWorkerCount(Math.max(1, Math.min(2, Math.floor((navigator.hardwareConcurrency || 2) / 2)))); } catch (e) {}   // ver mapa.js
     try {
       mapa = new maplibregl.Map({
         container: cobertura.querySelector(".chegada-mapa"), style: ESTILO,
