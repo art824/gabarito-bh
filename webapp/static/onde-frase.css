@@ -1,0 +1,182 @@
+/* v7 em teste (/onde?v=7): a frase que se edita e a resposta na mesma tela. Só as cores do site; nada de verde. */
+body.onde-frase .v6-cab, body.onde-frase #s1, body.onde-frase #s2, body.onde-frase #s3, body.onde-frase .onde-resumo, body.onde-frase .v6-abas [hidden] { display: none !important; }
+.fr { position: relative; padding: 26px 28px 22px; }
+.fr .k { font: 600 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--grafite, var(--tinta-2)); margin: 0; }
+.fr .k span { text-transform: none; letter-spacing: 0; font-weight: 400; opacity: .85; margin-left: 6px; }
+.fr-frase { margin: 0; font: 500 clamp(23px, 2.15vw, 33px)/1.42 var(--serif); color: var(--tinta); text-wrap: pretty; }
+.fr-p {
+  display: inline; padding: 0 0 1px; margin: 0; border: 0; background: linear-gradient(var(--terra), var(--terra)) 0 100% / 100% 2px no-repeat;
+  font: inherit; color: var(--terra); cursor: pointer; -webkit-box-decoration-break: clone; box-decoration-break: clone; text-align: left;
+  transition: background-size .3s cubic-bezier(.4, 0, .2, 1), color .25s ease;
+}
+.fr-p::after { content: "\25BE"; font: 400 .62em var(--sans); margin-left: .2em; vertical-align: .12em; opacity: .75; }
+.fr-p:hover, .fr-p.em-uso { background-size: 100% 100%; color: var(--papel); }
+.fr-p:focus-visible, .fr-add:focus-visible, .fr-regs button:focus-visible, .fr-bairros button:focus-visible { outline: 2px solid var(--tinta); outline-offset: 3px; }
+.fr-mudou { animation: fr-mudou .55s ease; }
+@keyframes fr-mudou { from { opacity: .15; } to { opacity: 1; } }
+.fr-mais { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 16px; }
+.fr-mais[hidden] { display: none; }
+.fr-add { font: 500 13px var(--sans); color: var(--tinta-2); background: none; border: 1px dashed var(--linha-forte); padding: 6px 10px; min-height: 32px; cursor: pointer; transition: color .25s ease, border-color .25s ease, background-color .25s ease; }
+.fr-add[hidden] { display: none; }
+.fr-add:hover, .fr-add.em-uso { color: var(--tinta); border-color: var(--tinta); border-style: solid; background: var(--papel-vivo); }
+
+/* menu que abre na palavra */
+.fr-menu { position: absolute; z-index: 20; width: min(400px, calc(100% - 24px)); max-height: 60vh; overflow-y: auto; background: var(--papel-vivo); border: 1.5px solid var(--tinta); box-shadow: 5px 5px 0 -1px color-mix(in srgb, var(--tinta) 24%, transparent); opacity: 0; transform: translateY(-6px); transition: opacity .2s ease, transform .2s ease; }
+.fr-menu.aberto { opacity: 1; transform: none; }
+.fr-menu[hidden] { display: none; }
+.fr-menu .q, .fr-menu .q-lugar { border: 0 !important; margin: 0; padding: 12px !important; background: none; min-width: 0; }
+.fr-menu .q legend, .fr-menu .q-lugar > .k { float: left; width: 100%; padding: 2px 4px 8px; font: 600 11px var(--mono); letter-spacing: .06em; }
+.fr-menu .ops { clear: both; display: flex !important; flex-direction: column; gap: 0 !important; }
+.fr-menu .ops button { display: grid !important; grid-template-columns: 1fr auto; column-gap: 14px; align-items: baseline; width: 100%; text-align: left; padding: 9px 10px !important; min-height: 44px; border: 0 !important; border-top: 1px solid var(--linha) !important; background: none; color: var(--tinta); font: 600 14.5px var(--sans); transition: background-color .2s ease, color .2s ease; }
+.fr-menu .ops button small { grid-column: 1; font: 400 12px var(--sans); color: var(--tinta-2); }
+.fr-menu .ops button em.n { grid-column: 2; grid-row: 1; font: 500 12.5px var(--mono); color: var(--terra); margin: 0; }
+.fr-menu .ops button:hover, .fr-menu .ops button:focus-visible { background: color-mix(in srgb, var(--tinta) 7%, transparent); outline: none; }
+.fr-menu .ops button.ativo { background: var(--tinta); color: var(--papel); }
+.fr-menu .ops button.ativo small, .fr-menu .ops button.ativo em.n { color: var(--papel); }
+.fr-menu .ops button.zero:not(.ativo) { opacity: .5; }
+.fr-menu .sub { font-size: 12.5px; padding: 8px 6px 2px; margin: 0; }
+.fr-menu .lugar-campo { display: block; padding: 10px 0 0; }
+.fr-menu .lugar-campo input { width: 100%; box-sizing: border-box; font-size: 16px; }
+
+/* a resposta */
+.fr-resp { margin-top: 24px; padding-top: 18px; border-top: 1.5px solid var(--tinta); }
+.fr-num { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 14px; }
+.fr-num b { font: 600 clamp(48px, 5.4vw, 80px)/1 var(--serif); color: var(--terra); font-variant-numeric: tabular-nums lining-nums; letter-spacing: -.02em; }
+.fr-num span { font-size: 15px; color: var(--tinta-2); }
+.fr-barra { height: 8px; margin-top: 14px; background: color-mix(in srgb, var(--tinta) 10%, transparent); overflow: hidden; }
+.fr-barra i { display: block; height: 100%; background: var(--terra); transform: scaleX(0); transform-origin: 0 50%; transition: transform .8s cubic-bezier(.3, 0, .1, 1); }
+.fr-onde { display: grid; grid-template-columns: 1.25fr 1fr; gap: 28px; margin-top: 22px; }
+.fr-onde ol { list-style: none; margin: 8px 0 0; padding: 0; }
+/* as regionais ficam em ordem de peso; quando a ordem muda, cada linha desliza até o lugar novo */
+.fr-regs { position: relative; --linha-r: 30px; height: calc(var(--linha-r) * 9); }
+.fr-regs li { position: absolute; left: 0; right: 0; top: 0; height: var(--linha-r); transform: translateY(calc(var(--pos, 0) * var(--linha-r))); transition: transform .8s cubic-bezier(.3, 0, .1, 1); }
+.fr-regs button { display: grid; grid-template-columns: 92px 1fr 46px; align-items: center; gap: 10px; width: 100%; padding: 0 6px; min-height: 30px; margin: 0 -6px; border: 0; background: none; font: 500 14px var(--sans); color: var(--tinta); text-align: left; cursor: pointer; transition: background-color .2s ease; }
+.fr-regs button:hover, .fr-regs button.mapa-realce { background: color-mix(in srgb, var(--terra) 13%, transparent); }
+.fr-regs button.sel span { color: var(--terra); font-weight: 700; }
+.fr-regs i { height: 10px; background: color-mix(in srgb, var(--tinta) 7%, transparent); overflow: hidden; }
+.fr-regs u { display: block; height: 100%; background: var(--terra); transform: scaleX(0); transform-origin: 0 50%; transition: transform .8s cubic-bezier(.3, 0, .1, 1); text-decoration: none; }
+.fr-regs em, .fr-bairros em { font: 500 12.5px var(--mono); color: var(--tinta-2); text-align: right; }
+.fr-bairros li { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 30px; border-bottom: 1px solid var(--linha); font-size: 14px; }
+.fr-bairros button { border: 0; background: none; padding: 5px 0; font: 500 14px var(--sans); color: var(--tinta); text-align: left; cursor: pointer; text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 3px; transition: text-decoration-color .25s ease; }
+.fr-bairros button:hover { text-decoration-color: var(--terra); }
+.fr-bairros .fr-vazio { border: 0; color: var(--tinta-2); }
+.fr-nota { margin: 18px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--tinta-2); }
+.fr-ideias { margin-top: 14px; border-top: 1px solid var(--linha); padding-top: 12px; }
+.fr-ideias summary { font: 600 14px var(--sans); cursor: pointer; }
+.fr-ideias .prontas { display: flex !important; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.fr-ideias .prontas button { font-size: 13px; padding: 8px 10px; }
+@media (max-width: 1180px) { .fr-onde { grid-template-columns: 1fr; gap: 20px; } }
+@media (max-width: 780px) {
+  .fr { padding: 14px 16px 18px; }
+  .fr-frase { font-size: 20px; }
+  .fr-num b { font-size: 44px; }
+  .fr-resp { margin-top: 14px; padding-top: 12px; }
+  .fr-mais { margin-top: 10px; }
+  .fr-add { min-height: 40px; }
+  .fr-regs { --linha-r: 44px; }
+  .fr-regs button, .fr-bairros li { min-height: 44px; }
+  .fr-menu { max-height: 46vh; }
+}
+.fr-menu .ops button[data-v=""] small { display: none; }
+.fr-conta { display: none; }
+@media (max-width: 780px) { .fr-conta { display: inline-block; } }
+
+/* painel → mapa: o lote da lista é clicável e fica marcado; a planta de 1 km saiu (o mapa grande faz esse papel) */
+.onde-frase #s5 { display: none; }
+#prancha .lote { cursor: pointer; transition: border-color .25s, box-shadow .25s; }
+#prancha .lote:hover { border-color: var(--terracota, #B0402C); }
+#prancha .lote.sel { border-color: var(--terracota, #B0402C); box-shadow: 0 0 0 2px var(--terracota, #B0402C); }
+.voo-pino { width: 18px; height: 18px; border-radius: 50%; background: #B0402C; border: 3px solid #fff; box-shadow: 0 1px 6px rgba(0,0,0,.45); pointer-events: none; }
+
+/* ---------- menos coisa sobre o mapa ---------- */
+/* fonte dos dados: um selo pequeno; o texto inteiro aparece no mouse ou no teclado */
+@media (min-width: 781px) {
+  .onde-frase .voo-pe { align-items: flex-end; }
+  .onde-frase .voo-legenda { align-self: flex-start; max-width: calc(100% - 110px); }
+  .onde-frase .voo-aviso { pointer-events: auto; cursor: help; max-width: 460px; }
+  .onde-frase .voo-aviso:not(:hover):not(:focus) { font-size: 0; padding: 3px 8px; }
+  .onde-frase .voo-aviso:not(:hover):not(:focus)::after { content: "ⓘ Fontes e limites"; font: 500 10.5px var(--mono); letter-spacing: .04em; }
+}
+.onde-frase .voo.voo-lote .voo-legenda, .onde-frase .voo.voo-lote .voo-passo { display: none; }
+/* o cartão: o essencial, sem rolagem; o resto em "Mais detalhes" */
+.onde-frase .voo-cartao { font-size: 13.5px; }
+@media (min-width: 781px) { .onde-frase.v6-mapa .voo-cartao, .onde-frase .v6-mapa .voo-cartao { width: 300px; padding: 14px 16px; } }
+.onde-frase .voo-cartao > .voo-k { display: none; }
+.onde-frase .voo-cartao .lote-frase { font-size: 14.5px; line-height: 1.4; margin-bottom: 8px; }
+.onde-frase .voo-cartao .lote-aviso { font-size: 12px; line-height: 1.4; }
+.onde-frase .voo-cartao:not(.mais) .lote-tec, .onde-frase .voo-cartao:not(.mais) dl div:nth-child(n+2) { display: none; }
+.onde-frase .voo-cartao .botao { margin-top: 10px; }
+.onde-frase .voo-cartao .cartao-mais { display: block; margin: 8px auto 0; background: none; border: 0; padding: 4px; cursor: pointer; font: 600 12.5px var(--sans); color: var(--tinta-2); text-decoration: underline; }
+/* o cartão fica no canto dos botões de zoom: a roda do mouse segue valendo */
+/* os controles ficam embaixo; o cartão, em cima */
+
+/* ---------- modo arquiteto ---------- */
+.arq-chave { display: grid; grid-template-columns: 1fr 1fr; margin: 0 12px 8px; border: 1px solid var(--linha-forte); flex: none; }
+.arq-chave button { border: 0; background: none; padding: 7px 8px; cursor: pointer; font: 600 13px var(--sans); color: var(--tinta-2); transition: background .25s ease, color .25s ease; }
+.arq-chave button.ativo { background: var(--tinta); color: var(--papel); }
+body.v6-fechado .arq-chave { display: none; }
+.fr .arq { display: none; }
+.fr.modo-arq .arq { display: block; margin: 12px 0 6px; }
+.fr.modo-arq .fr-frase, .fr.modo-arq .fr-mais, .fr.modo-arq .fr-ideias { display: none; }
+.v6-painel[data-aba="perguntar"] .fr.modo-arq { display: flex; flex-direction: column; }
+.fr.modo-arq .fr-resp { order: -1; position: sticky; top: 0; z-index: 2; background: var(--papel-vivo); padding-bottom: 8px; }
+.arq details { border-top: 1px solid var(--linha); }
+.arq summary { cursor: pointer; padding: 10px 0; font: 600 13.5px var(--sans); }
+.arq summary small { font-weight: 400; color: var(--tinta-2); margin-left: 6px; }
+.arq .arq-n:not(:empty) { display: inline-block; margin-left: 8px; padding: 0 6px; background: var(--terra); color: #FFF8EE; font: 600 11px var(--mono); }
+.arq-corpo { padding: 0 0 12px; }
+.arq-faixa { display: grid; grid-template-columns: 1fr 88px 88px; gap: 6px; align-items: center; margin-bottom: 6px; font-size: 13px; }
+.arq-faixa small { color: var(--tinta-2); }
+.arq-faixa input { width: 100%; box-sizing: border-box; font: 500 13px var(--mono); padding: 6px 8px; border: 1px solid var(--linha-forte); background: var(--papel); color: var(--tinta); }
+.arq-faixa input[aria-invalid="true"] { border-color: var(--terra); outline: 1px solid var(--terra); }
+.arq-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.arq-chip { border: 1px solid var(--linha-forte); background: none; color: var(--tinta); padding: 4px 9px; cursor: pointer; font: 500 12px var(--sans); transition: background .2s ease, color .2s ease; }
+.arq-chip[aria-pressed="true"] { background: var(--tinta); color: var(--papel); border-color: var(--tinta); }
+.arq-chip.sem[aria-pressed="true"] { background: var(--terra); border-color: var(--terra); color: #FFF8EE; }
+.arq-limpar { margin-top: 4px; }
+
+/* ---------- acabamento (24/12): um cabeçalho só, sem caixas soltas ---------- */
+.arq-chave { display: flex; align-items: center; gap: 10px; margin: 0; padding: 8px 12px; border: 0; border-bottom: 1px solid var(--linha); }
+.arq-chave .arq-sw { display: inline-flex; align-items: center; gap: 9px; padding: 4px 0; background: none; color: var(--tinta); border: 0; font: 600 13.5px var(--sans); cursor: pointer; }
+.arq-sw i { position: relative; width: 34px; height: 18px; border-radius: 18px; background: var(--linha-forte); opacity: .55; transition: background .25s, opacity .25s; }
+.arq-sw i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #FFF8EE; transition: transform .25s ease; }
+.arq-sw[aria-checked="true"] i { background: var(--terra); opacity: 1; }
+.arq-sw[aria-checked="true"] i::after { transform: translateX(16px); }
+.arq-chave .fr-info { margin-left: auto; width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--linha-forte); background: none; color: var(--tinta); font: italic 600 14px var(--serif, Georgia), serif; cursor: pointer; }
+.arq-chave .fr-info[aria-pressed="true"] { background: var(--tinta); color: var(--papel); }
+@media (min-width: 781px) {
+  .onde-frase .v6-alca { position: absolute; top: 8px; right: 10px; width: 30px; height: 30px; min-height: 0; padding: 0; justify-content: center; border: 1px solid var(--linha-forte); z-index: 4; }
+  .onde-frase .v6-alca-txt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .onde-frase .arq-chave { padding-right: 52px; min-height: 30px; }
+  body.onde-frase.v6-fechado .arq-chave { display: flex; visibility: hidden; }
+}
+.onde-frase .fr.modo-arq .fr-resp { background: var(--papel); margin: 0; padding: 6px 0 10px; border-bottom: 1px solid var(--linha); }
+.onde-frase .fr-resp { border-top: 0; }
+.onde-frase .fr-num b { font-size: 40px; line-height: 1.05; }
+.onde-frase .fr.modo-arq .arq { margin-top: 0; }
+.onde-frase .arq details:first-child { border-top: 0; }
+/* mapa: sem faixa no topo; rodapé numa linha só */
+.onde-frase .voo-passo { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (min-width: 781px) {
+  .onde-frase .voo-pe { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; }
+  .onde-frase .voo-legenda { align-self: auto; max-width: none; white-space: nowrap; }
+  .onde-frase .voo-legenda, .onde-frase .voo-aviso:not(:hover):not(:focus) { height: 28px; box-sizing: border-box; display: flex; align-items: center; gap: 4px; }
+}
+.voo-vista { display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
+.voo-seg { display: flex; padding: 3px; gap: 2px; background: var(--papel-vivo); border: 1px solid var(--linha-forte); }
+.voo-seg[hidden] { display: none; }
+.voo-seg button { min-width: 40px; height: 32px; border: 0; background: none; color: var(--tinta); font: 700 13.5px var(--sans); cursor: pointer; transition: background .2s, color .2s; }
+.voo-giro button { font-size: 18px; }
+.voo-seg button.ativa { background: var(--tinta); color: var(--papel); }
+.voo-pop .maplibregl-popup-content { background: var(--tinta); color: var(--papel); font: 600 12.5px var(--sans); padding: 6px 10px; border-radius: 0; }
+.voo-pop .maplibregl-popup-tip { display: none; }
+
+.onde-frase .voo-passo.aviso { position: static; width: auto; height: auto; clip-path: none; overflow: visible; }
+.onde-frase .voo .maplibregl-ctrl-bottom-right { bottom: 46px; }
+@media (min-width: 781px) { .onde-frase.v6-mapa .voo-cartao, .onde-frase .v6-mapa .voo-cartao { max-height: calc(100% - var(--margem) - 215px); } }
+/* celular: o crédito do mapa é obrigatório (licença), então fica curto em vez de sumir */
+@media (max-width: 780px) {
+  .onde-frase .v6-mapa .voo-aviso { display: block; font-size: 0; border: 0; padding: 1px 5px; align-self: flex-end; }
+  .onde-frase .v6-mapa .voo-aviso::after { content: "© OpenStreetMap · OpenFreeMap"; font: 500 9px var(--mono); }
+}
+@media (max-width: 780px) { body.onde-frase.v6-lote .arq-chave { display: none; } }

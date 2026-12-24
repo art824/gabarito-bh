@@ -1594,6 +1594,10 @@ registrar_atalhos(app)
 from predios import registrar_predios
 registrar_predios(app)
 
+# Busca reversa "Explorar a cidade" (/onde e os dados em /busca/): webapp/busca.py. Filtro no navegador, 0 MB aqui.
+from busca import registrar_busca
+registrar_busca(app)
+
 # Coleta anônima para a Central (site privado à parte): webapp/painel.py. Liga sozinha no Render.
 import painel
 painel.registrar(app, _excedeu_limite)
@@ -1633,12 +1637,16 @@ def robots_txt():
     o CINDACTA ao vivo na PBH; um rastreador varrendo milhares de links
     poderia levar a Prefeitura a bloquear o Gabarito. A página inicial
     continua liberada. Abrir as fichas pro Google é decisão separada (com
-    sitemap pequeno), não efeito colateral do link compartilhável."""
+    sitemap pequeno), não efeito colateral do link compartilhável.
+
+    /busca/ (índice e contornos da busca reversa, docs/busca_reversa.md) fica fora pelo
+    mesmo motivo: não oferecer o conjunto de dados a robôs. A página /onde não é bloqueada."""
     return Response(
         "User-agent: *\n"
         "Allow: /consulta$\n"
         "Disallow: /consulta?\n"
-        "Disallow: /consulta/\n\n"
+        "Disallow: /consulta/\n"
+        "Disallow: /busca/\n\n"
         "Sitemap: https://gabaritoarq.com.br/sitemap.xml\n",
         mimetype="text/plain",
     )
@@ -1654,6 +1662,7 @@ def sitemap_xml():
         "<url><loc>https://gabaritoarq.com.br/</loc></url>"
         "<url><loc>https://gabaritoarq.com.br/consulta</loc></url>"
         "<url><loc>https://gabaritoarq.com.br/exemplos</loc></url>"
+        "<url><loc>https://gabaritoarq.com.br/onde</loc></url>"
         "<url><loc>https://gabaritoarq.com.br/como-consultar-zoneamento-bh</loc></url>"
         "<url><loc>https://gabaritoarq.com.br/baixar-lote-dxf-bh</loc></url>"
         "<url><loc>https://gabaritoarq.com.br/sobre</loc></url>"
@@ -1683,6 +1692,7 @@ Feito por Arthur Cunha Ferreira, graduando em Arquitetura e Urbanismo pela UFMG.
 ## Páginas
 - [Página inicial](https://gabaritoarq.com.br/): o que é e perguntas frequentes
 - [Exemplos de ficha](https://gabaritoarq.com.br/exemplos): três fichas completas de lotes reais (Savassi, Pampulha, Horto), com todas as seções
+- [Explorar a cidade](https://gabaritoarq.com.br/onde): mapa de BH em que se escolhem regras (quanto a lei deixa construir, patrimônio, risco, zona, área do terreno) e aparecem os lotes que respondem, por regional e bairro; tem um modo arquiteto com filtros técnicos
 - [Como consultar o zoneamento de um lote em BH](https://gabaritoarq.com.br/como-consultar-zoneamento-bh): os caminhos (SIURBE, GeoSiurbe, BHMAP, lei) e onde o Gabarito entra
 - [Baixar o lote em DXF e o entorno em 3D](https://gabaritoarq.com.br/baixar-lote-dxf-bh): camadas, coordenadas UTM, terreno e formatos DAE, DXF e OBJ
 - [Sobre](https://gabaritoarq.com.br/sobre): autoria, fontes e limites

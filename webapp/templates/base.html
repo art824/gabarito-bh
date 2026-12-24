@@ -66,8 +66,9 @@ st.setProperty("--esb-l",(innerWidth/2+mx(W)-mx(c[0]))+"px");st.setProperty("--e
 ]}</script>{% endblock %}
 <link rel="stylesheet" href="{{ asset('style.css') }}">
 <script src="{{ asset('script.js') }}" defer></script>
+{% block cabeca %}{% endblock %}
 </head>
-<body>
+<body class="{% block corpo_classe %}{% endblock %}">
 
 <nav>
   <div class="container">
@@ -76,8 +77,7 @@ st.setProperty("--esb-l",(innerWidth/2+mx(W)-mx(c[0]))+"px");st.setProperty("--e
       <a href="/#a-ficha">A ficha</a>
       <a href="/sobre" class="nav-sobre">Sobre</a>
       {% if doacao_ativa %}<button type="button" class="nav-apoio" id="abrir-doacao-topo">Apoiar</button>{% endif %}
-      {# busca ao contrário ainda não publicada: botão "em breve", sem link #}
-      <span class="nav-explorar em-breve" role="link" aria-disabled="true" tabindex="0" title="Em breve: escolha as regras e o mapa acha os lotes" data-ga="cta_explorar_em_breve" data-ga-onde="menu">Explorar<span class="nav-lote"> a cidade</span><small class="tag-breve">em breve</small><b class="diz-breve" aria-hidden="true">Em breve</b></span>
+      <a href="/onde" class="nav-explorar" data-ga="cta_explorar" data-ga-onde="menu">Explorar<span class="nav-lote"> a cidade</span><small class="tag-nova">novo</small></a>
       <a href="/consulta" class="destaque" data-ga="cta_consultar" data-ga-onde="menu">Consultar<span class="nav-lote"> lote</span></a>
       <button type="button" class="tema-toggle" id="tema-toggle" aria-label="Alternar entre modo claro e escuro" title="Modo claro / escuro">
         <svg class="ico-lua" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7z" fill="currentColor"/></svg>

@@ -2607,6 +2607,102 @@ html.chegando.com-quadro body::before { display: none; }
   :root[data-tema="escuro"] .mapa-lote .maplibregl-canvas { background-color: #141414; }
 }
 
+/* ---------- Encontrar lotes (busca reversa, 22/12/2026): só o que aparece fora de /buscar (link do topo, aba e seção da home).
+   A página /buscar tem o próprio busca.css, carregado só nela. ---------- */
+nav .links a.nav-buscar { display: inline-flex; align-items: center; gap: 7px; transition: opacity .35s ease, max-width .5s cubic-bezier(.4, 0, .2, 1), margin-left .5s cubic-bezier(.4, 0, .2, 1), padding .5s cubic-bezier(.4, 0, .2, 1), background-color .2s ease, border-color .2s ease, color .2s ease, transform .12s ease; }
+nav .links a.nav-buscar .ico-buscar { display: none; flex-shrink: 0; }
+nav .links a.nav-buscar:hover { color: var(--tinta); text-decoration: none; }
+nav .links a.nav-buscar.atual { color: var(--tinta); box-shadow: inset 0 -2px 0 var(--terra); }
+nav .links a.nav-buscar:active, nav .links a.destaque:active, .tema-toggle:active { transform: scale(.95); }
+@media (max-width: 640px) {
+  /* celular: falta espaço para mais um texto; vira um botão com o desenho de um mapa, do tamanho do botão de tema */
+  nav .links a.nav-buscar { width: 36px; height: 36px; padding: 0; justify-content: center; border: 1.5px solid var(--linha); color: var(--tinta); }
+  nav .links a.nav-buscar .ico-buscar { display: block; }
+  nav .links a.nav-buscar .nav-buscar-txt { display: none; }
+  nav .links a.nav-buscar.atual { box-shadow: none; border-color: var(--tinta); }
+}
+/* telas estreitas (375 px): com o botão do mapa, "Consultar lote" vira "Consultar" para o tema não sair da tela */
+@media (max-width: 420px) { nav .links { --gap-nav: 8px; } nav .links a.destaque { padding-left: 14px; padding-right: 14px; } nav .links .nav-lote { display: none; } }
+@media screen { :root[data-tema="escuro"] nav .links a.nav-buscar { border-color: var(--borda-controle); } :root[data-tema="escuro"] nav .links a.nav-buscar.atual { border-color: var(--tinta); } }
+
+/* aba "Por características" da busca da home: troca o campo por atalhos que levam a /buscar */
+.hero-modos .hm-busca {
+  font-size: 10px; padding: 8px 14px; border: 2px solid var(--tinta); border-bottom: none;
+  background: var(--papel); color: var(--grafite); cursor: pointer; display: inline-flex; align-items: center; gap: 7px;
+  text-decoration: none; transition: background-color .2s ease, color .2s ease;
+}
+.hero-modos .hm-busca:hover { background: #EFE9DA; color: var(--tinta); text-decoration: none; }
+.hero-modos .hm-busca.ativo { background: var(--papel-vivo); color: var(--tinta); font-weight: 600; }
+.hero-modos .hm-busca .novo { font-size: 9px; letter-spacing: .1em; padding: 2px 5px; background: var(--terra); color: var(--papel); font-weight: 600; }
+.hero-car { max-width: 520px; border: 2px solid var(--tinta); background: var(--papel-vivo); padding: 14px 16px 16px; animation: hero-car-entra .35s ease both; }
+.hero-car[hidden] { display: none; }
+@keyframes hero-car-entra { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.hero-car p { margin: 0 0 12px; font-size: 14px; color: var(--tinta-2); }
+.hero-car-atalhos { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.hero-car-atalhos a {
+  font-size: 13.5px; font-weight: 600; color: var(--tinta); border: 1.5px solid var(--tinta); padding: 9px 13px; min-height: 40px;
+  display: inline-flex; align-items: center; transition: background-color .2s ease, color .2s ease, transform .12s ease;
+}
+.hero-car-atalhos a:hover { background: var(--tinta); color: var(--papel); text-decoration: none; }
+.hero-car-atalhos a:active, .hero-car .botao:active, .enc-item:active { transform: scale(.97); }
+.hero-car .botao { display: inline-block; padding: 12px 20px; font-size: 14px; text-decoration: none; }
+@media (max-width: 480px) {
+  .hero-modos { overflow-x: auto; scrollbar-width: none; }
+  .hero-modos::-webkit-scrollbar { display: none; }
+  .hero-modos .hm, .hero-modos .hm-busca { padding: 8px 9px; letter-spacing: .05em; white-space: nowrap; flex-shrink: 0; }
+  .hero-modos .hm-busca .novo { display: none; }
+}
+@media screen {
+  :root[data-tema="escuro"] .hero-modos .hm-busca { border-color: var(--borda-controle); }
+  :root[data-tema="escuro"] .hero-modos .hm-busca:not(.ativo):hover { background: rgba(255, 255, 255, .06); }
+  :root[data-tema="escuro"] .hero-car { border-color: var(--borda-controle); }
+  :root[data-tema="escuro"] .hero-car-atalhos a { border-color: var(--borda-controle); }
+  :root[data-tema="escuro"] .hero-car-atalhos a:hover { background: var(--elevado); color: var(--tinta); }
+}
+
+/* seção da home "Encontrar lotes" (faixa escura): texto à esquerda, atalhos à direita */
+.enc-grade { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px; align-items: start; }
+.enc-grade .titulo-secao { margin-bottom: 20px; }
+.enc-texto p { max-width: 520px; margin: 0 0 14px; color: rgba(242, 237, 224, .86); }
+.enc-texto .nota { font-size: 10.5px; line-height: 1.6; letter-spacing: .04em; color: rgba(242, 237, 224, .6); margin-top: 22px; text-transform: none; }
+.enc-lista { list-style: none; margin: 0; padding: 0; border-top: 1px solid rgba(242, 237, 224, .22); }
+.enc-item {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 4px;
+  border-bottom: 1px solid rgba(242, 237, 224, .22); color: var(--papel); transition: background-color .2s ease, padding .25s ease, transform .12s ease;
+}
+.enc-item:hover { text-decoration: none; background: rgba(242, 237, 224, .05); padding-left: 12px; }
+.enc-item > span { display: block; }
+.enc-item b { display: block; font-size: 17px; font-weight: 600; }
+.enc-item span span { display: block; font-size: 13.5px; color: rgba(242, 237, 224, .66); margin-top: 2px; }
+.enc-item::after { content: "→"; font-family: var(--mono); color: #E08D74; font-size: 18px; transition: transform .25s ease; }
+.enc-item:hover::after { transform: translateX(4px); }
+@media (max-width: 860px) { .enc-grade { grid-template-columns: 1fr; gap: 28px; } }
+
+/* v5: "a pergunta ao contrário" no fim da ficha (lotes como este / o que mais dá no bairro) */
+.ficha-parecidos { margin: 6px 22px 0; padding-top: 14px; border-top: 1px dashed var(--linha); }
+.ficha-parecidos-links { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px; }
+.ficha-parecidos-links a { display: flex; flex-direction: column; gap: 3px; padding: 12px 14px; border: 1.5px solid var(--tinta); background: var(--papel-vivo); color: var(--tinta); text-decoration: none; transition: background .25s ease, color .25s ease; }
+.ficha-parecidos-links a b { font: 600 15px var(--serif); }
+.ficha-parecidos-links a b::after { content: " →"; color: var(--terra); }
+.ficha-parecidos-links a small { font-size: 12.5px; color: var(--grafite); transition: color .25s ease; }
+.ficha-parecidos-links a:hover { background: var(--tinta); color: var(--papel); }
+.ficha-parecidos-links a:hover small { color: var(--papel); }
+
+/* ---------- botão "Explorar" na barra: vazado, ao lado do "Consultar" (preenchido) ---------- */
+nav .links a.nav-explorar {
+  color: var(--tinta); background: transparent; border: 2px solid var(--tinta);
+  padding: 7px 16px; font-weight: 600; transition: background-color .2s ease, color .2s ease, transform .12s ease;
+}
+nav .links a.nav-explorar:hover { text-decoration: none; background: color-mix(in srgb, var(--tinta) 8%, transparent); }
+nav .links a.nav-explorar:active { transform: scale(.95); }
+body.onde-tela nav .links a.nav-explorar { box-shadow: inset 0 -3px 0 var(--terra); }
+nav .links a.nav-explorar + a.destaque { margin-left: 10px; }
+@media (max-width: 420px) { nav .links a.nav-explorar { padding-left: 11px; padding-right: 11px; } nav .links a.nav-explorar + a.destaque { margin-left: 6px; } }
+@media (max-width: 360px) { nav .links a.tema-toggle, nav .links .tema-toggle { margin-left: 6px; } }
+
+:root[data-tema="escuro"] nav .links a.nav-explorar { color: var(--tinta); border-color: var(--tinta); }
+@media (max-width: 400px) { nav .links a.nav-explorar ~ a.destaque { padding-left: 11px; padding-right: 11px; } .wordmark .bh { display: none; } nav .links { --gap-nav: 6px; } }
+
 /* ---- toque: alvos de pelo menos 44 px sem mudar o desenho ----
    A área de toque cresce por uma película invisível (::after) em volta do botão; o que se vê fica igual. */
 @media (pointer: coarse) {
@@ -2634,40 +2730,28 @@ html.chegando.com-quadro body::before { display: none; }
   .consulta-topo.com-ficha .modo { padding: 8px 12px; font-size: 10.5px; }
 }
 
-/* ---------- botão "Explorar a cidade" na barra: vazado e "em breve" (a busca ao contrário ainda não está no ar) ---------- */
-nav .links .nav-explorar {
-  display: inline-flex; align-items: center; gap: 7px; color: var(--tinta); background: transparent;
-  border: 2px solid var(--tinta); padding: 7px 14px; font-weight: 600; cursor: default; opacity: .62;
-  transition: opacity .25s ease;
-}
-nav .links .nav-explorar:hover, nav .links .nav-explorar:focus-visible { opacity: .8; }
-nav .links .nav-explorar .tag-breve {
-  font: 600 9.5px var(--mono, monospace); letter-spacing: .06em; text-transform: uppercase;
-  background: var(--terra); color: var(--papel); padding: 2px 5px;
-}
-nav .links .nav-explorar + a.destaque { margin-left: 10px; }
-@media (max-width: 760px) { nav .links .nav-explorar .nav-lote { display: none; } }
-@media (max-width: 420px) { nav .links .nav-explorar { padding: 6px 9px; gap: 5px; } nav .links .nav-explorar + a.destaque { margin-left: 6px; } }
-@media (max-width: 520px) { nav .links .nav-explorar { white-space: nowrap; } nav .links .nav-explorar .tag-breve { display: none; } nav .links .nav-explorar::after { content: "·breve"; font: 600 9px var(--mono); color: var(--terra); text-transform: uppercase; } }
-@media (max-width: 520px) { nav .links a.destaque .nav-lote { display: none; } nav .links .nav-explorar ~ a.destaque { padding-left: 11px; padding-right: 11px; } }
-@media (max-width: 400px) { nav .links .nav-explorar ~ a.destaque ~ * { margin-left: 4px; } .wordmark .bh { display: none; } nav .links .nav-explorar::after { content: none; } }
-
-/* toque em "Explorar" (ainda fechado): o rótulo dá lugar a "Em breve" por 2 s, sem mudar o tamanho do botão */
-nav .links .nav-explorar { position: relative; }
-nav .links .nav-explorar .diz-breve { position: absolute; inset: 0; display: grid; place-items: center; background: var(--terra); color: #FBF8F0; font: inherit; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .25s ease; }
-nav .links .nav-explorar.avisando { opacity: 1; }
-nav .links .nav-explorar.avisando .diz-breve { opacity: 1; }
 /* botões + e − do mapa no tema escuro: eram brancos */
 :root[data-tema="escuro"] .mapa-lote .maplibregl-ctrl-group { background: #1C1C1C; box-shadow: 0 0 0 1.5px #55524A; }
 :root[data-tema="escuro"] .mapa-lote .maplibregl-ctrl-group button + button { border-top-color: #55524A; }
 :root[data-tema="escuro"] .mapa-lote .maplibregl-ctrl-group button .maplibregl-ctrl-icon { filter: invert(1) brightness(.92); }
-nav .links .nav-explorar > .nav-lote { margin-left: -4px; }
 
 /* barra no celular (24/12): a 430 px e a 320 px o botão de tema saía da tela */
-@media (max-width: 480px) { .wordmark .bh { display: none; } nav .links .nav-explorar::after { content: none; } nav .links { --gap-nav: 8px; } }
+@media (max-width: 480px) { .wordmark .bh { display: none; } nav .links { --gap-nav: 8px; } }
 @media (max-width: 360px) {
   nav .container { padding-left: 12px; padding-right: 12px; }
   .wordmark { font-size: 19px; }
-  nav .links a.destaque, nav .links .nav-explorar { padding-left: 8px !important; padding-right: 8px !important; margin-left: 6px !important; font-size: 13px; }
+  nav .links a.destaque, nav .links a.nav-explorar { padding-left: 8px !important; padding-right: 8px !important; margin-left: 6px !important; font-size: 13px; }
   nav .links .tema-toggle { margin-left: 4px; width: 32px; min-width: 0; }
+}
+
+/* "Explorar a cidade" no ar, com a etiqueta "novo" */
+nav .links a.nav-explorar { display: inline-flex; align-items: center; gap: 7px; }
+nav .links a.nav-explorar > .nav-lote { margin-left: -4px; }
+nav .links a.nav-explorar .tag-nova { font: 600 9.5px var(--mono, monospace); letter-spacing: .06em; text-transform: uppercase; background: var(--terra); color: var(--papel); padding: 2px 5px; }
+@media (max-width: 760px) { nav .links a.nav-explorar .nav-lote { display: none; } }
+/* no celular a etiqueta sobe para o canto do botão: ao lado do texto não cabe na barra */
+@media (max-width: 520px) {
+  nav .links a.nav-explorar { position: relative; white-space: nowrap; }
+  nav .links a.nav-explorar .tag-nova { position: absolute; right: -5px; top: -8px; font-size: 8px; padding: 1px 4px; }
+  nav .links a.destaque .nav-lote { display: none; }
 }

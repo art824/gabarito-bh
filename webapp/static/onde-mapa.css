@@ -1,0 +1,16 @@
+/* v6: o que é do mapa (cartão do lote, realce ligado ao painel, gestos). Carregado por onde-v6.js. */
+/* cartão do lote: abaixo da faixa do topo e nunca por cima do painel */
+.v6-mapa .voo-cartao { top: var(--mapa-topo, 64px); max-height: calc(100% - var(--mapa-topo, 64px) - 110px); max-width: calc(100% - var(--mapa-esq, 0px) - 24px); }
+/* realce: a etiqueta da regional e o item do painel acendem juntos */
+.voo-rot.realce { border-color: var(--terra); box-shadow: 0 0 0 1px var(--terra); transform: translateY(-2px); }
+.voo-rot { transition: opacity .6s ease, transform .2s ease, border-color .25s ease, box-shadow .25s ease; }
+.v6-painel [data-reg] { transition: color .25s ease, background-color .25s ease, fill .25s ease, stroke .25s ease; }
+.v6-painel .mapa-realce:not(path) { color: var(--terra); }
+.v6-painel path.mapa-realce { stroke: var(--terra); stroke-width: 2.5; }
+/* gestos: o mapa fica com os dedos; a página não rola nem "puxa" por baixo */
+#voo-mapa, #voo-mapa canvas { touch-action: none; }
+.v6-mapa { overscroll-behavior: contain; }
+@media (max-width: 780px) {
+  .v6-mapa .voo-cartao { top: auto; max-width: none; bottom: calc(90px + var(--margem, 10px) * 2); }
+}
+@media (min-width: 781px) { .v6-mapa .voo-legenda { max-width: calc(100% - 56px); box-sizing: border-box; } }
