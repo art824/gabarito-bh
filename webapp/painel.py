@@ -9,8 +9,9 @@ Nunca grava IP, User-Agent, endereço digitado, índice cadastral nem o lote.
 `visitante` é um código de 12 letras que muda TODO DIA (sal aleatório na memória): serve para contar
 pessoas diferentes no dia e não permite seguir ninguém de um dia para o outro.
 
-Como grava: chave PÚBLICA (publishable) do Supabase, que por regra do banco (RLS) só pode INSERIR
-linhas com horário de agora; não lê, não altera e não apaga nada. Quem lê é só o dono, logado na Central.
+Como grava: chave SECRETA do Supabase, só na variável SUPABASE_KEY do Render (nunca no código). A chave pública
+NÃO grava mais: o INSERT dela foi revogado em 22/12/2026, para ninguém de fora encher a tabela. Com ela no lugar da
+secreta o banco responde 401 e nada é gravado; /e/estado diz em "aviso". Quem lê é só o dono, logado na Central.
 Liga sozinho no Render (variável RENDER, que o próprio Render define). Local: PAINEL_LOCAL=1.
 A gravação é em segundo plano: se o banco cair, o site não sente.
 """
@@ -49,7 +50,7 @@ _fila: "queue.Queue[dict]" = queue.Queue(maxsize=3000)
 _recentes: dict = {}
 _trava = threading.Lock()
 _sal = {"dia": None, "valor": b""}
-_estado = {"enfileirados": 0, "gravados": 0, "falhas": 0, "ultimo_erro": None, "escritor_vivo": False}
+_estado = {"enfileirados": 0, "gravados": 0, "falhas": 0, "perdidos": 0, "ultimo_erro": None, "escritor_vivo": False}
 
 
 def ativo() -> bool:
@@ -88,10 +89,24 @@ def _escritor():
                 break
             except Exception as e:  # nunca derruba nada; só avisa no log
                 cod = getattr(e, "code", None)
+                if cod:   # o corpo diz o motivo: 42501 = a chave é válida mas não tem permissão de gravar; sem código = chave inválida
+                    try:
+                        cod = f"{cod} {json.loads(e.read(500)).get('code') or 'chave não reconhecida'}"
+                    except Exception:
+                        pass
                 _estado["falhas"] += 1
                 _estado["ultimo_erro"] = f"{type(e).__name__} {cod or ''}".strip()
                 print(f"[CENTRAL][aviso] falha ao gravar {len(lote)} ({tentativa + 1}/3): {_estado['ultimo_erro']}", flush=True)
                 time.sleep(5 * (tentativa + 1))
+        else:
+            # três falhas seguidas: devolve o lote para a fila (até o limite dela) e tenta de novo em 1 minuto, em vez de perder os eventos
+            for r in lote:
+                try:
+                    _fila.put_nowait(r)
+                except queue.Full:
+                    _estado["perdidos"] += 1
+            _estado["fase"] = "pausa"
+            time.sleep(60)
 
 
 # ---------------------------------------------------------------- quem é
@@ -288,7 +303,12 @@ def registrar(app, excedeu_limite):
     @app.route("/e/estado")
     def evento_estado():
         """Saúde da coleta (só contagens, nada pessoal nem chave): para conferir se os eventos estão sendo gravados."""
-        return {"ativo": ativo(), "chave": "secreta" if SUPABASE_CHAVE.startswith("sb_secret_") else
+        aviso = None
+        if SUPABASE_CHAVE.startswith("sb_publishable_"):
+            aviso = "a chave pública não tem permissão de gravar: ponha a secreta em SUPABASE_KEY no Render"
+        elif _estado["falhas"] and not _estado["gravados"]:
+            aviso = "nenhum evento gravado desde que o site subiu: veja ultimo_erro"
+        return {"aviso": aviso, "ativo": ativo(), "chave": "secreta" if SUPABASE_CHAVE.startswith("sb_secret_") else
                 ("publica" if SUPABASE_CHAVE.startswith("sb_publishable_") else "outra"),
                 "fila": _fila.qsize(), "agora": int(time.time()), "pid": os.getpid(),
                 "thread_viva": bool(_escritor_thread["t"] and _escritor_thread["t"].is_alive()), **_estado}, 200, {"Cache-Control": "no-store"}
