@@ -1,6 +1,6 @@
 {% extends "base.html" %}
-{% block titulo %}Gabarito: zoneamento e parâmetros do lote em BH (SIURBE, BHMAP){% endblock %}
-{% block descricao %}Zoneamento, coeficientes e afastamentos de um lote de BH por endereço ou índice cadastral, sem CPF e sem cadastro. Para quem hoje consulta o SIURBE e o BHMAP.{% endblock %}
+{% block titulo %}Gabarito: zoneamento de lote em BH, DXF e 3D (SIURBE, BHMAP){% endblock %}
+{% block descricao %}Zoneamento, coeficientes e afastamentos de um lote de BH por endereço. Baixe o lote em DXF e o entorno em 3D com terreno. Grátis e sem cadastro.{% endblock %}
 
 {% block conteudo %}
 
@@ -149,7 +149,7 @@
         <h2 class="titulo-secao">Baixe o lote com a volumetria do entorno, em 3D.</h2>
         <p>Além do lote, você leva os prédios em volta, num raio de 150, 300 ou 500 m, com a altura de cada um. É o que falta para estudar insolação, vista, gabarito da rua e o impacto de um volume novo, direto no SketchUp, Rhino, Blender, ArchiCAD ou AutoCAD.</p>
         <ul class="card3d-lista">
-          <li><b>Você escolhe o que baixar.</b> Lote, prédios do entorno, ruas e o terreno (relevo), até 1 m de detalhe.</li>
+          <li><b>Você escolhe o que baixar.</b> Lote, prédios do entorno, ruas e o terreno (topografia), em malha de 5 m ou 10 m, ou de 1 m até 150 m de raio.</li>
           <li><b>DAE (SketchUp), DXF 3D ou OBJ.</b> E coordenadas em UTM real, para alinhar com o DXF do lote.</li>
           <li><b>Mostra o tamanho do arquivo</b> antes de baixar. Grátis e sem cadastro.</li>
         </ul>
@@ -236,6 +236,8 @@
       <details class="faq-item"><summary><h3>O site é oficial? Tem ligação com a Prefeitura?</h3></summary><p>Não. O Gabarito é um projeto independente, feito por um estudante de arquitetura. Ele usa os dados abertos que a Prefeitura de Belo Horizonte publica e o texto da lei, mas não tem vínculo com ela. Por isso a ficha serve de apoio ao estudo preliminar, e a consulta oficial continua valendo para o projeto que vai ser protocolado.</p></details>
       <details class="faq-item"><summary><h3>Preciso de cadastro, CPF ou e-mail?</h3></summary><p>Não. Você digita o endereço e a ficha aparece. Também não guardo o endereço que você consulta. Os detalhes estão na <a href="/privacidade">página de privacidade</a>.</p></details>
       <details class="faq-item"><summary><h3>Posso buscar só pelo endereço, ou preciso do índice cadastral?</h3></summary><p>Os dois funcionam. O endereço é o caminho mais rápido. Se você tiver o índice cadastral (ele costuma aparecer no IPTU), a busca por ele vai direto ao lote, sem depender de o endereço ser localizado no mapa. Quer comparar os caminhos? Veja o <a href="/como-consultar-zoneamento-bh" data-ga="clique_guia" data-ga-onde="home_faq">guia: como consultar o zoneamento de um lote em BH</a>.</p></details>
+      <details class="faq-item"><summary><h3>Como saber o que posso construir no meu terreno em BH?</h3></summary><p>Digite o endereço. A ficha mostra a zona, o coeficiente de aproveitamento, os afastamentos, as taxas e a altura liberada pelo CINDACTA. O número de andares depende do projeto, e a ficha não substitui a consulta oficial.</p></details>
+      <details class="faq-item"><summary><h3>Como descobrir o índice cadastral pelo endereço?</h3></summary><p>Consulte o endereço: a ficha mostra o índice cadastral do lote encontrado. Confira se é o seu lote, comparando com o IPTU.</p></details>
       <details class="faq-item"><summary><h3>Funciona no celular?</h3></summary><p>A ficha funciona: zoneamento, coeficientes, afastamentos, proteção cultural e o mapa do lote.</p></details>
     </div>
   </div>

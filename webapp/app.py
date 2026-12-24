@@ -1664,7 +1664,13 @@ def sitemap_xml():
 
 _LLMS_TXT = """# Gabarito
 
-> Ferramenta gratuita que mostra, numa tela só, os parâmetros urbanísticos de qualquer lote de Belo Horizonte (MG): zoneamento, ADEs, coeficientes de aproveitamento, quota, afastamentos, taxas de ocupação e permeabilidade, proteção cultural e altura máxima liberada pelo CINDACTA. Inclui mapa do lote, estudo de altura e exportação em DXF. Sem cadastro.
+> Ferramenta gratuita que mostra, numa tela só, os parâmetros urbanísticos de qualquer lote de Belo Horizonte (MG): zoneamento, ADEs, coeficientes de aproveitamento, quota, afastamentos, taxas de ocupação e permeabilidade, proteção cultural e altura máxima liberada pelo CINDACTA. Inclui mapa do lote em 3D, estudo de altura, download do lote em DXF (CAD) e do entorno em 3D com terreno (DAE, DXF, OBJ). Grátis e sem cadastro.
+
+## O que dá para baixar
+- Lote em DXF: contorno oficial, envelope construtivo, projeção máxima, taxa permeável e construções de 2015, em camadas e em UTM (SIRGAS 2000 / 23S).
+- Entorno em 3D (raio de 150, 300 ou 500 m): prédios vizinhos com altura, ruas e terreno (relevo a partir das curvas de nível da Prefeitura; malha de 5 m ou 10 m, ou 1 m até 150 m de raio).
+- Formatos do entorno: DAE (SketchUp, com cores), DXF 3D (CAD, com camadas) e OBJ (Blender e outros).
+- Limites: os prédios são blocos; cerca de 37% não têm altura medida e saem com 2 andares. Não substitui levantamento topográfico.
 
 Para quem é: arquitetos, engenheiros, corretores e estudantes que fazem estudo preliminar em Belo Horizonte.
 Feito por Arthur Cunha Ferreira, graduando em Arquitetura e Urbanismo pela UFMG.
@@ -1678,7 +1684,7 @@ Feito por Arthur Cunha Ferreira, graduando em Arquitetura e Urbanismo pela UFMG.
 - [Página inicial](https://gabaritoarq.com.br/): o que é e perguntas frequentes
 - [Exemplos de ficha](https://gabaritoarq.com.br/exemplos): três fichas completas de lotes reais (Savassi, Pampulha, Horto), com todas as seções
 - [Como consultar o zoneamento de um lote em BH](https://gabaritoarq.com.br/como-consultar-zoneamento-bh): os caminhos (SIURBE, GeoSiurbe, BHMAP, lei) e onde o Gabarito entra
-- [Baixar o lote em DXF (CAD)](https://gabaritoarq.com.br/baixar-lote-dxf-bh): o que vem no arquivo .dxf do lote (camadas, coordenadas UTM) e como baixar
+- [Baixar o lote em DXF e o entorno em 3D](https://gabaritoarq.com.br/baixar-lote-dxf-bh): camadas, coordenadas UTM, terreno e formatos DAE, DXF e OBJ
 - [Sobre](https://gabaritoarq.com.br/sobre): autoria, fontes e limites
 - [Consultar lote](https://gabaritoarq.com.br/consulta): busca por endereço ou índice cadastral
 - [Privacidade](https://gabaritoarq.com.br/privacidade)

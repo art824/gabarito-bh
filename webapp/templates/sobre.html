@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block titulo %}Sobre o Gabarito: quem faz, fontes e limites{% endblock %}
 {% block descricao %}Quem faz o Gabarito, de onde vêm os dados (Lei 11.181/19, geodados da Prefeitura de BH e CINDACTA), o que a ferramenta cobre e o que ela não verifica.{% endblock %}
-{% block jsonld %}<script type="application/ld+json">{"@context":"https://schema.org","@type":"AboutPage","@id":"https://gabaritoarq.com.br/sobre","url":"https://gabaritoarq.com.br/sobre","name":"Sobre o Gabarito","inLanguage":"pt-BR","dateModified":"2026-11-10","isPartOf":{"@id":"https://gabaritoarq.com.br/#site"},"mainEntity":{"@id":"https://gabaritoarq.com.br/sobre#arthur","@type":"Person","name":"Arthur Cunha Ferreira","jobTitle":"Graduando em Arquitetura e Urbanismo","sameAs":["https://www.linkedin.com/in/arthur-cunha-ferreira-873a672bb/","http://lattes.cnpq.br/6143467336960761"],"affiliation":{"@type":"CollegeOrUniversity","name":"Universidade Federal de Minas Gerais (UFMG)"}}}</script>{% endblock %}
+{% block jsonld %}<script type="application/ld+json">{"@context":"https://schema.org","@type":"AboutPage","@id":"https://gabaritoarq.com.br/sobre","url":"https://gabaritoarq.com.br/sobre","name":"Sobre o Gabarito","inLanguage":"pt-BR","dateModified":"2026-12-24","isPartOf":{"@id":"https://gabaritoarq.com.br/#site"},"mainEntity":{"@id":"https://gabaritoarq.com.br/sobre#arthur","@type":"Person","name":"Arthur Cunha Ferreira","jobTitle":"Graduando em Arquitetura e Urbanismo","sameAs":["https://www.linkedin.com/in/arthur-cunha-ferreira-873a672bb/","http://lattes.cnpq.br/6143467336960761"],"affiliation":{"@type":"CollegeOrUniversity","name":"Universidade Federal de Minas Gerais (UFMG)"}}}</script>{% endblock %}
 {% block og_titulo %}Sobre o Gabarito{% endblock %}
 {% block og_descricao %}Quem faz o Gabarito, de onde vêm os dados e o que a ferramenta não verifica.{% endblock %}
 {% block conteudo %}
@@ -9,7 +9,7 @@
   <div class="container" style="max-width:760px">
     <p class="mono" style="letter-spacing:.16em; font-size:12px; text-transform:uppercase; margin:0 0 12px">Sobre</p>
     <h1>Sobre o Gabarito</h1>
-  <p>O Gabarito é uma ferramenta gratuita que mostra, numa tela só, os parâmetros urbanísticos de qualquer lote de Belo Horizonte: zoneamento, ADEs, coeficientes de aproveitamento, afastamentos, permeabilidade, proteção cultural, altura liberada pelo CINDACTA e um estudo de altura que pode ser baixado em DXF.</p>
+  <p>O Gabarito é uma ferramenta gratuita que mostra, numa tela só, os parâmetros urbanísticos de qualquer lote de Belo Horizonte: zoneamento, ADEs, coeficientes de aproveitamento, afastamentos, permeabilidade, proteção cultural, altura liberada pelo CINDACTA e um estudo de altura. O lote pode ser baixado em DXF para CAD, e o entorno em 3D (prédios, ruas e terreno) em DAE, DXF ou OBJ: veja <a href="/baixar-lote-dxf-bh">o que vem em cada arquivo</a>.</p>
 
   <h3>Quem faz</h3>
   <p>O Gabarito é desenvolvido por <b>Arthur Cunha Ferreira</b>, graduando em Arquitetura e Urbanismo pela UFMG. Ele nasceu da primeira manhã de todo estudo preliminar, gasta garimpando parâmetro no BHMap, na lei e no site da Prefeitura. Contato: arthurcunhaf@gmail.com. Perfis: <a href="https://www.linkedin.com/in/arthur-cunha-ferreira-873a672bb/" rel="me noopener">LinkedIn</a> · <a href="http://lattes.cnpq.br/6143467336960761" rel="me noopener">Currículo Lattes</a>.</p>
@@ -19,6 +19,8 @@
     <li>Lei 11.181/19 (Plano Diretor de Belo Horizonte) e seus anexos. Página oficial da Prefeitura: <a href="https://prefeitura.pbh.gov.br/politica-urbana/planejamento-urbano/plano-diretor/proposta" rel="noopener">Plano Diretor, Lei 11.181/19</a>.</li>
     <li>Camadas de geodados da Prefeitura de Belo Horizonte (BHMAP) e Cadastro Técnico, em uma cópia que é atualizada manualmente.</li>
     <li>Altura máxima liberada pelo CINDACTA, consultada ao vivo a cada busca.</li>
+    <li>Prédios do 3D: contornos do Overture Maps e do OpenStreetMap, com a altura medida pela Prefeitura em 2015.</li>
+    <li>Terreno e curvas de nível: levantamento de 2015 da Prefeitura de Belo Horizonte / Prodabel (CC BY).</li>
     <li>Fundo do mapa: © OpenStreetMap, via OpenFreeMap.</li>
   </ul>
 
@@ -27,7 +29,7 @@
 
   <h3>Encontrou um erro?</h3>
   <p>Use o botão "Reportar um erro" no rodapé de qualquer página. Cada relato é lido.</p>
-    <p class="sub" style="margin-top:28px">Última atualização desta página: 10/11/2026.</p>
+    <p class="sub" style="margin-top:28px">Última atualização desta página: 24/12/2026.</p>
     <p style="margin-top:20px"><a class="botao" href="/">Voltar ao início</a></p>
   </div>
 </div>
