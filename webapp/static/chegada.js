@@ -168,7 +168,8 @@
     if (!alvo) {
       if (correndo && g > 1) { geracao--; return; }
       correndo = true;
-      mapa.easeTo({ zoom: ZOOM_INICIAL + 2.2, duration: 6000, easing: function (t) { return t; }, essential: true });
+      // arranca decidido e vai amansando: a 0,4 nível por segundo, como antes, parecia parado
+      mapa.easeTo({ zoom: ZOOM_INICIAL + 3, duration: 5200, easing: function (t) { return t * (1.9 - 0.9 * t); }, essential: true });
       seguir(g, 16.5);
       return;
     }

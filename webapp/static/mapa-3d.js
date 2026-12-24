@@ -458,23 +458,32 @@
     /* girar com o dedo (ou o mouse): arrastar na horizontal gira o mapa, como na animação da home. O arrasto na
        vertical continua rolando a página (touch-action: pan-y no CSS). Enquanto a pessoa gira, o giro automático espera. */
     (function () {
-      var ini = null, GRAUS_POR_PX = 0.4;
+      var ini = null, GRAUS_POR_PX = 0.4, dedos = {};
+      var solta = function (e) { delete dedos[e.pointerId]; };
+      window.addEventListener("pointerup", solta); window.addEventListener("pointercancel", solta);
       el.addEventListener("pointerdown", function (e) {
         if (!podeGirar || morto || (e.pointerType === "mouse" && e.button !== 0)) return;
-        if (el.classList.contains("cheio")) return;   // tela cheia: os gestos do próprio mapa (arrastar, pinçar, girar) mandam
+        var cheio = el.classList.contains("cheio");
+        if (cheio && e.pointerType !== "touch") return;   // tela cheia no computador: os gestos do próprio mapa mandam
+        if (e.pointerType === "touch") {
+          if (e.isPrimary) dedos = {};
+          dedos[e.pointerId] = 1;
+          if (Object.keys(dedos).length > 1) { ini = null; arrastando = false; return; }   // dois dedos: é com o mapa
+        }
 
         if (e.target.closest && e.target.closest("button, a, .maplibregl-ctrl, .exportar-fundo")) return;
-        ini = { x: e.clientX, y: e.clientY, b: map.getBearing(), id: e.pointerId, ativo: false };
+        ini = { x: e.clientX, y: e.clientY, b: map.getBearing(), p: map.getPitch(), cheio: cheio, id: e.pointerId, ativo: false };
       });
       el.addEventListener("pointermove", function (e) {
         if (!ini || e.pointerId !== ini.id) return;
         var dx = e.clientX - ini.x, dy = e.clientY - ini.y;
         if (!ini.ativo) {
-          if (Math.abs(dx) < 6 || Math.abs(dx) < Math.abs(dy)) return;   // ainda não é um giro
+          if (ini.cheio ? Math.hypot(dx, dy) < 6 : Math.abs(dx) < 6 || Math.abs(dx) < Math.abs(dy)) return;   // ainda não é um giro
           ini.ativo = true; arrastando = true;
           try { el.setPointerCapture(e.pointerId); } catch (x) {}
         }
-        map.setBearing(ini.b + dx * GRAUS_POR_PX);
+        if (ini.cheio) map.jumpTo({ bearing: ini.b + dx * GRAUS_POR_PX, pitch: Math.max(0, Math.min(68, ini.p - dy * 0.25)) });
+        else map.setBearing(ini.b + dx * GRAUS_POR_PX);
       });
       function soltar(e) {
         if (!ini || e.pointerId !== ini.id) return;

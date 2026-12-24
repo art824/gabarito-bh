@@ -2662,3 +2662,12 @@ nav .links .nav-explorar.avisando .diz-breve { opacity: 1; }
 :root[data-tema="escuro"] .mapa-lote .maplibregl-ctrl-group button + button { border-top-color: #55524A; }
 :root[data-tema="escuro"] .mapa-lote .maplibregl-ctrl-group button .maplibregl-ctrl-icon { filter: invert(1) brightness(.92); }
 nav .links .nav-explorar > .nav-lote { margin-left: -4px; }
+
+/* barra no celular (24/12): a 430 px e a 320 px o botão de tema saía da tela */
+@media (max-width: 480px) { .wordmark .bh { display: none; } nav .links .nav-explorar::after { content: none; } nav .links { --gap-nav: 8px; } }
+@media (max-width: 360px) {
+  nav .container { padding-left: 12px; padding-right: 12px; }
+  .wordmark { font-size: 19px; }
+  nav .links a.destaque, nav .links .nav-explorar { padding-left: 8px !important; padding-right: 8px !important; margin-left: 6px !important; font-size: 13px; }
+  nav .links .tema-toggle { margin-left: 4px; width: 32px; min-width: 0; }
+}

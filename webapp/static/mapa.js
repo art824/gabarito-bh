@@ -765,7 +765,10 @@
     /* em tela cheia o mapa vira mapa de verdade: arrastar, pinçar, girar e inclinar. Fora dela volta a ficar parado
        (a página rola por cima, decisão do dono). */
     var GESTOS = ["dragPan", "touchZoomRotate", "touchPitch", "dragRotate", "scrollZoom", "doubleClickZoom"];
-    function gestos(on) { GESTOS.forEach(function (g) { try { map[g][on ? "enable" : "disable"](); } catch (e) {} }); }
+    // no toque, com o 3D, um dedo GIRA (como fora da tela cheia; mapa-3d.js) e os dois dedos aproximam, torcem e inclinam
+    function gestos(on) { GESTOS.forEach(function (g) {
+      var liga = on && !(g === "dragPan" && window.matchMedia && window.matchMedia("(pointer: coarse)").matches && el.classList.contains("mapa-3d"));
+      try { map[g][liga ? "enable" : "disable"](); } catch (e) {} }); }
     var toque = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
     function dica() {
       if (dicaMostrada) return;
@@ -773,7 +776,7 @@
       try { if (sessionStorage.getItem("gab-dica-gestos")) return; sessionStorage.setItem("gab-dica-gestos", "1"); } catch (e) {}
       var d = document.createElement("div");
       d.className = "mapa-dica"; d.setAttribute("role", "status");
-      d.textContent = toque ? "Arraste para mover · pince para aproximar e girar · dois dedos para cima ou para baixo para inclinar"
+      d.textContent = toque ? (el.classList.contains("mapa-3d") ? "Um dedo gira e inclina · dois dedos aproximam" : "Arraste para mover · pince para aproximar")
         : "Arraste para mover · roda do mouse para aproximar · botão direito para girar e inclinar";
       el.appendChild(d);
       var tirar = function () {
@@ -798,7 +801,7 @@
         if (cheio) {
           rolou = window.pageYOffset;
           var c = map.getCenter();
-          camera = { center: [c.lng, c.lat], zoom: map.getZoom(), pitch: map.getPitch() };
+          camera = { center: [c.lng, c.lat], zoom: map.getZoom(), pitch: map.getPitch(), padding: map.getPadding(), largura: el.clientWidth };
           if (window.GabaritoJanela) janela = window.GabaritoJanela.abrir(function () { if (cheio) { ocupado = false; alternar(true); } }, { semTrava: true });
         }
         document.documentElement.classList.toggle("mapa-cheio", cheio);
@@ -808,10 +811,12 @@
         if (!cheio) window.scrollTo(0, rolou);
         map.resize();
         var f = faixa();
-        map.setPadding(cheio ? { top: 0, bottom: 0, left: 0, right: 0 } : { top: f.t, bottom: f.b, left: 0, right: 0 });
+        var pad = cheio ? { top: 0, bottom: 0, left: 0, right: 0 } : camera && camera.largura === el.clientWidth ? camera.padding : { top: f.t, bottom: f.b, left: 0, right: 0 };   // a mesma margem de antes de entrar
+        // de volta ao lugar: enquadramento de antes, DE UMA VEZ e ainda esmaecido. Animado, o giro do 3D cortava o movimento no meio e o
+        // lote ficava mais fora do centro a cada ida e volta
+        if (!cheio && camera) map.jumpTo({ center: camera.center, zoom: camera.zoom, pitch: camera.pitch, padding: pad });
+        else map.setPadding(pad);
         el.classList.remove("trocando");
-        // de volta ao lugar: a câmera volta devagar ao enquadramento de antes (o giro do 3D segue de onde estiver)
-        if (!cheio && camera) map.easeTo({ center: camera.center, zoom: camera.zoom, pitch: camera.pitch, duration: 1100, essential: true });
         if (cheio) dica();
         setTimeout(function () { ocupado = false; }, 350);
       }, 260);
