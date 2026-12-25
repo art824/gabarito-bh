@@ -82,24 +82,24 @@
       <div class="fc-itens" id="fc-itens" role="tablist" aria-label="Itens da ficha"></div>
     </div>
     <ol class="so-leitor" aria-label="Itens da ficha">
-      <li><h3>Zoneamento e ADEs</h3><p>Em qual zona da cidade o lote está e quais ADEs (Pampulha, Santa Tereza, Av. do Contorno e outras) incidem sobre ele. Quando várias se sobrepõem, a ficha mostra qual regra prevalece.</p></li>
+      <li><h3>Zoneamento e ADEs</h3><p>Em qual zona da cidade o lote está e quais ADEs (Pampulha, Santa Tereza, Av. do Contorno e outras) incidem sobre ele. Quando várias se sobrepõem, a ficha lista as regras que se somam e aplica nos destaques as principais; confira as demais.</p></li>
       <li><h3>Proteção cultural</h3><p>Se o lote tem tombamento, entorno de bem protegido ou outra proteção do patrimônio, que muda o que pode ser feito.</p></li>
       <li><h3>Potencial construtivo</h3><p>Quantos metros quadrados dá para construir em relação ao tamanho do terreno (coeficiente de aproveitamento) e quantas unidades cabem (quota).</p></li>
       <li><h3>Afastamentos e taxas</h3><p>As distâncias mínimas da rua e dos vizinhos, que mudam com a altura do prédio, quanto do chão pode ser coberto e quanto precisa ficar livre para a chuva infiltrar.</p></li>
       <li><h3>Altura máxima do CINDACTA</h3><p>O limite de altura da área de aproximação de aeródromos, consultado ao vivo na Prefeitura a cada busca.</p></li>
       <li><h3>Dados oficiais do lote</h3><p>Área, testada, índice cadastral, bairro oficial, infraestrutura da rua e as construções existentes, direto dos cadastros da Prefeitura, com o mapa do lote.</p></li>
       <li><h3>Estudo e arquivo para o CAD</h3><p>Um desenho do lote em escala: ao mudar a altura, os afastamentos e a área construível mudam na hora. O estudo sai em DXF, em camadas e em UTM real.</p></li>
-      <li><h3>Transparência total</h3><p>Toda exceção que prevalece aparece escrita, e tudo que o sistema ainda não verifica vira alerta explícito. Nada fica escondido.</p></li>
+      <li><h3>Transparência total</h3><p>As principais exceções de ADE e de Zeis aparecem escritas, e o que o sistema não verifica vira alerta. Nem toda regra especial está coberta: confirme antes de projetar.</p></li>
     </ol>
     <script type="application/json" id="dados-fc">[
-      {"t": "Zoneamento e ADEs", "d": "Em qual zona da cidade o lote está e quais ADEs (Pampulha, Santa Tereza, Av. do Contorno e outras) incidem sobre ele. Quando várias se sobrepõem, a ficha mostra qual regra prevalece."},
+      {"t": "Zoneamento e ADEs", "d": "Em qual zona da cidade o lote está e quais ADEs (Pampulha, Santa Tereza, Av. do Contorno e outras) incidem sobre ele. Quando várias se sobrepõem, a ficha lista as regras que se somam e aplica nos destaques as principais; confira as demais."},
       {"t": "Proteção cultural", "d": "Se o lote tem tombamento, entorno de bem protegido ou outra proteção do patrimônio, que muda o que pode ser feito."},
       {"t": "Potencial construtivo", "d": "Quantos metros quadrados dá para construir em relação ao tamanho do terreno (coeficiente de aproveitamento) e quantas unidades cabem (quota)."},
       {"t": "Afastamentos e taxas", "d": "As distâncias mínimas da rua e dos vizinhos, que mudam com a altura do prédio, quanto do chão pode ser coberto e quanto precisa ficar livre para a chuva infiltrar."},
       {"t": "Altura máxima do CINDACTA", "d": "O limite de altura da área de aproximação de aeródromos, consultado ao vivo na Prefeitura a cada busca."},
       {"t": "Dados oficiais do lote", "d": "Área, testada, índice cadastral, bairro oficial, infraestrutura da rua e as construções existentes, direto dos cadastros da Prefeitura, com o mapa do lote."},
       {"t": "Estudo e arquivo para o CAD", "d": "Um desenho do lote em escala: ao mudar a altura, os afastamentos e a área construível mudam na hora. O estudo sai em DXF, em camadas e em UTM real."},
-      {"t": "Transparência total", "d": "Toda exceção que prevalece aparece escrita, e tudo que o sistema ainda não verifica vira alerta explícito. Nada fica escondido."}
+      {"t": "Transparência total", "d": "As principais exceções de ADE e de Zeis aparecem escritas, e o que o sistema não verifica vira alerta. Nem toda regra especial está coberta: confirme antes de projetar."}
     ]</script>
 
     <div class="cta-meio">
@@ -129,7 +129,7 @@
         <div class="versus-uno">
           <div class="versus-uno-miolo">
             <b>1 busca.</b>
-            <p>Endereço ou índice cadastral → ficha completa, com as exceções aplicadas e o desenho do lote em escala.</p>
+            <p>Endereço ou índice cadastral → ficha com os parâmetros da zona, as principais exceções e o desenho do lote em escala.</p>
           </div>
           <span class="versus-selo mono">sem cadastro · sem CPF · na hora</span>
         </div>
@@ -272,7 +272,7 @@
       <details class="faq-item"><summary><h3>Posso confiar nos dados do site?</h3></summary><p>Os dados vêm de bases públicas da Prefeitura e do texto da lei, e cada número da ficha indica a fonte. A ficha é montada por regras fixas, sem inteligência artificial inventando valores. Quando uma camada não está disponível, ela diz "Não verificado" em vez de "Não". Ainda assim, é uma ferramenta de apoio ao estudo preliminar: o responsável técnico e a consulta oficial continuam necessários.</p></details>
       <details class="faq-item"><summary><h3>Os dados estão atualizados?</h3></summary><p>A altura do CINDACTA é buscada na hora, direto no serviço da Prefeitura. O resto (zoneamento, ADEs, proteção cultural, lotes) fica guardado no site, e eu atualizo quando as camadas oficiais mudam. A fonte de cada dado aparece no fim da ficha, no bloco "Fontes dos dados". O Plano Diretor está em revisão, então confira a lei vigente antes de protocolar qualquer coisa.</p></details>
       <details class="faq-item"><summary><h3>O site é oficial? Tem ligação com a Prefeitura?</h3></summary><p>Não. O Gabarito é um projeto independente, feito por um estudante de arquitetura. Ele usa os dados abertos que a Prefeitura de Belo Horizonte publica e o texto da lei, mas não tem vínculo com ela. Por isso a ficha serve de apoio ao estudo preliminar, e a consulta oficial continua valendo para o projeto que vai ser protocolado.</p></details>
-      <details class="faq-item"><summary><h3>Preciso de cadastro, CPF ou e-mail?</h3></summary><p>Não. Você digita o endereço e a ficha aparece. Também não guardo o endereço que você consulta. Os detalhes estão na <a href="/privacidade">página de privacidade</a>.</p></details>
+      <details class="faq-item"><summary><h3>Preciso de cadastro, CPF ou e-mail?</h3></summary><p>Não. Você digita o endereço e a ficha aparece. Não guardo o texto do endereço quando você só consulta. Os detalhes, inclusive o que fica nos registros técnicos, estão na <a href="/privacidade">página de privacidade</a>.</p></details>
       <details class="faq-item"><summary><h3>Posso buscar só pelo endereço, ou preciso do índice cadastral?</h3></summary><p>Os dois funcionam. O endereço é o caminho mais rápido. Se você tiver o índice cadastral (ele costuma aparecer no IPTU), a busca por ele vai direto ao lote, sem depender de o endereço ser localizado no mapa. Quer comparar os caminhos? Veja o <a href="/como-consultar-zoneamento-bh" data-ga="clique_guia" data-ga-onde="home_faq">guia: como consultar o zoneamento de um lote em BH</a>.</p></details>
       <details class="faq-item"><summary><h3>Como saber o que posso construir no meu terreno em BH?</h3></summary><p>Digite o endereço. A ficha mostra a zona, o coeficiente de aproveitamento, os afastamentos, as taxas e a altura liberada pelo CINDACTA. O número de andares depende do projeto, e a ficha não substitui a consulta oficial.</p></details>
       <details class="faq-item"><summary><h3>Como descobrir o índice cadastral pelo endereço?</h3></summary><p>Consulte o endereço: a ficha mostra o índice cadastral do lote encontrado. Confira se é o seu lote, comparando com o IPTU.</p></details>

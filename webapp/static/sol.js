@@ -316,7 +316,7 @@
         return '<path class="' + cls + '" d="' + d + '"/>';
       }
       var a = pt(s), giro = -est.az;
-      svg.innerHTML = '<g transform="rotate(' + (-giro) + ')"><circle class="fundo" r="48"/><circle class="anel" r="32"/><circle class="anel" r="16"/><path class="anel" d="M-48 0H48M0 -48V48"/>' +
+      svg.innerHTML = '<g transform="rotate(' + giro + ')"><circle class="fundo" r="48"/><circle class="anel" r="32"/><circle class="anel" r="16"/><path class="anel" d="M-48 0H48M0 -48V48"/>' +
         linha(6, 21, "outra") + linha(12, 21, "outra") + linha(est.mes, est.dia, "hoje") +
         (s.alt > 0 ? '<circle class="astro" cx="' + a[0] + '" cy="' + a[1] + '" r="4"/>' : "") +
         '<text y="-51" transform="rotate(0)">N</text></g>';
@@ -469,8 +469,7 @@
       c.toBlob(function (blob) {
         if (!blob) return;
         var nome = "gabarito-sol-" + (tipo === "1" ? dois(est.dia) + dois(est.mes) + "-" + hora(est.min) : "prancha-" + tipo) + ".png";
-        if (window.GabaritoEntregar) window.GabaritoEntregar(blob, nome);
-        else { var a = document.createElement("a"), u = URL.createObjectURL(blob); a.href = u; a.download = nome; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 60000); }
+        entregar(blob, nome, $('[data-baixar="' + tipo + '"]'), "Salvar a imagem");
         try { if (window.gtag) window.gtag("event", "sol_baixar", { tipo: tipo }); } catch (e) {}
       }, "image/png");
     }
@@ -480,9 +479,22 @@
     var TIPOS = ["video/webm;codecs=vp9", "video/webm", "video/mp4;codecs=avc1", "video/mp4"];   // webm primeiro: onde há os dois, é o que grava de forma confiável
     var tipoVideo = window.MediaRecorder && HTMLCanvasElement.prototype.captureStream ? TIPOS.filter(function (t) { return MediaRecorder.isTypeSupported(t); })[0] : null;
     if (tipoVideo) $("[data-video]").hidden = false;
-    function entregar(blob, nome) {
-      if (window.GabaritoEntregar) window.GabaritoEntregar(blob, nome);
-      else { var a = document.createElement("a"), u = URL.createObjectURL(blob); a.href = u; a.download = nome; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 60000); }
+    /* Gravar ou montar a prancha passa do prazo do toque: se o navegador pedir outro (ou a pessoa fechar a folha do vídeo),
+       o arquivo fica guardado no próprio botão, que vira "Salvar". */
+    function entregar(blob, nome, botao, salvar) {
+      if (!window.GabaritoEntregar) { var a = document.createElement("a"), u = URL.createObjectURL(blob); a.href = u; a.download = nome; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 60000); return; }
+      window.GabaritoEntregar(blob, nome).then(function (como) {
+        if (!botao || !(como === "precisa-toque" || (como === "cancelado" && /^video/.test(blob.type)))) return;
+        if (!botao.pronto) botao.rotulo = botao.textContent;
+        botao.pronto = [blob, nome, botao, salvar]; botao.textContent = salvar;
+      });
+    }
+    function salvarPronto(botao) {
+      var p = botao.pronto;
+      if (!p) return false;
+      botao.pronto = null; botao.textContent = botao.rotulo;
+      entregar.apply(null, p);
+      return true;
     }
     function gravar() {
       if (gravando || !cena) return;
@@ -497,7 +509,7 @@
         rotulos(); pedir();
         var filme = new Blob(partes, { type: tipoVideo.split(";")[0] });
         if (filme.size < 1000) { botao.textContent = "Este navegador não gravou o vídeo"; return; }
-        entregar(filme, "gabarito-sol-" + dois(est.dia) + dois(est.mes) + "-video." + (tipoVideo.indexOf("mp4") > 0 ? "mp4" : "webm"));
+        entregar(filme, "gabarito-sol-" + dois(est.dia) + dois(est.mes) + "-video." + (tipoVideo.indexOf("mp4") > 0 ? "mp4" : "webm"), botao, "Salvar o vídeo");
         try { if (window.gtag) window.gtag("event", "sol_baixar", { tipo: "video" }); } catch (e) {}
       };
       var inicio = 0, DURA = 8000;
@@ -512,7 +524,7 @@
       }
       rec.start(); requestAnimationFrame(quadroV);
     }
-    $("[data-video]").addEventListener("click", gravar);
+    $("[data-video]").addEventListener("click", function () { if (!salvarPronto(this)) gravar(); });
 
     /* ---------- controles ---------- */
     function rotulos() {
@@ -554,7 +566,7 @@
       var b = this; b.textContent = "Calculando…";
       setTimeout(function () { if (raizEl && cena) calcularHoras(); }, 30);
     });
-    $$("[data-baixar]").forEach(function (b) { b.addEventListener("click", function () { parar(); baixar(b.getAttribute("data-baixar")); }); });
+    $$("[data-baixar]").forEach(function (b) { b.addEventListener("click", function () { if (salvarPronto(b)) return; parar(); baixar(b.getAttribute("data-baixar")); }); });
     $$("[data-vista]").forEach(function (b) {
       b.addEventListener("click", function () {
         var v = b.getAttribute("data-vista");

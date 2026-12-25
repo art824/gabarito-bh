@@ -34,7 +34,8 @@ from desenho_lote import (
     transformacao_rigida,
 )
 from dxf_lote import gerar_dxf
-from geocode import endereco_para_latlon, GeocodeError
+from geocode import endereco_para_latlon, GeocodeError, conferir as conferir_endereco
+from altimetria_lote import montar as montar_altimetria, combinar_limites
 from indice_cadastral import buscar_por_indice, IndiceCadastralError
 from db_lotes import (
     registros_indice_por_nulotctm, edificacoes_por_lote, projetos_por_nulotctm, lote_por_nulotctm,
@@ -358,6 +359,10 @@ def _montar_estudo(res: dict) -> dict | None:
             n = _num(e.get("regra"))
             if n is not None:
                 af_exc, af_exc_ade = n, e.get("ade")
+    # ADE que manda afastamento maior (inclui Cidade Jardim, cuja exceção é um dicionário)
+    esp = ficha.get("especiais") or {}
+    if esp.get("af_piso"):
+        af_exc, af_exc_ade = esp["af_piso"], "ADE"
 
     quota = _num(ca.get("qt_m2_un"))
 
@@ -397,6 +402,8 @@ def _montar_estudo(res: dict) -> dict | None:
         "af_texto": "sem exigência" if af_num is None else None,
         "af_exc": af_exc,
         "af_exc_ade": af_exc_ade,
+        "lat_piso": esp.get("lat_piso"),
+        "lat_aviso": esp.get("lat_aviso"),
         "tp_txt": ficha.get("taxa_permeabilidade_min"),
         "to_txt": ficha.get("taxa_ocupacao_max"),
         "tp_pct": _pct(ficha.get("taxa_permeabilidade_min")),
@@ -899,8 +906,8 @@ def consulta_local():
             if not endereco:
                 return jsonify({"ok": False})
             g = endereco_para_latlon(endereco)
-            if g.get("tipo") not in ("address", "street"):
-                return jsonify({"ok": False})
+            if g.get("tipo") not in ("address", "street") or conferir_endereco(endereco, g):
+                return jsonify({"ok": False})  # endereço que não bate: a câmera não voa para outro lote
     except (GeocodeError, IndiceCadastralError):
         return jsonify({"ok": False})
     if not _ponto_em_bh(g["lat"], g["lon"]):
@@ -988,6 +995,27 @@ def consulta_page():
                 "um lote. Confira a grafia e inclua rua e número, se possível."
             )
             return render_template("consulta.html", **contexto)
+        # O Mapbox sempre devolve "o mais parecido": sem esta conferência, outro
+        # endereço virava ficha com cara de confirmado.
+        problema = conferir_endereco(endereco, g)
+        if problema:
+            contexto["tipo_erro"] = "endereco_" + problema
+            if problema == "fora_de_bh":
+                contexto["erro"] = ("Não achei esse endereço em Belo Horizonte. O Gabarito só atende a capital: "
+                                    "confira a rua e a cidade.")
+            elif problema == "sem_numero" or g.get("tipo") != "address":
+                contexto["erro"] = ("Não achei o lote desse endereço. Digite a rua e o número, "
+                                    "ou use o índice cadastral.")
+            else:
+                contexto["erro"] = "Não achei exatamente isso. Você quis dizer o endereço abaixo?"
+                contexto["sugestao"] = {
+                    "nome": g["nome_encontrado"],
+                    "url": "/consulta?" + urlencode({"lat": f"{g['lat']:.6f}", "lon": f"{g['lon']:.6f}"}),
+                }
+            return render_template("consulta.html", **contexto)
+
+    contexto["rotulo_local"] = {"endereco": "Endereço encontrado", "indice": "Lote do índice"}.get(modo)
+    contexto["numero_estimado"] = modo == "endereco" and bool(g.get("estimado"))
 
     res = consultar(g["lat"], g["lon"], ZON, ADE, VIA, EXTRAS)
     res["geocodificado_como"] = g["nome_encontrado"]
@@ -1006,6 +1034,10 @@ def consulta_page():
         via_info.get("classificacao"), via_info.get("faixa_largura"),
         ficha.get("altura_maxima_divisa"),
     )
+    esp = ficha.get("especiais") or {}
+    if esp.get("amd_teto") and contexto["amd_valor"]:
+        contexto["amd_valor"] = min(contexto["amd_valor"], esp["amd_teto"])
+    contexto["especiais"] = esp
     estudo = _montar_estudo(res)  # antes de virar texto, p/ pegar valores crus
     # A planta do lote abre só com contorno + construção existente (barato). Os
     # afastamentos são calculados quando a pessoa ativa o estudo interativo.
@@ -1031,7 +1063,23 @@ def consulta_page():
     # a área construtiva zera).
     if estudo is not None and contexto["cindacta"].get("disponivel"):
         estudo["cindacta_max_m"] = contexto["cindacta"]["atual_m"]
+    # limite do patrimônio para ESTE lote: se for menor, é ele o teto do estudo
+    ponto = gpd.GeoSeries([Point(g["lon"], g["lat"])], crs="EPSG:4326").to_crs(CRS_DADOS).iloc[0]
+    achado = localizar_lote(ponto, EXTRAS.get("lote_ctm"))
+    alt = montar_altimetria(achado["poly"].representative_point() if achado else ponto)
+    contexto["altimetria"] = alt
+    # patrimônio e ADE (Anexo XII, t.12): limitam a divisa e o teto do estudo
+    lim = combinar_limites(esp, alt, contexto["amd_valor"],
+                           estudo.get("cindacta_max_m") if estudo else None)
+    esp = contexto["especiais"] = lim["especiais"]
+    contexto["amd_valor"] = lim["amd_valor"]
+    if estudo is not None and lim["teto_nome"]:
+        estudo["cindacta_max_m"] = lim["teto_m"]  # nome antigo: é o teto do controle de altura
+        estudo["teto_nome"] = lim["teto_nome"]
     contexto["frentes"] = _montar_frentes(res)
+    if esp.get("af_piso"):
+        for fr in contexto["frentes"] or []:
+            fr["af"] = max(fr["af"] or 0, esp["af_piso"])
     contexto["potencial"] = _montar_potencial(res)
     for exc in ficha.get("excecoes_incidentes", []):
         exc["regra"] = _texto_regra(exc["regra"])
@@ -1112,10 +1160,10 @@ def _calcular_desenho(lat: float, lon: float, altura: float, res: dict | None = 
     else:
         altura_maxima = calcular_altura_maxima(
             poly_d, testadas, af_por_rua, estudo.get("af_exc"), estudo["fator_b"],
-            faixa_tp, to_m2_max,
+            faixa_tp, to_m2_max, lat_piso=estudo.get("lat_piso"),
         )
     altura_usada = min(altura, altura_maxima)
-    lateral_m = _afastamento_lateral(altura_usada, estudo["fator_b"])
+    lateral_m = max(_afastamento_lateral(altura_usada, estudo["fator_b"]), estudo.get("lat_piso") or 0)
 
     envelope = calcular_envelope(poly_d, testadas, af_por_rua, estudo.get("af_exc"), lateral_m)
     inconstruivel = envelope is None

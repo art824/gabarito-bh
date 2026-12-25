@@ -261,7 +261,7 @@ def afastamento_lateral_formula(altura, fator_b):
 
 def calcular_altura_maxima(poly_desenho, testadas, af_por_rua, af_exc, fator_b,
                             faixa_tp, to_m2_max, area_min_util=1.0,
-                            h_min=3.0, h_max=100.0, passo=0.5):
+                            h_min=3.0, h_max=100.0, passo=0.5, lat_piso=None):
     """Maior altura (m) cuja projeção construível (mancha) ainda tem pelo
     menos `area_min_util` m² de área — vira o teto REAL do slider de altura
     no front (calculado pela geometria de CADA lote, não um valor fixo
@@ -283,7 +283,7 @@ def calcular_altura_maxima(poly_desenho, testadas, af_por_rua, af_exc, fator_b,
     busca binária dentro do último intervalinho (onde a monotonicidade
     local é uma suposição segura)."""
     def _mancha_area(h):
-        lateral = afastamento_lateral_formula(h, fator_b)
+        lateral = max(afastamento_lateral_formula(h, fator_b), lat_piso or 0)
         envelope = calcular_envelope(poly_desenho, testadas, af_por_rua, af_exc, lateral)
         if envelope is None:
             return 0.0

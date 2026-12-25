@@ -6,6 +6,10 @@
 <title>{% block titulo %}Gabarito — parâmetros urbanísticos de BH{% endblock %}</title>
 {% if resultado %}<meta name="robots" content="noindex">{% endif %}
 <!-- Google tag (gtag.js) -->
+<script>/* pushState/replaceState originais, guardados ANTES de o gtag.js envolvê-los: o que a página muda na barra não vira page_view */
+  window.gabPush = history.pushState.bind(history); window.gabReplace = history.replaceState.bind(history);
+  /* o "voltar" também não chega ao GA4 (viraria page_view com o lote): quem precisa dele usa window.gabVoltar */
+  window.addEventListener('popstate', function (e) { e.stopImmediatePropagation(); if (window.gabVoltar) window.gabVoltar(e); }, true);</script>
 <script>/* teste local (localhost, 127.0.0.1, rede da casa): nada vai ao GA4 de produção */
   window.gabLocal = /^(localhost|127\.|\[::1\]|0\.0\.0\.0|192\.168\.|10\.)|\.(localhost|test)$/.test(location.hostname);
   if (!window.gabLocal) { var _g = document.createElement('script'); _g.async = true; _g.src = 'https://www.googletagmanager.com/gtag/js?id=G-DKFJ0FHDN6'; document.head.appendChild(_g); }</script>
@@ -14,6 +18,11 @@
   /* cada evento do GA4 também vai, só o nome, para a contagem própria (/e): funciona com bloqueador */
   function gtag(){dataLayer.push(arguments);{% if painel_ativo %}try{if(arguments[0]==='event'&&!gabInterno&&navigator.sendBeacon)navigator.sendBeacon('/e',String(arguments[1]).slice(0,40))}catch(e){}{% endif %}}
   gtag('js', new Date());
+  /* O lote consultado NÃO vai ao Google: tira lat, lon, índice e endereço da página e de onde a pessoa veio.
+     A barra do navegador continua com eles (recarregar e copiar o link funcionam). */
+  var gabLimpa = function (u) { try { var x = new URL(u); ['lat','lon','indice','endereco'].forEach(function (k) { x.searchParams.delete(k); }); return x.href; } catch (e) { return ''; } };
+  gtag('set', { page_location: gabLimpa(location.href) });
+  if (document.referrer) gtag('set', { page_referrer: gabLimpa(document.referrer) });
   /* Tráfego interno (do dono): abrir o site uma vez com ?interno=1 marca este navegador; ?interno=0 desmarca.
      O GA4 recebe traffic_type=internal e o filtro de dados do GA4 exclui. Independe de IP/cidade. */
   var gabInterno = false;

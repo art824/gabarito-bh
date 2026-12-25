@@ -26,7 +26,9 @@ if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
 
 import geopandas as gpd
 import pandas as pd
+from shapely import make_valid
 from shapely.geometry import Point
+from shapely.ops import unary_union
 
 from geocode import endereco_para_latlon, GeocodeError
 from db_lotes import conectar_lotes, conectar_indice, lote_mais_proximo, registros_indice_por_nulotctm
@@ -251,6 +253,144 @@ def _frente_estimada(poly, via, limiar_m: float = LIMIAR_AMPLIADO_M) -> dict:
 
 # Tabela 11 do Anexo XII: TP mínima -> TO máxima
 TP_PARA_TO = {95.0: "3%", 70.0: "25%", 30.0: "60%", 20.0: "80%"}
+
+
+def regras_especiais(sigla, ades, setor, area_m2=None):
+    """Anexo XII: ADE e Zeis/Aeis que prevalecem sobre a regra geral (t.3.1, t.4, t.5; Lei art. 91).
+    Na dúvida (esquina, setor não identificado), fica o valor mais restritivo, com a ressalva."""
+    z = (sigla or "").upper().replace("_", "-")   # a camada traz "AEIS_2"
+    zeis, aeis = z.startswith("ZEIS"), z.startswith("AEIS")
+    ades = ades or []
+    barragem = "ADE Barragem Santa Lucia" in ades
+    grande = barragem and bool(area_m2) and area_m2 >= 1000
+    out = {"af_piso": None, "af_aviso": None, "amd_texto": None, "amd_teto": None,
+           "amd_aviso": None, "lat_piso": None, "lat_aviso": None, "alt_max": None, "alt_aviso": None}
+
+    pisos = []
+    if "ADE Cidade Jardim" in ades:
+        pisos.append(10.0)
+        out["af_aviso"] = "ADE Cidade Jardim: 10 m. Se o lote for de esquina, a lei admite 5 m."
+    if "ADE Pampulha" in ades or "ADE Trevo" in ades or grande:
+        pisos.append(5.0)
+    out["af_piso"] = max(pisos) if pisos else None
+    if not pisos:
+        if zeis or aeis:
+            out["af_aviso"] = ("Zeis/Aeis: o afastamento frontal é dispensado para edificação de até 13 m "
+                               "(nas Aeis, enquanto não houver plano de regularização). O número vale acima disso.")
+        elif barragem:
+            out["af_aviso"] = "ADE Barragem Santa Lúcia: 5 m se a edificação passar de 15 m ou o terreno tiver 1.000 m² ou mais."
+
+    vedada = [a for a in ("ADE Pampulha", "ADE Cidade Jardim", "ADE Trevo", "ADE Santa Tereza") if a in ades]
+    contorno = "ADE Avenida do Contorno" in ades
+    if vedada:
+        out["amd_texto"] = "Vedada"
+        out["amd_aviso"] = "Não se pode construir sobre as divisas laterais e de fundos (" + ", ".join(vedada) + ")."
+        if "ADE Santa Tereza" in vedada:
+            out["amd_aviso"] += " Santa Tereza: só encostando em vizinho já construído na divisa, até a altura dele."
+        if "ADE Pampulha" in vedada:
+            out["amd_aviso"] += " Pampulha: há exceção para cultura, turismo, esporte e lazer."
+    elif "ADE Regiao da Lagoinha" in ades or (contorno and any(s in (setor or "") for s in ("Floresta", "Residencial Central"))):
+        out["amd_teto"] = 5.0
+        out["amd_aviso"] = "Regra própria da ADE: 5 m."
+    elif contorno and not setor:
+        out["amd_teto"] = 5.0
+        out["amd_aviso"] = "ADE Av. do Contorno: setor não identificado. Mostramos 5 m, o menor dos setores; confira."
+    elif zeis:
+        out["amd_texto"] = "13 m"
+        out["amd_aviso"] = "Zeis: vale para edificação de até 13 m de altura; acima disso, regra geral."
+    elif contorno:
+        out["amd_aviso"] = "A ADE Av. do Contorno tem regras próprias por setor. Confira."
+
+    if "ADE Pampulha" in ades or "ADE Cidade Jardim" in ades or grande:
+        out["lat_piso"] = 3.0
+        out["lat_aviso"] = ("Regra de ADE: fundos com 3,0 m no mínimo; laterais podem variar com a testada. "
+                            "O estudo usa 3,0 m em todos os lados (lado seguro).")
+    elif barragem:
+        out["lat_aviso"] = "ADE Barragem Santa Lúcia: 3,0 m se a edificação passar de 15 m ou o terreno tiver 1.000 m² ou mais."
+    elif zeis:
+        out["lat_aviso"] = "Zeis: até 13 m de altura a lei admite 0,9 m; o estudo usa a regra geral (lado seguro)."
+
+    # Anexo XII, t.4: Hipercentro, fundos com 5,0 m no mínimo
+    if contorno and "Hipercentro" in (setor or ""):
+        out["lat_piso"] = max(out["lat_piso"] or 0, 5.0)
+        out["lat_aviso"] = ("Hipercentro: fundos com 5,0 m no mínimo (diâmetro de iluminação do Código de Edificações). "
+                            "Laterais sem abertura são dispensadas. O estudo usa 5,0 m em todos os lados (lado seguro).")
+    elif contorno and not setor:
+        out["lat_aviso"] = "ADE Av. do Contorno: setor não identificado. No Hipercentro os fundos têm 5,0 m no mínimo."
+
+    # Anexo XII, t.12: limite de altimetria em metros, medido do terreno
+    limites = []
+    for nome in ("ADE Cidade Jardim", "ADE Pampulha", "ADE Trevo", "ADE Primeiro de Maio"):
+        if nome not in ades:
+            continue
+        m = 7.0 if nome == "ADE Primeiro de Maio" else 9.0
+        if nome == "ADE Trevo" and (aeis or z == "AGEUC"):
+            m = 12.0
+        limites.append((m, nome))
+    if limites:
+        m, nome = min(limites)
+        out["alt_max"] = m
+        out["alt_aviso"] = f"{nome}: nenhuma parte da edificação acima de {m:g} m (Anexo XII, tabela 12)."
+        if nome == "ADE Pampulha":
+            out["alt_aviso"] += " Caixa de escada, casa de máquinas, elevador, caixa d'água e barrilete não contam."
+        texto = out["amd_texto"] or ""
+        if texto.endswith(" m") and float(texto[:-2]) > m:
+            out["amd_texto"] = f"{m:g} m"
+            out["amd_aviso"] += f" A altimetria da ADE limita a {m:g} m."
+        if out["amd_teto"] or not out["amd_texto"]:
+            out["amd_teto"] = min(out["amd_teto"] or m, m)
+    elif any(a in ades for a in ("ADE Regiao da Lagoinha", "ADE Santa Tereza", "ADE Venda Nova", "ADE Mirantes")):
+        out["alt_aviso"] = ("Esta ADE tem limite de altimetria que varia por setor ou rua (Anexo XII, tabela 12). "
+                            "Não verificado aqui: confira antes de projetar.")
+    return out
+
+
+# Anexo XII: t.10 (CA) e t.11, nota 6 (TP/TO), até o Plano de Estruturação Ambiental; Lei 11.181 art. 90, II e art. 91
+FUNDO_VALE_INTEIRO, FUNDO_VALE_MINIMO = 0.95, 0.01
+
+
+def fracao_fundo_vale(camada, poly, ponto):
+    """(fração do lote em conexão de fundo de vale, ponto dentro). Sem lote: 1.0 ou 0.0 pelo ponto."""
+    ponto_dentro = bool(camada.contains(ponto).any())
+    if poly is None or not poly.area:
+        return (1.0 if ponto_dentro else 0.0), ponto_dentro
+    lote = make_valid(poly)
+    partes = [make_valid(g).intersection(lote) for g in camada[camada.intersects(lote)].geometry]
+    return (unary_union(partes).area / lote.area if partes else 0.0), ponto_dentro
+
+
+def aplicar_fundo_vale(ficha: dict, fracao: float) -> str | None:
+    """Ajusta CA e TP/TO quando o lote inteiro está na conexão; parcial só avisa. Devolve o texto da exceção."""
+    if fracao < FUNDO_VALE_MINIMO:
+        return None
+    regra = "TP 70% / TO 25% e CAbas restrito a 0,5 (sem CAmin, CAmax e CAcent) até o PEA (Anexo XII, t.10 e t.11)"
+    if fracao < FUNDO_VALE_INTEIRO:
+        return (f"Só parte do lote ({max(1, round(100 * fracao))}%) está na conexão: nessa parte valem {regra}. "
+                "Os valores em destaque são os do restante do terreno, NÃO os dessa parte.")
+
+    ca = ficha.get("coef_aproveitamento")
+    if ca:
+        ca = dict(ca, ca_min=None, ca_max=None, ca_cent=None)
+        bas = ca.get("ca_bas")
+        if isinstance(bas, (int, float)):
+            ca["ca_bas"] = min(bas, 0.5)
+        elif not str(bas).startswith("0,05"):  # PA-1 já é menor que 0,5: fica o texto dela
+            ca["ca_bas"] = 0.5
+        ca["obs"] = "Conexão de fundo de vale: CAbas restrito a 0,5; não se aplicam CAmin, CAmax nem CAcent até o PEA."
+        ficha["coef_aproveitamento"] = ca
+    ficha["fundo_vale"] = True
+
+    if ficha.get("taxa_permeabilidade_min") == "95%":
+        # o mapa pede mais que a regra do fundo de vale: não escolhemos sozinhos
+        del ficha["taxa_permeabilidade_min"], ficha["taxa_ocupacao_max"]
+        ficha.pop("tp_observacao", None)
+        ficha["tp_motivo"] = ("Conexão de fundo de vale (TP 70% / TO 25%) sobre área que o mapa marca com TP 95%. "
+                              "Confirme na Prefeitura qual vale.")
+    else:
+        ficha["taxa_permeabilidade_min"], ficha["taxa_ocupacao_max"] = "70%", "25%"
+        ficha["tp_observacao"] = ("Conexão de fundo de vale: vale até o Plano de Estruturação Ambiental (PEA) "
+                                  "e prevalece sobre o zoneamento.")
+    return regra
 
 
 def consultar(lat: float, lon: float, zon, ade, via, extras=None) -> dict:
@@ -488,12 +628,15 @@ def consultar(lat: float, lon: float, zon, ade, via, extras=None) -> dict:
         else:
             r["alertas"].append("Ponto fora da camada de taxa de permeabilidade — TO/TP não determinadas.")
 
-        fv = extras["fundo_vale"]
-        if not fv[fv.contains(ponto)].empty:
-            ficha.setdefault("excecoes_incidentes", excecoes).append({
-                "ade": "Conexão de fundo de vale", "tema": "TP/TO e CA",
-                "regra": "TP 70% / TO 25% e CAbas restrito a 0,5 (sem CAmax/CAcent/CAmin) até elaboração do PEA — t.11 nota 6 e t.10",
-            })
+        fracao, _ = fracao_fundo_vale(extras["fundo_vale"], poly_lote, ponto)
+        regra_fv = aplicar_fundo_vale(ficha, fracao)
+        if regra_fv:
+            if fracao >= FUNDO_VALE_INTEIRO and ficha.get("taxa_permeabilidade_min"):
+                # a lei dá o número: o "não verificada" do mapa de TP deixa de valer
+                r["alertas"] = [a for a in r["alertas"]
+                                if not a.startswith(("Taxa de permeabilidade:", "Ponto fora da camada de taxa"))]
+            excecoes.append({"ade": "Conexão de fundo de vale", "tema": "TP/TO e CA", "regra": regra_fv})
+            r["alertas"].append("Conexão de fundo de vale neste lote: " + regra_fv)
 
         amb = extras["ade_amb"]
         amb_hit = amb[amb.contains(ponto)]
@@ -510,6 +653,8 @@ def consultar(lat: float, lon: float, zon, ade, via, extras=None) -> dict:
     if pv is None:
         r["alertas"].append("Projeto Viário Prioritário não verificado: a camada não está disponível neste servidor.")
 
+    ficha["especiais"] = regras_especiais(sigla, r["ades"], r.get("ade_setor_nome"),
+                                          (r.get("lote_real") or {}).get("area_m2"))
     r["ficha"] = ficha
     return r
 

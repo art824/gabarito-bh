@@ -35,7 +35,7 @@
       abrir: function (fechar, op) {
         var j = { id: "j" + Date.now() + Math.random().toString(36).slice(2, 6), fechar: fechar, semTrava: !!(op && op.semTrava) };
         pilha.push(j); travar();
-        try { history.pushState({ gabJanela: j.id }, ""); j.noHistorico = true; } catch (e) {}
+        try { (window.gabPush || history.pushState.bind(history))({ gabJanela: j.id }, ""); j.noHistorico = true; } catch (e) {}
         return j;
       },
       fechou: function (j) {
@@ -45,13 +45,13 @@
         if (j.noHistorico && history.state && history.state.gabJanela === j.id) { ignorar++; try { history.back(); } catch (e) { ignorar--; } }
       }
     };
-    window.addEventListener("popstate", function () {
+    window.gabVoltar = function () {   // chamado pelo ouvinte de popstate do base.html (que esconde o evento do GA4)
       if (ignorar > 0) { ignorar--; return; }
       var j = pilha.pop();
       if (!j) return;
       travar();
       try { j.fechar(); } catch (e) {}
-    });
+    };
   })();
 
   /* Entregar um arquivo gerado (DXF do lote, entorno 3D). No toque, a folha de compartilhar do sistema quando ela aceita
@@ -68,7 +68,10 @@
     }
     window.GabaritoEntregar = function (blob, nome) {
       var toque = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
-      if (toque && navigator.share && navigator.canShare && typeof File === "function") {
+      /* No Android a folha só aceita alguns tipos, e canShare() responde "sim" mesmo para os outros (.dxf, .dae, .obj): vão por link. */
+      var recusado = /Android/i.test(navigator.userAgent) && !/\.(png|jpe?g|webp|gif|mp4|webm|pdf|txt)$/i.test(nome);
+      var ativo = !navigator.userActivation || navigator.userActivation.isActive;   // o toque ainda vale?
+      if (toque && !recusado && navigator.share && navigator.canShare && typeof File === "function") {
         var arq = null;
         try { arq = new File([blob], nome, { type: blob.type || "application/octet-stream" }); } catch (e) { arq = null; }
         var pode = false;
@@ -76,7 +79,8 @@
         if (pode) {
           return navigator.share({ files: [arq], title: nome }).then(function () { return "compartilhado"; }, function (e) {
             if (e && e.name === "AbortError") return "cancelado";
-            if (e && e.name === "NotAllowedError") return "precisa-toque";
+            /* com o toque valendo, NotAllowedError é tipo recusado: outro toque não adianta, baixa por link */
+            if (e && e.name === "NotAllowedError" && !ativo) return "precisa-toque";
             return porLink(blob, nome);
           });
         }
@@ -866,6 +870,7 @@
       if (H < 8) calcTxt = "H < 8,0 m → afast. lateral/fundos mín. 1,50 m (t.4)";
       else if (H <= 12) calcTxt = "8,0 ≤ H ≤ 12,0 m → afast. 2,30 m (t.4)";
       else calcTxt = "2,3 + (" + fmtBR(H, 1) + " − 12) ÷ B(" + est.fator_b + ") = " + fmtBR(d.lateral_m, 2) + " m · B=" + est.fator_b;
+      if (est.lat_piso && d.lateral_m <= est.lat_piso) calcTxt = est.lat_aviso;
       $("est-lat-calc").textContent = calcTxt;
 
       /* Afastamento Lateral fora do desenho de novo (ficava atrapalhando
@@ -948,9 +953,9 @@
       }
       var txt = "máx. " + fmtBR(teto, 1) + " m — a partir daí os afastamentos consomem o lote";
       if (tetoCindacta !== null && tetoCindacta > 0 && tetoCindacta < tetoGeo) {
-        txt = "máx. " + fmtBR(teto, 1) + " m — limite do CINDACTA (a geometria do lote comportaria " + fmtBR(tetoGeo, 1) + " m)";
+        txt = "máx. " + fmtBR(teto, 1) + " m — limite do " + (est.teto_nome || "CINDACTA") + " (a geometria do lote comportaria " + fmtBR(tetoGeo, 1) + " m)";
       } else if (tetoCindacta !== null && tetoCindacta > 0) {
-        txt += " (o CINDACTA permitiria " + fmtBR(tetoCindacta, 1) + " m)";
+        txt += " (o " + (est.teto_nome || "CINDACTA") + " permitiria " + fmtBR(tetoCindacta, 1) + " m)";
       }
       $("est-h-max").textContent = txt;
     }
@@ -985,7 +990,9 @@
         return;
       }
       if (btn) btn.classList.add("calculando");
-      pedirAltura(parseFloat(inH.value), function (d) {
+      var alturaIni = parseFloat(inH.value);
+      if (est.cindacta_max_m > 0) alturaIni = Math.min(alturaIni, est.cindacta_max_m);
+      pedirAltura(alturaIni, function (d) {
         if (d.sem_afastamentos) { desativar(); avisar(d.sem_afastamentos); return; }
         carregado = true;
         alturaMaximaConhecida = d.altura_maxima;
@@ -1071,7 +1078,8 @@
   var btnLink = document.getElementById("copiar-link");
   if (btnLink) {
     var permalink = btnLink.getAttribute("data-permalink");
-    try { history.replaceState(null, "", permalink); } catch (e) {}
+    /* gabReplace = replaceState original: trocar a barra não vira page_view no GA4 (ver base.html) */
+    try { (window.gabReplace || history.replaceState.bind(history))(null, "", permalink); } catch (e) {}
     if (navigator.share && window.matchMedia && window.matchMedia("(pointer: coarse)").matches) btnLink.textContent = "Compartilhar esta ficha";
     btnLink.addEventListener("click", function () {
       var url = location.origin + permalink;

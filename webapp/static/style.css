@@ -277,6 +277,11 @@ section.faixa { padding: 80px 0; }
   .mapa-lote { height: 320px; margin-top: -40px; margin-bottom: -90px; }
 }
 @media print { .mapa-lote { display: none !important; } }
+/* crédito dos dados do mapa: sempre visível, dentro da faixa não coberta */
+.mapa-credito { position: absolute; z-index: 3; left: var(--borda-e, var(--borda)); bottom: calc(var(--faixa-b, 98px) + 2px);
+  font: 500 9.5px/1.4 var(--mono); padding: 1px 5px; background: rgba(255,255,255,.85); color: #2C3E50; }
+.mapa-credito a { color: inherit; }
+.mapa-lote.cheio .mapa-credito { left: 8px; bottom: calc(4px + env(safe-area-inset-bottom, 0px)); }
 
 .modos { display: flex; margin-bottom: -2px; position: relative; z-index: 2; }
 .modo {

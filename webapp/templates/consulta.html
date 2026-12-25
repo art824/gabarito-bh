@@ -25,7 +25,7 @@
 {% endmacro %}
 
 {% macro grupo_oficial() %}
-<p class="fontes-grupo"><span class="fonte-tag tag-oficial">Direto da fonte oficial</span> copiado do cadastro da Prefeitura, sem alteração</p>
+<p class="fontes-grupo"><span class="fonte-tag tag-oficial">Direto da fonte oficial</span> copiado de uma cópia do cadastro da Prefeitura; o cadastro pode ter mudado</p>
 {% endmacro %}
 
 {% macro grupo_lei() %}
@@ -81,7 +81,9 @@
   <script src="{{ asset('chegada.js') }}" defer></script>
 
   {% if erro %}
-  <div class="erro" data-tipo="{{ tipo_erro or 'outro' }}">{{ erro }}</div>
+  <div class="erro" data-tipo="{{ tipo_erro or 'outro' }}">{{ erro }}
+    {% if sugestao %}<br><b>{{ sugestao.nome }}</b><br><a class="botao botao-mini" href="{{ sugestao.url }}">Sim, abrir a ficha deste endereço</a>{% endif %}
+  </div>
   {% endif %}
 
   {% if resultado %}
@@ -103,7 +105,7 @@
     {# mesmo arquivo do botão do estudo, na altura inicial (o script acompanha o controle de altura). Sem desenho calculado
        (lote complexo), o arquivo leva só o contorno oficial do lote. #}
     <a id="baixar-dxf-mapa" class="mapa-dxf" download
-       href="/consulta/dxf?lat={{ resultado.entrada.lat }}&amp;lon={{ resultado.entrada.lon }}&amp;altura=9{% if identificacao and identificacao.indice_cadastral %}&amp;indice={{ identificacao.indice_cadastral|urlencode }}{% endif %}"
+       href="/consulta/dxf?lat={{ resultado.entrada.lat }}&amp;lon={{ resultado.entrada.lon }}&amp;altura={{ [9, (altimetria.max_m if altimetria and altimetria.max_m else 9), (especiais.alt_max if especiais and especiais.alt_max else 9)]|min }}{% if identificacao and identificacao.indice_cadastral %}&amp;indice={{ identificacao.indice_cadastral|urlencode }}{% endif %}"
        {% if identificacao and identificacao.indice_cadastral %}data-indice="{{ identificacao.indice_cadastral }}"{% endif %}
        {% if not desenho or desenho.sem_afastamentos %}data-so-contorno="1"{% endif %}
        title="Contorno do lote, envelope e projeção, em UTM (SIRGAS 2000 / 23S)">
@@ -111,6 +113,7 @@
       Baixar CAD (.dxf)
     </a>
     {% endif %}
+    <span class="mapa-credito">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> · <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a></span>
   </div>
   <script src="{{ asset('mapa.js') }}" defer></script>
   <article class="ficha">
@@ -148,7 +151,8 @@
     </div>
 
     <div class="geocodificado">
-      <span>Endereço confirmado: <b>{{ resultado.geocodificado_como }}</b></span>
+      <span>{{ rotulo_local or 'Local desta ficha' }}: <b>{{ resultado.geocodificado_como }}</b>.
+        {% if numero_estimado %}O ponto desse número é <b>estimado</b> pelo mapa.{% endif %} Confira se é o seu lote.</span>
       {% if permalink %}
       <button type="button" class="botao botao-mini" id="copiar-link" data-permalink="{{ permalink }}">Copiar link desta ficha</button>
       {% endif %}
@@ -464,11 +468,21 @@
         <span class="fonte mono">CINDACTA 1</span>
       </header>
       <div class="celulas">
+        {% if altimetria and altimetria.max_m %}
+        <div class="cel cel-full cel-aviso"><span>⚠ Patrimônio cultural: altimetria máxima de <b>{{ '%g'|format(altimetria.max_m) }} m</b> para novas edificações neste lote (diretriz da PBH). É menor ou vale junto do limite aeronáutico abaixo: prevalece o menor.</span></div>
+        {% endif %}
+        {% if altimetria and altimetria.registro and altimetria.texto %}
+        <div class="cel cel-full cel-aviso"><span>⚠ {% if altimetria.cota %}O patrimônio limita este lote por <b>altitude</b> (metros acima do mar), não pela altura do prédio. A altura possível depende do nível do terreno: <b>Não verificado</b>.{% else %}Há diretriz de altimetria do patrimônio para este lote sem altura em metros.{% endif %} Texto da PBH: "{{ altimetria.texto }}" Confirme antes de projetar.</span></div>
+        {% elif altimetria and altimetria.registro and not altimetria.max_m %}
+        <div class="cel cel-full cel-aviso"><span>⚠ Há registro de altimetria do patrimônio para este lote, sem valor legível. Confirme antes de projetar.</span></div>
+        {% elif altimetria and not altimetria.ok %}
+        <div class="cel cel-full cel-aviso"><span>Altimetria do patrimônio para este lote: <b>Não verificado</b> (a consulta à PBH não respondeu).</span></div>
+        {% endif %}
         {% if cindacta.disponivel %}
         <div class="cel {{ 'cel-4' if cindacta.desatualizado else 'cel-3' }}">
-          <span class="k">Altura máxima liberada</span>
+          <span class="k">Limite aeronáutico (CINDACTA)</span>
           <span class="v vnum">{{ '%g'|format(cindacta.atual_m) }} <i>m</i></span>
-          <span class="sub">vigente desde {{ cindacta.atual_desde }}</span>
+          <span class="sub">vigente desde {{ cindacta.atual_desde }}. Não é a altura permitida no lote: patrimônio e ADE podem limitar bem mais.</span>
         </div>
         {% if cindacta.desatualizado %}
         <div class="cel cel-ant">
@@ -486,11 +500,11 @@
         <div class="cel cel-full cel-aviso">⚠ Altura liberada insuficiente para edificação (mínimo prático de 3 m) — construção não é viável sob esta restrição.</div>
         {% endif %}
         <div class="cel cel-full">
-          <span class="sub">O Gabarito não se responsabiliza por este valor — é a leitura mais recente do cadastro público da PBH sobre a determinação do CINDACTA, consultada ao vivo no momento desta busca. Confirme diretamente com o CINDACTA 1 antes de projetar.</span>
+          <span class="sub">O Gabarito não se responsabiliza por este valor — é a leitura mais recente do cadastro público da PBH sobre a determinação do CINDACTA, consultada no serviço da Prefeitura (a resposta pode ter até 6 horas). Confirme diretamente com o CINDACTA 1 antes de projetar.</span>
         </div>
         {% elif cindacta.sem_valor %}
         <div class="cel cel-full">
-          <span class="k">Altura máxima liberada</span>
+          <span class="k">Limite aeronáutico (CINDACTA)</span>
           <span class="v">Não verificado</span>
           <span class="sub">O cadastro da PBH (camada de altimetria do CINDACTA) não traz valor vigente para este lote: o campo vem zerado, o que nessa camada indica ausência de valor, não proibição de construir.{% if cindacta.referencia_m %} O último valor registrado foi {{ '%g'|format(cindacta.referencia_m) }} m ({{ cindacta.referencia_periodo }}), só como referência.{% endif %} Confirme no BHMap ou com o CINDACTA 1 antes de projetar.</span>
         </div>
@@ -508,7 +522,7 @@
       {% call fontes() %}
         {{ grupo_oficial() }}
         <ul>
-          <li><b>Altura máxima</b> — cadastro da Prefeitura que registra, lote a lote, a altura liberada pelo <b>CINDACTA 1</b> (órgão da Aeronáutica responsável pela proteção do espaço aéreo). Consultamos <b>ao vivo</b>, no momento da sua busca — não é uma cópia guardada aqui.</li>
+          <li><b>Altura máxima</b> — cadastro da Prefeitura que registra, lote a lote, a altura liberada pelo <b>CINDACTA 1</b> (órgão da Aeronáutica responsável pela proteção do espaço aéreo). Consultamos o serviço da Prefeitura na hora da busca (a resposta pode ficar guardada por até 6 horas).</li>
         </ul>
         <p class="fontes-nota">Esse cadastro guarda o histórico das alterações; por isso mostramos o valor vigente e o anterior. Quem decide essa altura é o CINDACTA, não a Prefeitura — então um documento municipal emitido antes da última atualização pode trazer o valor antigo. Em caso de dúvida, o CINDACTA é a palavra final.</p>
       {% endcall %}
@@ -542,20 +556,33 @@
           <span class="v">{% for fr in frentes %}{{ fr.rua }}: {% if fr.af is not none %}{{ '%g'|format(fr.af) }} m{% else %}sem exigência{% endif %}{% if not loop.last %} · {% endif %}{% endfor %}</span>
           <span class="sub">Lote de esquina — cada frente tem seu afastamento.</span>
           {% else %}
-          <span class="v vnum">{{ f.afastamento_frontal_m }}{% if f.afastamento_frontal_m is number %} <i>m</i>{% endif %}</span>
+          {% set af = f.afastamento_frontal_m %}
+          {% if especiais and especiais.af_piso %}{% set af = [af if af is number else 0, especiais.af_piso]|max %}{% endif %}
+          <span class="v vnum">{% if af is number %}{{ '%g'|format(af) }} <i>m</i>{% else %}{{ af }}{% endif %}</span>
           {% endif %}
+          {% if especiais and especiais.af_aviso %}<span class="sub">{{ especiais.af_aviso }}</span>{% endif %}
         </div>
-        {% if amd_valor is not none %}
+        {% if (especiais and especiais.amd_texto) or amd_valor is not none %}
         <div class="cel">
           <span class="k">Altura máx. na divisa</span>
-          <span class="v vnum">{{ '%g'|format(amd_valor) }} <i>m</i></span>
-          <span class="sub">Pela via deste lote</span>
+          <span class="v vnum">{% if especiais and especiais.amd_texto %}{{ especiais.amd_texto }}{% else %}{{ '%g'|format(amd_valor) }} <i>m</i>{% endif %}</span>
+          <span class="sub">{{ (especiais and especiais.amd_aviso) or 'Pela via deste lote' }}</span>
         </div>
+        {% endif %}
+        {% if especiais and especiais.alt_max %}
+        <div class="cel">
+          <span class="k">Altimetria máxima (ADE)</span>
+          <span class="v vnum">{{ '%g'|format(especiais.alt_max) }} <i>m</i></span>
+          <span class="sub">{{ especiais.alt_aviso }}</span>
+        </div>
+        {% elif especiais and especiais.alt_aviso %}
+        <div class="cel cel-full cel-aviso">⚠ {{ especiais.alt_aviso }}</div>
         {% endif %}
         {% if estudo %}
         <div class="cel">
           <span class="k">Afast. laterais e fundos</span>
           <span class="v">Dependem da altura pretendida</span>
+          {% if especiais and especiais.lat_aviso %}<span class="sub">{{ especiais.lat_aviso }}</span>{% endif %}
           <a href="#anexo-interativo" class="botao botao-mini botao-cel ir-estudo">Calcular no estudo ↓</a>
           {# no celular o estudo não abre: em vez de um botão que leva a um beco, a frase diz onde se faz a conta #}
           <span class="sub txt-cel">No computador, o estudo interativo calcula para a altura que você escolher.</span>
@@ -575,7 +602,7 @@
         <div class="cel cel-full">
           <span class="k">Permeabilidade (TP) e ocupação (TO)</span>
           <span class="v">Não verificado</span>
-          <span class="sub">A camada oficial não informa o valor neste ponto. Confirme na Informação Básica da Prefeitura.</span>
+          <span class="sub">{{ f.tp_motivo or 'A camada oficial não informa o valor neste ponto. Confirme na Informação Básica da Prefeitura.' }}</span>
         </div>
         {% endif %}
       </div>
@@ -590,6 +617,15 @@
         {{ grupo_lei() }}
         <ul>
           <li><b>Coeficientes de aproveitamento e quota de terreno</b> — Lei 11.181/19, Anexo XII, tabela 10, na linha do zoneamento <b>{{ resultado.zoneamento.sigla }}</b>.</li>
+          {% if f.fundo_vale %}
+          <li><b>Conexão de fundo de vale</b> — mapa da Prefeitura (BHMap); Anexo XII, tabelas 10 e 11, até o Plano de Estruturação Ambiental. Prevalece sobre o zoneamento (art. 91).</li>
+          {% endif %}
+          {% if especiais and especiais.alt_max %}
+          <li><b>Altimetria máxima da ADE</b> — Anexo XII, tabela 12.</li>
+          {% endif %}
+          {% if altimetria and altimetria.registro %}
+          <li><b>Altimetria do patrimônio</b> — camada de diretriz de altimetria por lote da Prefeitura (CDPCM-BH), consultada na hora da busca.</li>
+          {% endif %}
           <li><b>Afastamento frontal</b> — Anexo XII, pelo tipo da via{% if resultado.via_mais_proxima %} (aqui: {{ resultado.via_mais_proxima.classificacao|lower }}){% endif %}.</li>
           {% if amd_valor is not none %}
           <li><b>Altura máxima na divisa</b> — Anexo XII, pelo tipo e pela largura da via deste lote.</li>
@@ -839,7 +875,7 @@
 
       {% call fontes() %}
         <p>Testada e área vêm do Cadastro Técnico Municipal — são dado do lote, não estimativa. O desenho usa o contorno do lote no cadastro, que pode diferir de um levantamento topográfico.</p>
-        <p>O estudo interativo é uma versão beta: use como referência preliminar, não como projeto final. Não considera altimetria de ADE, exceções por setor, AMD nem regras de licenciamento.</p>
+        <p>O estudo interativo é uma versão beta: use como referência preliminar, não como projeto final. Não considera altimetria de ADE definida por setor, outras exceções por setor, AMD nem regras de licenciamento.</p>
         {{ grupo_lei() }}
         <ul>
           <li><b>Afastamentos</b> — Lei 11.181/19, Anexo XII: o frontal pelo tipo da via (ou pela exceção da ADE) e os laterais e de fundos pela altura do prédio.</li>
@@ -853,7 +889,7 @@
       <button type="button" class="botao botao-mini botao-3d" data-abre-sol disabled>Sol e sombra</button>
       <button type="button" class="botao botao-mini botao-3d" data-abre-3d disabled>Baixar entorno 3D</button>
       {% if resultado.lote_real %}
-      <a id="baixar-dxf" class="botao botao-mini" href="/consulta/dxf?lat={{ resultado.entrada.lat }}&amp;lon={{ resultado.entrada.lon }}{% if identificacao and identificacao.indice_cadastral %}&amp;indice={{ identificacao.indice_cadastral|urlencode }}{% endif %}" download
+      <a id="baixar-dxf" class="botao botao-mini" href="/consulta/dxf?lat={{ resultado.entrada.lat }}&amp;lon={{ resultado.entrada.lon }}&amp;altura={{ [9, (altimetria.max_m if altimetria and altimetria.max_m else 9), (especiais.alt_max if especiais and especiais.alt_max else 9)]|min }}{% if identificacao and identificacao.indice_cadastral %}&amp;indice={{ identificacao.indice_cadastral|urlencode }}{% endif %}" download
          {% if identificacao and identificacao.indice_cadastral %}data-indice="{{ identificacao.indice_cadastral }}"{% endif %}
          {% if not desenho or desenho.sem_afastamentos %}data-so-contorno="1"{% endif %}>Baixar para CAD (.dxf)</a>
       {% endif %}
@@ -921,7 +957,7 @@
         <li><b>Prefeitura de Belo Horizonte</b> — mapas oficiais de zoneamento, ADEs e seus setores, classificação viária, taxa de permeabilidade, conexão verde, conexão de fundo de vale, centralidade local, recuo de alinhamento, projeto viário prioritário, bairros, proteção cultural e APP. Públicos no BHMap (bhmap.pbh.gov.br); a cópia usada aqui é de <b>julho/2026</b>.</li>
         <li><b>Cadastro Técnico Municipal</b> — o desenho oficial de cada lote e sua área.</li>
         <li><b>Cadastro Imobiliário do IPTU</b> — índice cadastral, endereço, infraestrutura do logradouro e dados da edificação.</li>
-        <li><b>CINDACTA 1 (Aeronáutica)</b> — altura máxima liberada, lida ao vivo no cadastro que a Prefeitura mantém atualizado com as decisões do órgão.</li>
+        <li><b>CINDACTA 1 (Aeronáutica)</b> — altura máxima liberada, consultada no cadastro que a Prefeitura mantém atualizado com as decisões do órgão.</li>
         <li><b>Lei 11.181/19 (Plano Diretor), Anexo XII</b> — coeficientes, quota de terreno, afastamentos e taxas, transcritos do texto oficial.</li>
         <li><b>Mapa do topo</b> — o contorno do lote e dos vizinhos é o do Cadastro Técnico Municipal (acima). As ruas, nomes e construções do fundo são do <b>OpenStreetMap</b>, servidos pelo OpenFreeMap: servem para localizar, não são dado oficial.</li>
         {# escondido até o mapa 3D ligar (mapa-3d.js): sem os prédios, a ficha não fala deles #}
