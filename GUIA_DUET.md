@@ -1,5 +1,8 @@
 # Guia para o Duet (agente na nuvem)
 
+Depois deste guia, leia `CONTEXTO_DUET.md` (decisões, jeito de trabalhar, erros a não repetir, pendências). Antes de
+começar, peça ao dono o documento privado `CONTEXTO_PRIVADO_DUET.md` e tire com ele as dúvidas abertas.
+
 ## Regras
 1. **Nunca dar push na `master`.** O Render publica a `master` sozinho em gabaritoarq.com.br.
 2. Trabalhe em uma branch sua, criada a partir de `redesenho` (ex.: `duet/nome-da-tarefa`), e dê push nela.
