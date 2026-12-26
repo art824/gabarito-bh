@@ -1,0 +1,58 @@
+/* mesma linguagem do painel de sol (.sol-painel) e das chaves de "levar" (.levar-seg); variáveis do style.css */
+.vt-painel{font:400 13px/1.45 var(--sans,"Archivo",system-ui,sans-serif);color:var(--tinta,#14202C);overflow:auto;min-width:0;overscroll-behavior:contain;padding:4px 16px 24px}
+.vt-painel fieldset{border:0;border-bottom:1px solid var(--linha,#D9D1BD);margin:0;padding:12px 0;min-width:0}
+.vt-painel legend{font:600 11px var(--mono,"IBM Plex Mono",monospace);letter-spacing:.08em;text-transform:uppercase;opacity:.7;padding:0;float:left;width:100%;margin-bottom:8px}
+.vt-painel legend+*{clear:both}
+.vt-painel p{margin:0}
+.vt-painel .vt-resposta{font:400 17px/1.35 var(--serif,"Fraunces",Georgia,serif);margin-bottom:8px}
+.vt-painel small{display:block;margin-top:6px;font-size:12px;opacity:.65}
+.vt-painel details{border-bottom:1px solid var(--linha,#D9D1BD);padding:10px 0;font-size:12px}
+.vt-painel summary{cursor:pointer;font:600 11px var(--mono,"IBM Plex Mono",monospace);letter-spacing:.08em;text-transform:uppercase;opacity:.7}
+.vt-painel details p,.vt-painel details ul{margin:8px 0 0}
+.vt-painel ul{padding-left:18px}
+.vt-painel button{font:inherit;color:inherit;background:transparent;cursor:pointer}
+.vt-seg{display:flex;padding-left:1.5px}
+.vt-seg button{flex:1;min-height:34px;padding:5px 4px;margin-left:-1.5px;border:1.5px solid var(--linha,#D9D1BD);color:var(--tinta-2,#3D4A58);transition:background-color .25s,box-shadow .25s,color .25s}
+.vt-seg button:hover{background:var(--papel-vivo,#FBF8F0)}
+.vt-seg button[aria-pressed=true]{color:var(--tinta,#14202C);font-weight:600;box-shadow:inset 0 -3px 0 var(--terra,#B0402C);background:var(--papel-vivo,#FBF8F0)}
+.vt-sel{display:block;width:100%;min-height:34px;margin-top:6px;padding:4px 8px;font:500 13px var(--sans,"Archivo",sans-serif);color:inherit;background:var(--papel,#F2EDE0);border:1.5px solid var(--linha,#D9D1BD);border-radius:0}
+.vt-faixa{display:block;font-weight:500;margin-bottom:4px}
+.vt-faixa span{display:flex;justify-content:space-between;gap:8px}
+.vt-faixa b{font-weight:700}
+.vt-faixa input[type=range]{display:block;width:100%;min-height:28px;margin:0;accent-color:var(--terra,#B0402C);-webkit-appearance:auto;appearance:auto;background:transparent;border:0;padding:0;box-shadow:none}
+.vt-rosa{display:flex;gap:14px;align-items:center}
+.vt-rosa svg{width:112px;flex:none;overflow:visible}
+.vt-rosa path{fill:var(--tinta,#14202C);opacity:.35}
+.vt-rosa path.on{fill:var(--terra,#B0402C);opacity:1}
+.vt-rosa path.vt-toque{opacity:0;cursor:pointer}
+.vt-rosa .vt-anel{fill:none;stroke:var(--linha,#D9D1BD)}
+.vt-rosa text{font:500 9px var(--mono,"IBM Plex Mono",monospace);text-anchor:middle;fill:currentColor}
+.vt-fach{display:grid;grid-template-columns:70px 1fr 36px;gap:8px;align-items:center;width:100%;min-height:34px;border:0;border-left:3px solid transparent;padding:4px 0 4px 6px;text-align:left;transition:border-color .25s,background-color .25s}
+.vt-fach:hover{background:var(--papel-vivo,#FBF8F0)!important}
+.vt-fach[aria-pressed=true]{border-left-color:var(--terra,#B0402C);background:var(--papel-vivo,#FBF8F0)!important}
+.vt-fach>span:last-child{text-align:right;font-weight:600}
+.vt-barra{position:relative;height:8px;background:var(--grid,rgba(20,32,44,.06))}
+.vt-barra i,.vt-barra em{position:absolute;inset:0 auto 0 0;background:var(--tinta,#14202C);opacity:.16;transition:width .3s}
+.vt-barra em{opacity:1}
+.vt-linha{display:grid;grid-template-columns:48px repeat(24,1fr);gap:1px;margin-bottom:1px;font:400 10px var(--mono,"IBM Plex Mono",monospace)}
+.vt-linha i{height:11px;background:var(--tinta,#14202C)}
+.vt-linha.on span{font-weight:700;color:var(--terra,#B0402C)}
+.vt-eixo b{grid-column:span 6;font-weight:400;opacity:.65}
+.vt-painel [data-o=quando]{margin-top:6px}
+.vt-mapa{position:relative;min-height:320px;overflow:hidden;background:var(--papel,#F2EDE0);color:var(--tinta,#14202C);font-family:var(--sans,system-ui,sans-serif)}
+.vt-mapa canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;display:block}
+.vt-mapa canvas:active{cursor:grabbing}
+.vt-rot{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.vt-rot span{position:absolute;left:0;top:0;padding:2px 6px;background:var(--papel,#F2EDE0);border:1px solid var(--terra,#B0402C);font:600 11px var(--mono,ui-monospace,monospace);white-space:nowrap;transition:opacity .25s}
+.vt-selo{position:absolute;left:10px;top:10px;margin:0;max-width:calc(100% - 68px);font-size:12.5px;line-height:1.35;pointer-events:none;text-shadow:0 0 4px var(--papel,#F2EDE0),0 0 8px var(--papel,#F2EDE0)}
+.vt-selo b,.vt-selo span{display:block}
+.vt-selo span{color:var(--grafite,#6B6557);font-size:11.5px}
+.vt-bts{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:4px}
+.vt-mapa button{min-height:36px;min-width:36px;padding:6px 10px;font:600 12px var(--sans,system-ui,sans-serif);border:1px solid var(--tinta,#14202C);background:var(--papel-vivo,#F7F3E8);color:var(--tinta,#14202C);cursor:pointer;transition:background .2s,color .2s}
+.vt-mapa button:hover{background:var(--terra-fundo,#F7E9E4)}
+.vt-mapa button[aria-pressed=true]{background:var(--tinta,#14202C);border-color:var(--tinta,#14202C);color:var(--papel,#F2EDE0)}
+.vt-bts svg{width:18px;height:18px;vertical-align:middle}
+.vt-pe{position:absolute;left:10px;right:10px;bottom:10px;display:flex;justify-content:space-between;align-items:flex-end;gap:8px;flex-wrap:wrap-reverse;pointer-events:none}
+.vt-vistas{display:flex;gap:4px;pointer-events:auto}
+.vt-escala{display:flex;align-items:center;gap:6px;font-size:11px;order:2;color:var(--grafite,#6B6557)}
+.vt-escala i{width:84px;height:8px;background:linear-gradient(90deg,#C2654A,#E8C9A8,#E9E2D0,#8FB0C8,#2C5F8E)}

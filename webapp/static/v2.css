@@ -1,0 +1,214 @@
+/* Rodada de 26/12 */
+.mapa-sol, .sol-cel, [data-abre-sol].botao-3d { display: none !important; }
+.levar-painel.apontado { outline: 3px solid var(--terra); outline-offset: -3px; }
+
+/* ---------- vista lateral ---------- */
+@media screen {
+  html.lado, html.lado body { overflow: hidden; }
+  html.lado footer, html.lado .doacao-cartao, html.lado .consulta-topo > .modos, html.lado .consulta-topo > .caixa-busca, html.lado .consulta-topo > .erro { display: none !important; }
+  html.lado .ficha { position: fixed !important; z-index: 40; left: 0; top: var(--nav-h, 74px); bottom: 0; width: 420px; max-width: none; margin: 0 !important; height: auto !important; overflow-y: auto; overscroll-behavior: contain; border-width: 0 2px 0 0; box-shadow: none; }
+  html.lado #mapa-lote { position: fixed !important; z-index: 39; left: 420px; right: 0; top: var(--nav-h, 74px); bottom: 0; width: auto !important; height: auto !important; margin: 0 !important; }
+  html.lado #mapa-lote::after { display: none; }
+  html.lado .ficha .aba-proximo, html.lado .ficha-rodape, html.lado .ficha > .geocodificado, html.lado .ficha > .carimbo { display: none !important; }
+  /* na coluna, as abas são só o ícone; o nome aparece ao passar o mouse */
+  html.lado .ficha > .abas { top: 0; }
+  html.lado .abas button { display: block; position: relative; padding: 12px 4px; }
+  html.lado .abas .aba-ico { margin: 0 auto !important; width: 22px !important; height: 22px !important; display: block !important; }
+  html.lado .abas small { display: none !important; }
+  html.lado .abas b { position: absolute; left: 50%; top: calc(100% + 4px); transform: translateX(-50%); white-space: nowrap; background: var(--tinta); color: var(--papel); font-size: 12px; padding: 4px 9px; opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 50; }
+  html.lado .abas button:hover b, html.lado .abas button:focus-visible b { opacity: 1; }
+}
+/* ---------- estudo embutido ---------- */
+.sol-lado { position: absolute; inset: 0; z-index: 20; display: none; }
+.no-estudo .sol-lado { display: block; animation: aba-surge .5s ease; }
+.sol-embutido, .sol-embutido .sol-corpo, .sol-embutido .sol-palco { position: absolute; inset: 0; display: block; }
+.sol-embutido { opacity: 0; transition: opacity .4s; } .sol-embutido.aberto { opacity: 1; }
+.ficha .sol-painel { border: 0; overflow: visible; padding: 4px 18px 18px; }
+.estudo-tipos { display: grid; grid-template-columns: 1fr 1fr; margin: 14px 18px 4px; border: 2px solid var(--tinta); }
+.estudo-tipos button { min-height: 40px; border: 0; background: transparent; color: var(--tinta); font: 700 14px var(--sans); cursor: pointer; }
+.estudo-tipos button[aria-pressed="true"] { background: var(--tinta); color: var(--papel); }
+.estudo-tipos button:disabled { opacity: .5; cursor: default; }
+.estudo-ir-baixar { margin: 0 18px 18px; }
+.ficha > .aba-estudar .estudo-acoes { display: none; }
+.sol-arco { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: hidden; }
+.sol-arco path { fill: none; stroke: #14202C; }
+.sol-arco .anel { stroke-opacity: .3; } .sol-arco .outro { stroke-opacity: .35; stroke-dasharray: 4 5; } .sol-arco .dia { stroke: #B0402C; stroke-width: 2.4; }
+.sol-arco text { font: 700 13px var(--sans); fill: #14202C; text-anchor: middle; dominant-baseline: middle; paint-order: stroke; stroke: #F4F0E6; stroke-width: 4px; }
+.sol-arco .astro { fill: #F0A828; stroke: #14202C; stroke-width: 1.5; }
+/* zoom e norte com a cara dos botões do mapa da ficha (MapLibre) */
+.sol-mapa-bts { position: absolute; right: 12px; top: 132px; display: flex; flex-direction: column; background: #fff; border-radius: 4px; box-shadow: 0 0 0 2px rgba(0,0,0,.1); overflow: hidden; }
+.sol-mapa-bts button { width: 30px; height: 30px; padding: 0; border: 0; background: #fff; color: #333; font: 700 18px/1 var(--sans); cursor: pointer; display: grid; place-items: center; }
+.sol-mapa-bts button + button { border-top: 1px solid #ddd; }
+.sol-mapa-bts button:hover { background: #f2f2f2; }
+.sol-mapa-bts svg { width: 20px; height: 20px; }
+:root[data-tema="escuro"] .sol-mapa-bts, :root[data-tema="escuro"] .sol-mapa-bts button { background: #1C1C1C; color: #eee; }
+@media (max-width: 899px) { .no-estudo #mapa-lote { height: 58vh !important; opacity: 1; } .sol-mapa-bts { top: 100px; } }
+/* melhora 1: o arco no céu substitui a carta redonda; os botões sobem para o canto */
+.sol-embutido .sol-carta { display: none; }
+.sol-embutido .sol-mapa-bts { top: 12px; }
+.sol-embutido .sol-sobre { max-width: calc(100% - 70px); }
+html.lado .sol-painel fieldset { padding: 10px 0; }
+/* melhora 2 (celular): a busca sai de cima do desenho, como nas outras abas */
+@media (max-width: 899px) { .no-estudo .consulta-topo > .modos, .no-estudo .consulta-topo > .caixa-busca { visibility: hidden; } .no-estudo #mapa-lote { margin-bottom: 0 !important; } .no-estudo #mapa-lote::after { display: none; } }
+
+/* ---------- Baixar: tudo aberto, 3D primeiro ---------- */
+.levar.tudo-aberto .levar-itens { display: none; }
+.levar.tudo-aberto .levar-paineis { display: flex; flex-direction: column; gap: 14px; height: auto !important; }
+.ficha .levar.tudo-aberto .levar-painel { display: flex !important; flex-direction: column; gap: 10px; border: 1.5px solid var(--linha); padding: 16px; opacity: 1; visibility: visible; position: static; }
+.ficha .levar.tudo-aberto .levar-painel.ativo { border-color: var(--tinta); }
+.ficha .levar.tudo-aberto .levar-painel h3, .ficha .levar.tudo-aberto .levar-painel > p { display: block !important; margin: 0; }
+.levar.tudo-aberto [data-painel="entorno"] { order: 1; } .levar.tudo-aberto [data-painel="dxf"] { order: 2; } .levar.tudo-aberto [data-painel="sol"] { order: 3; } .levar.tudo-aberto [data-painel="link"] { order: 4; }
+.sombra-opcoes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.sombra-opcoes button { text-align: left; border: 1.5px solid var(--tinta); background: transparent; color: var(--tinta); padding: 9px 11px; cursor: pointer; font-family: var(--sans); transition: background .2s; }
+.sombra-opcoes button:hover { background: rgba(176,64,44,.1); }
+.sombra-opcoes b { display: block; font-size: 14px; } .sombra-opcoes span { display: block; font-size: 11.5px; opacity: .75; }
+.sol-btn.apontado { outline: 3px solid var(--terra); outline-offset: 2px; }
+/* os itens "inativos" do seletor antigo ficavam sem altura */
+.ficha .levar.tudo-aberto .levar-painel { height: auto !important; overflow: visible !important; padding: 16px !important; align-items: stretch; }
+.ficha .levar.tudo-aberto .levar-paineis { overflow: visible; }
+.ficha .levar.tudo-aberto .levar-painel > * { order: 0; }
+.ficha .levar.tudo-aberto .levar-acao { width: 100%; min-width: 0; }
+html.lado .ficha .levar.tudo-aberto { margin: 14px 16px 24px; }
+html.lado .levar.tudo-aberto .levar-escolhas { flex-direction: column; }
+html.lado #mapa-lote { --faixa-t: 0px !important; --faixa-b: 0px !important; --borda-d: 12px !important; --borda-e: 12px !important; }
+.ficha .estudo-ir-baixar { width: calc(100% - 36px); margin: 0 18px 18px; }
+
+/* ---------- Mercado: ficha que rola ---------- */
+.ficha .mk { height: auto; }
+.ficha .mk-corpo, .ficha .mk-pe { display: none; }
+.ficha .mk-tipos::before { content: "Cor do mapa"; grid-column: 1 / -1; font: 600 11px var(--mono); text-transform: uppercase; letter-spacing: .08em; color: var(--tinta-2); padding: 10px 0 4px; }
+.mkf-topo { padding: 20px 22px 0; }
+.mkf-topo h2 { margin: 0 0 4px; font-family: var(--serif); font-size: 28px; }
+.mkf-topo p, .mkf-como p { margin: 0 0 8px; font-size: 13px; line-height: 1.55; color: var(--tinta-2); }
+.mkf-como h3 { margin: 0 0 10px; font-size: 18px; }
+.mkf-sub { margin: 18px 0 8px; font: 600 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--tinta-2); }
+.mkf-barras { list-style: none; margin: 0; padding: 0; }
+.mkf-barras li { display: grid; grid-template-columns: minmax(90px, 26%) 1fr minmax(96px, auto); align-items: center; gap: 10px; padding: 4px 0; font-size: 13px; }
+.mkf-barras i { display: block; height: 12px; background: var(--grafite); opacity: .5; }
+.mkf-barras .forte i { background: var(--terra); opacity: 1; }
+.mkf-barras b { font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; font-size: 12.5px; }
+.mkf-barras li > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 560px) { .mkf-topo { padding: 16px 16px 0; } .mkf-barras li { grid-template-columns: 92px 1fr auto; gap: 7px; } }
+/* sai a regra de "uma tela só" do Mercado: o rodapé e o apoio voltam */
+@media screen { body:has(.ficha[data-aba="mercado"]) footer { display: revert !important; } .ficha[data-aba="mercado"] { margin-bottom: 24px; } }
+
+/* pedido de 26/12: a ficha ao lado é um cartão solto, e o mapa se desmancha no papel por trás dela, como na aba da lei */
+@media screen and (min-width: 900px) {
+  html.lado .ficha { left: 24px; top: calc(var(--nav-h, 74px) + 22px); bottom: 22px; width: 400px; border: 2px solid var(--tinta); box-shadow: 0 18px 46px rgba(0,0,0,.16); }
+  html.lado #mapa-lote { left: 300px; }
+  html.lado #mapa-lote::after { display: block; content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 25; opacity: 1; height: auto; width: auto;
+    background: linear-gradient(90deg, var(--papel) 0, var(--papel) 40px, transparent 260px), linear-gradient(0deg, var(--papel) 0, transparent 70px), linear-gradient(180deg, var(--papel) 0, transparent 50px); }
+  html.lado body::before { content: ""; position: fixed; inset: var(--nav-h, 74px) 0 0 0; background: var(--papel); z-index: 38; }
+  html.lado .mapa-credito, html.lado .sol-mapa-bts, html.lado .sol-vistas, html.lado .sol-sobre, html.lado .maplibregl-control-container, html.lado .e3d-vistas { z-index: 30 !important; }
+  html.lado .sol-vistas { left: 180px; bottom: 16px; }
+  html.lado .sol-sobre { left: 180px; top: 14px; }
+  html.lado .sol-embutido .sol-mapa-bts { top: 14px; right: 16px; }
+}
+.mkf-nota { margin: 6px 0 0; font-size: 12.5px; color: var(--tinta-2); }
+@media screen and (min-width: 900px) { html.lado .sol-lado { z-index: auto; animation: none; } html.lado .sol-vistas, html.lado .sol-sobre, html.lado .sol-mapa-bts, html.lado .sol-legenda, html.lado .sol-carregando { z-index: 30 !important; } html.lado .sol-legenda { bottom: 60px; right: 16px; } }
+
+/* ---------- vento ---------- */
+.estudo-painel.so-vento > .sol-painel, .estudo-painel.so-vento > .estudo-ir-baixar { display: none; }
+.estudo-painel:not(.so-vento) > .vento-painel { display: none; }
+.vento-painel { padding: 8px 18px 20px; }
+.vento-lado { position: absolute; inset: 0; z-index: 22; background: var(--papel); display: none; }
+.no-estudo .mapa-lote.com-vento .vento-lado { display: block; animation: aba-surge .4s ease; }
+.mapa-lote.com-vento .sol-lado { visibility: hidden; }
+.vento-lado.vt-mapa { position: absolute; }
+@media screen and (min-width: 900px) { html.lado .vento-lado { z-index: auto; } }
+/* os botões do mapa da lei não entram por cima do estudo */
+html.lado #mapa-lote > button, html.lado #mapa-lote > a, .no-estudo #mapa-lote > button, .no-estudo #mapa-lote > a { display: none !important; }
+@media screen and (min-width: 900px) { html.lado .vento-lado { left: 40px; } }
+
+/* troca entre as duas formas da ficha */
+.ficha, .consulta-topo > .modos, .consulta-topo > .caixa-busca { transition: opacity .45s ease, translate .55s cubic-bezier(.2,.7,.2,1); }
+#mapa-lote { transition: opacity .45s ease; }
+html.apagando .ficha { opacity: 0 !important; translate: 0 14px; transition-duration: .24s; }
+html.apagando #mapa-lote { opacity: 0 !important; transition-duration: .24s; }
+html.apagando.lado .ficha { translate: -18px 0; }
+
+/* Estudos: por baixo não sobra nada do desenho antigo */
+.no-estudo #mapa-lote > .e3d, .no-estudo #mapa-lote > .palco, .no-estudo #mapa-lote > .palco-aviso { display: none !important; }
+
+/* Sol | Vento com o mesmo desenho das escolhas da ficha: texto e traço embaixo */
+.estudo-tipos { border: 0; border-bottom: 2px solid var(--tinta); margin: 6px 18px 0; }
+.estudo-tipos button { min-height: 46px; font-family: var(--serif); font-size: 18px; color: var(--tinta-2); box-shadow: inset 0 -4px 0 transparent; transition: color .25s, box-shadow .25s, background-color .25s; }
+.estudo-tipos button[aria-pressed="true"] { background: var(--papel-vivo); color: var(--tinta); box-shadow: inset 0 -4px 0 var(--terra); }
+
+/* Mercado: mapa como o da lei e a ficha logo abaixo */
+.ficha .mk-tipos { margin: 0; }
+.ficha .mk-tipos::before { display: none; }
+.ficha .mk { padding: 0 22px; }
+.mkf-resumo { margin: 14px 0 0; }
+.mapa-lote.com-mercado .mk-legenda { top: auto; bottom: calc(var(--faixa-b, 0px) + 22px); }
+.mapa-lote.com-mercado .mk-camera { top: auto; bottom: calc(var(--faixa-b, 0px) + 22px); }
+
+/* "i" de origem ao lado dos títulos */
+.porque { display: inline-grid; place-items: center; width: 17px; height: 17px; margin-left: 7px; padding: 0; vertical-align: middle;
+  border: 1px solid var(--tinta); border-radius: 50%; background: transparent; color: var(--tinta); cursor: pointer;
+  font: italic 600 11px/1 var(--serif); position: relative; }
+.porque::after { content: ""; position: absolute; inset: -9px; }
+.porque[aria-expanded="true"] { background: var(--tinta); color: var(--papel); }
+.porque-caixa { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows .25s ease, visibility .25s; flex-basis: 100%; }
+.porque-caixa > div { overflow: hidden; min-height: 0; }
+.porque-caixa p { margin: 6px 0 8px; padding: 8px 10px; border-left: 2px solid var(--terra); font-size: 12.5px; line-height: 1.45; color: var(--tinta); text-align: left; }
+.porque-caixa.aberta { grid-template-rows: 1fr; visibility: visible; }
+.aba-estudar .maplibregl-ctrl-top-right, html.no-estudo #mapa-lote .maplibregl-ctrl-top-right { display: none; }
+
+
+@media (max-width: 899px) { .mkf-resumo > .cel:last-child:nth-child(odd) { grid-column: 1 / -1; } }
+
+/* carta solar */
+.ct select { width: 100%; font: 13px var(--sans); padding: 7px 8px; border: 1px solid var(--tinta); background: var(--papel); color: var(--tinta); margin-bottom: 6px; }
+.ct-svg { display: block; width: 100%; height: auto; margin: 6px 0 2px; font-family: var(--sans); }
+.ct-ceu { fill: none; stroke: var(--tinta); stroke-width: 1.2; }
+.ct-anel { fill: none; stroke: var(--tinta); stroke-width: .5; opacity: .25; }
+.ct-masc path { fill: var(--tinta); }
+.ct-masc { opacity: .28; }
+.ct-atras { fill: var(--tinta); opacity: .12; }
+.ct-curva { fill: none; stroke: var(--terra); stroke-width: 1.3; }
+.ct-hora { fill: none; stroke: var(--tinta); stroke-width: .6; opacity: .55; }
+.ct-grau, .ct-h, .ct-data { fill: var(--tinta); font-size: 9px; }
+.ct-grau { opacity: .55; }
+.ct-h { text-anchor: middle; }
+.ct-data { font-weight: 600; }
+.ct-rumo { fill: var(--tinta); font-size: 12px; font-weight: 700; text-anchor: middle; }
+.ct-sol { fill: #E8A91E; stroke: var(--tinta); stroke-width: 1; }
+.ct-horas p { margin: 8px 0 4px; font-size: 12px; }
+.ct-horas dl { display: grid; grid-template-columns: repeat(3, 1fr); margin: 0 0 8px; border: 1px solid var(--tinta); }
+.ct-horas dl div { padding: 6px 8px; }
+.ct-horas dl div + div { border-left: 1px solid var(--tinta); }
+.ct-horas dt { font-size: 11px; }
+.ct-horas dd { margin: 0; font: 600 18px var(--serif); }
+.ct-svg { cursor: zoom-in; }
+.ct-svg.ct-grande { position: fixed; z-index: 1000; inset: 0; margin: auto; width: min(92vw, 76vh); height: min(92vw, 76vh); top: 60px; background: var(--papel); border: 1px solid var(--tinta); box-shadow: 0 0 0 100vmax rgba(20, 32, 44, .55); cursor: zoom-out; }
+
+@media screen and (min-width: 900px) { html.lado .vento-lado .vt-selo, html.lado .vento-lado .vt-pe { left: 100px; } html.lado .vento-lado .vt-selo { top: 16px; } html.lado .vento-lado .vt-pe { bottom: 26px; } }
+.no-estudo .vento-lado .vt-selo { z-index: 3; padding: 6px 9px; background: var(--papel); border: 1px solid var(--tinta); }
+@media (max-width: 899px) { .vento-lado .vt-pe { bottom: 48px; } }
+
+/* carta solar em cores (sem verde): azul = junho, laranja = março e setembro, vermelho = dezembro */
+.ct-ceu { fill: #FBE7B5; }
+:root[data-tema="escuro"] .ct-ceu { fill: #3B3524; }
+.ct-masc { opacity: .5; }
+.ct-masc path { fill: #5A6C8F; }
+.ct-atras { fill: #5A6C8F; opacity: .3; }
+.ct-curva { stroke: #B9772E; stroke-width: .7; opacity: .7; }
+.ct-luz, .ct-tapado { fill: none; stroke-linecap: round; }
+.ct-luz { stroke-width: 3.4; }
+.ct-tapado { stroke-width: 1.6; stroke-dasharray: 2 4; }
+.ct-inverno { --cc: #2563A8; } .ct-meio { --cc: #DD7A12; } .ct-verao { --cc: #C4321F; }
+.ct-luz, .ct-tapado { stroke: var(--cc); }
+.ct-horas dl div { border-top: 4px solid var(--cc); }
+.ct-horas dd { color: var(--cc); }
+.ct-sol { fill: #FFC21A; stroke-width: 1.5; }
+
+/* botão do arquivo escolhido na aba Baixar: sempre à vista no estudo */
+.estudo-painel .baixar-fixo { position: sticky; bottom: 0; z-index: 5; width: 100%; margin: 8px 0 0; padding: 14px; font-weight: 700; box-shadow: 0 -6px 14px rgba(20, 32, 44, .18); }
+
+/* "Tela cheia" encostada nos botões de baixo, sem o vão do botão de sol que saiu */
+@media (min-width: 900px) { .mapa-lote.com-exportar:not(.cheio) .mapa-tela-cheia, .mapa-lote.mapa-3d.com-exportar:not(.cheio) .mapa-tela-cheia { bottom: calc(var(--faixa-b, 98px) + 14px + 96px); } }
+
+/* o que NÃO é da Aeronáutica: em vermelho, embaixo do número dela */
+.cel.cel-outro, .cel.cel-outro b { color: #A8301C; }
+:root[data-tema="escuro"] .cel.cel-outro, :root[data-tema="escuro"] .cel.cel-outro b { color: #FF8F7A; }

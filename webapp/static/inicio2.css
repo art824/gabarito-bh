@@ -1,0 +1,35 @@
+/* um banner de baixar só */
+#baixar-cad .card3d { margin-top: 0; }
+.est2, .exp2 { display: grid; grid-template-columns: 1.1fr 1fr; gap: 48px; align-items: center; }
+.est2-lista { list-style: none; padding: 0; margin: 14px 0 0; display: flex; gap: 22px; font-size: 14px; }
+.est2-sol { width: 100%; max-width: 480px; justify-self: center; }
+.est2-sol .arco { fill: none; stroke: var(--terra); stroke-width: 2; stroke-dasharray: 4 5; }
+.est2-sol .predio { fill: var(--terra); }
+.est2-sol .sombra { fill: currentColor; opacity: .3; }
+.est2-sol .chao { stroke: currentColor; stroke-width: 2.5; }
+.est2-sol .sol { fill: #F0A828; stroke: currentColor; stroke-width: 1.5; }
+.exp2-perguntas { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
+.exp2-perguntas a { border: 1.5px solid currentColor; color: inherit; text-decoration: none; padding: 10px 16px; font-size: 14px; font-weight: 600; transition: background .2s; }
+.exp2-perguntas a:hover { background: var(--terra); border-color: var(--terra); }
+.exp2-mapa { display: flex; flex-direction: column; align-items: center; gap: 8px; color: inherit; text-decoration: none; }
+.exp2-mapa svg { width: 100%; max-width: 420px; aspect-ratio: 400 / 460; }
+.exp2-mapa path { fill: rgba(224, 141, 116, .16); stroke: #E08D74; stroke-width: 1.4; transition: fill .25s; }
+.exp2-mapa path:hover { fill: #B0402C; }
+.exp2-mapa span { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; opacity: .7; }
+@media (max-width: 860px) { .est2, .exp2 { grid-template-columns: 1fr; gap: 26px; } }
+
+video.laco { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; }
+.quadro { margin: 0; border: 1.5px solid rgba(128,128,128,.35); }
+.quadro video.laco { aspect-ratio: 4 / 3; }
+.quadro figcaption { font-size: 11px; padding: 8px 10px; opacity: .7; }
+.est2-inv > figure { order: -1; }
+@media (max-width: 860px) { .est2-inv > figure { order: 0; } }
+
+/* antes e depois: achatado, uma linha por passo */
+#antes-depois { padding-top: 48px; padding-bottom: 40px; }
+#antes-depois .versus { margin-top: 20px; }
+#antes-depois .versus-lista li { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 10px; padding-top: 5px; padding-bottom: 5px; margin: 0; min-height: 0; }
+#antes-depois .versus-lista li span { font-size: 12px; margin: 0; }
+#antes-depois .versus-titulo { margin-bottom: 6px; }
+#antes-depois .versus-uno { min-height: 0; padding-top: 16px; padding-bottom: 16px; }
+#antes-depois .prova-cta { margin-top: 18px; }

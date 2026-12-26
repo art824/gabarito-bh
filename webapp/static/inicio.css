@@ -1,0 +1,135 @@
+/* Primeira tela: a peça única da busca (abas + campo + jeito de buscar), usada na home e na consulta vazia,
+   e a composição da home que cabe numa tela sem rolar. */
+
+/* ---------- a peça ---------- */
+.peca { max-width: 540px; }
+.peca-abas { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+/* abas de fichário: a escolhida é da mesma cor da caixa e não tem linha embaixo, então caixa e aba são uma coisa só */
+.peca-abas button {
+  display: flex; align-items: center; justify-content: center; gap: 10px; min-width: 0; min-height: 52px; padding: 7px 6px;
+  font-family: var(--sans); text-align: left; cursor: pointer; color: var(--tinta-2);
+  position: relative; background: var(--papel); background: color-mix(in srgb, var(--papel) 80%, var(--linha)); border: 0; border-top: 2px solid var(--tinta); border-right: 2px solid var(--tinta);
+  box-shadow: inset 0 0 0 0 var(--terra);
+  transition: background-color .25s ease, color .25s ease, box-shadow .25s ease;
+}
+/* a linha que separa a aba da caixa é um risco próprio: na escolhida ela some sem deixar quina chanfrada */
+.peca-abas button::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--tinta); transition: opacity .25s ease; }
+.peca-abas button[aria-checked="true"]::after { opacity: 0; }
+.peca-abas button:first-child { border-left: 2px solid var(--tinta); }
+.peca-abas button[aria-checked="true"] { background: var(--papel-vivo); color: var(--tinta); box-shadow: inset 0 4px 0 0 var(--terra); }
+@media (hover: hover) { .peca-abas button[aria-checked="false"]:hover { color: var(--tinta); background: var(--papel-vivo); } }
+.peca-abas button:focus-visible { outline: 3px solid var(--terra); outline-offset: -7px; }
+.peca-abas .aba-ico { width: 20px; height: 20px; margin: 0; flex-shrink: 0; }
+.peca-abas button[aria-checked="true"] .aba-ico { stroke: var(--terra); }
+.peca-abas b { display: block; font-size: 15.5px; font-weight: 700; line-height: 1.2; white-space: nowrap; }
+.peca-abas small { display: block; font-size: 11.5px; line-height: 1.3; color: var(--tinta-2); white-space: nowrap; }
+
+.peca-frases, .peca-corpo { background: var(--papel-vivo); border-left: 2px solid var(--tinta); border-right: 2px solid var(--tinta); }
+.peca-frases { display: grid; padding: 11px 14px 9px; }
+.peca-frases p { grid-area: 1 / 1; margin: 0; font-size: 13px; line-height: 1.45; color: var(--tinta-2); opacity: 0; visibility: hidden; transition: opacity .3s ease, visibility 0s .3s; }
+.peca-frases p.ativa { opacity: 1; visibility: visible; transition: opacity .3s ease; }
+.peca-corpo { padding: 0 14px 7px; border-bottom: 2px solid var(--tinta); display: flex; flex-direction: column; }
+
+.peca .busca-hero { max-width: none; }
+.peca input[type="text"] { min-width: 0; }
+.peca .botao { min-width: 134px; }
+.peca input[type="text"]:focus-visible { outline: 3px solid var(--terra); outline-offset: -5px; }
+
+/* endereço x índice: um jeito de buscar, não mais uma fileira de abas */
+.peca .hero-modos, .peca .modos { order: 2; display: flex; align-items: center; flex-wrap: wrap; column-gap: 16px; margin: 4px 0 0; overflow: visible; }
+.peca-por { font-size: 12px; color: var(--tinta-2); }
+.peca .hero-modos .hm, .peca .modos .modo {
+  min-height: 32px; padding: 4px 0 2px; background: none; border: 0; border-bottom: 2px solid transparent; box-shadow: none; cursor: pointer;
+  font-family: var(--sans); font-size: 12.5px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--tinta-2);
+  transition: border-color .25s ease, color .25s ease;
+}
+.peca .hero-modos .hm.ativo, .peca .modos .modo.ativo { background: none; border-bottom-color: var(--terra); color: var(--tinta); font-weight: 700; }
+@media (hover: hover) { .peca .hero-modos .hm:not(.ativo):hover, .peca .modos .modo:not(.ativo):hover { background: none; color: var(--tinta); } }
+
+@media (max-width: 640px) {
+  .peca-abas button { min-height: 48px; text-align: center; padding: 6px 2px 5px; }
+  .peca-abas .aba-ico { display: none; }
+  .peca-abas small { font-size: 11px; }
+  @media (max-width: 360px) { .peca-abas small { font-size: 9px; letter-spacing: -.01em; } }
+  .peca-frases { padding: 9px 12px 8px; }
+  .peca-frases p { font-size: 12.5px; }
+  .peca-corpo { padding: 0 10px 5px; }
+  .peca .busca-hero input[type="text"], .peca .caixa-busca input[type="text"] { padding: 12px 12px; }
+  .peca .botao { padding-top: 12px; padding-bottom: 12px; }
+}
+
+/* escuro: as linhas seguem a borda de controle do tema */
+@media screen {
+  :root[data-tema="escuro"] .peca-abas button, :root[data-tema="escuro"] .peca-abas button:first-child,
+  :root[data-tema="escuro"] .peca-frases, :root[data-tema="escuro"] .peca-corpo { border-color: var(--borda-controle); }
+  :root[data-tema="escuro"] .peca-abas button::after { background: var(--borda-controle); }
+  :root[data-tema="escuro"] .peca .hero-modos .hm, :root[data-tema="escuro"] .peca .modos .modo { border-color: transparent; }
+  :root[data-tema="escuro"] .peca .hero-modos .hm.ativo, :root[data-tema="escuro"] .peca .modos .modo.ativo { border-bottom-color: var(--terra); }
+  :root[data-tema="escuro"] .hero .confianca-card, :root[data-tema="escuro"] .hero .confianca-logos { border-color: var(--borda-suave); }
+}
+
+/* ---------- consulta vazia ---------- */
+.consulta-topo:not(.com-ficha) .peca { max-width: 640px; margin-top: 18px; }
+.consulta-topo:not(.com-ficha) { padding-top: 8px; }
+@media (max-width: 640px) { .consulta-topo:not(.com-ficha) { padding-top: 18px; } .consulta-topo:not(.com-ficha) > h1 { margin: 0 0 4px; font-size: 30px; } .consulta-topo:not(.com-ficha) > p { margin: 0; font-size: 14px; line-height: 1.45; } .consulta-topo:not(.com-ficha) .peca { margin-top: 14px; } }
+.peca .caixa-busca { border: 0; padding: 0; box-shadow: none; background: none; }
+.peca .dica { margin-bottom: 4px; }
+
+/* ---------- home: a primeira dobra ---------- */
+.hero { --nav-alt: 74px; padding: 0; }
+.hero .hero-dobra {
+  min-height: calc(100vh - var(--nav-alt)); min-height: calc(100svh - var(--nav-alt));
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); grid-template-areas: "texto mapa";
+  column-gap: 56px; row-gap: clamp(20px, 4vh, 44px); align-items: center; align-content: center; padding-top: 20px; padding-bottom: 20px;
+}
+.hero-texto { grid-area: texto; min-width: 0; }
+.hero .prancha-hero { grid-area: mapa; }
+.hero .prova-abaixo { padding-top: 4px; padding-bottom: 28px; }
+.hero .hero-confianca { margin: 0; padding: 0; max-width: none; width: 100%; }
+.hero h1 { font-size: clamp(48px, min(6.2vw, 10.5vh), 80px); margin-bottom: 10px; }
+.hero .subtitulo { font-size: clamp(18px, 1.6vw, 22px); line-height: 1.4; margin-bottom: 10px; }
+.hero .apoio { line-height: 1.5; margin-bottom: 18px; }
+.hero-cidade { margin: 12px 0 0; font-size: 14px; color: var(--tinta-2); }
+.hero-cidade a { color: var(--tinta); font-weight: 600; text-decoration: underline; text-decoration-color: var(--terra); text-underline-offset: 4px; }
+@media (hover: hover) { .hero-cidade a:hover { color: var(--terra); } }
+@media (min-width: 901px) {
+  .hero .prancha-hero svg { max-height: min(560px, max(260px, calc(100svh - 300px))); }
+  .hero .confianca-corpo { padding: 10px 22px; gap: 2px; }
+  .hero .confianca-texto, .hero .confianca-link { font-size: 14px; line-height: 1.45; }
+  .hero .confianca-logos { padding-top: 8px; padding-bottom: 8px; }
+  .hero .confianca-logo img { height: 34px; }
+  .hero .confianca-logo:last-child img { height: 22px; }
+}
+/* notebook baixo: o parágrafo longo sai (as frases das abas dizem o mesmo) */
+@media (min-width: 901px) and (max-height: 700px) { .hero .apoio { display: none; } .hero .subtitulo { margin-bottom: 18px; } }
+
+/* uma coluna: texto + busca + prova na primeira tela; o mapa começa abaixo da dobra */
+@media (max-width: 900px) {
+  .hero { --nav-alt: 74px; --prova-alt: 112px; }
+  .hero .hero-dobra { display: flex; flex-direction: column; align-items: stretch; min-height: 0; row-gap: 0; padding-top: 0; padding-bottom: 0; }
+  .hero-texto {
+    order: 1; display: flex; flex-direction: column; justify-content: center; width: 100%; max-width: 540px; margin: 0 auto; padding: 14px 0 10px;
+    min-height: calc(100vh - var(--nav-alt)); min-height: calc(100svh - var(--nav-alt));
+  }
+  .hero .prancha-hero { order: 3; margin: 24px 0 48px; justify-self: stretch; }
+  .hero h1 { font-size: clamp(46px, 8vh, 60px); margin-bottom: 8px; }
+  .hero .subtitulo { font-size: 16px; margin-bottom: 14px; max-width: none; }
+  .hero .apoio { display: none; }
+  .hero-cidade { font-size: 13.5px; margin-top: 10px; }
+  .hero .confianca-card { flex-direction: column; height: var(--prova-alt); overflow: hidden; }
+  .hero .confianca-corpo { display: block; flex: 1; align-content: center; padding: 6px 12px; font-size: 12px; line-height: 1.4; }
+  .hero .confianca-texto, .hero .confianca-link { font-size: 12px; line-height: 1.4; max-width: none; }
+  .hero .confianca-link { white-space: nowrap; }
+  .hero .confianca-logos { flex: none; border-left: 0; border-top: 2px solid var(--tinta); justify-content: space-between; padding: 5px 12px; gap: 14px; }
+  .hero .confianca-logo img { height: 26px; }
+  .hero .confianca-logo:last-child img { height: 17px; }
+}
+.hero-cidade .tag-nova { margin-left: 4px; font-size: 11px; font-weight: 500; color: var(--terra); white-space: nowrap; }
+/* celular baixo: tudo da primeira tela continua cabendo */
+@media (max-width: 900px) and (max-height: 700px) { .hero h1 { font-size: 40px; } .hero .subtitulo { font-size: 15px; margin-bottom: 10px; } .hero-texto { padding: 8px 0 6px; } .peca-frases { display: none; } .peca-corpo { padding-top: 10px; } .hero-cidade { margin-top: 6px; } }
+/* escuro: o logo do Campus Mobile é escuro e sumia no fundo; os logos ficam sobre papel claro */
+@media screen { :root[data-tema="escuro"] .hero .confianca-logos { background: #F4F1E8; } }
+/* fora da grade da primeira tela o cartao precisa pedir a largura toda */
+.hero .prova-abaixo .confianca-card { display: flex; width: 100%; max-width: none; }
+.hero .prova-abaixo .confianca-corpo { flex: 1; }
+.hero .container.prova-abaixo { display: block; }

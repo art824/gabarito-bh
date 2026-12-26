@@ -1,0 +1,74 @@
+/* O palco: em Estudar e Levar o mapa do topo cresce e vira o desenho em que se mexe (palco.js).
+   Na aba "A lei" nada daqui vale: o mapa é o de sempre. */
+/* a altura só anima durante a passagem (palco-anima): mapa.js mede o bloco limpando altura e margem, e uma transição sempre
+   ligada fazia ele ler um valor no meio do caminho */
+.mapa-lote.palco-anima { transition: opacity .5s ease, height .9s cubic-bezier(.45,.05,.25,1), --veu-cima 1.6s ease, --veu-baixo 1.6s ease, --veu-lado 1.6s ease; }
+/* !important: mapa.js deixa a altura escrita no elemento. A margem de baixo não muda: a ficha continua por cima do pé do desenho,
+   como está por cima do pé do mapa, e o topo continua colado na barra */
+.mapa-lote.com-palco { height: var(--palco-h, 70vh) !important; opacity: 1; }
+.mapa-lote.palco-vai > :not(.palco):not(.palco-aviso):not(.e3d):not(.maplibregl-canvas-container):not(.mapa-credito) { opacity: 0 !important; visibility: hidden; transition: opacity .35s ease, visibility 0s .35s; }
+.mapa-lote.palco-volta > :not(.palco):not(.palco-aviso):not(.e3d):not(.maplibregl-canvas-container):not(.mapa-placeholder):not(.mapa-dica) { animation: palco-volta .5s ease; }
+@keyframes palco-volta { from { opacity: 0; } }
+/* o mapa continua vivo por baixo: aqui só entram os controles e, na aba Levar, o cartão do link */
+.palco { position: absolute; inset: 0; z-index: 6; overflow: hidden; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity .4s ease, visibility 0s .4s; }
+.mapa-lote .palco.visivel { opacity: 1; visibility: visible; transition: opacity .6s ease, visibility 0s; }
+.palco-previa, .palco-aviso { position: absolute; inset: 0; transition: opacity .45s ease, visibility 0s; }
+.palco-previa { display: flex; align-items: center; justify-content: center; padding: 20px 20px calc(var(--faixa-b, 0px) + 20px); overflow: auto; pointer-events: auto; background: color-mix(in srgb, var(--papel) 58%, transparent); }
+.palco .fora, .palco-aviso.fora { opacity: 0; visibility: hidden; transition: opacity .35s ease, visibility 0s .35s; pointer-events: none; }
+.palco-aviso { z-index: 7; top: auto; bottom: calc(var(--faixa-b, 0px) + 14px); left: 50%; right: auto; transform: translateX(-50%); width: max-content; max-width: 84%; display: flex; flex-direction: column; gap: 8px; align-items: center; text-align: center; padding: 9px 16px; font-size: 13px; color: var(--tinta-2); background: var(--papel-vivo); border: 1px solid var(--linha); pointer-events: none; }
+.palco-aviso a { pointer-events: auto; }
+/* a legenda e a escala ficam acima do trecho que a ficha cobre */
+.mapa-lote .e3d .e3d-legenda { bottom: calc(var(--faixa-b, 0px) + 36px); }
+.mapa-lote .e3d .e3d-escala { bottom: calc(var(--faixa-b, 0px) + 10px); }
+
+/* na aba Estudar o desenho é um só: a planta antiga e o segundo botão saem de cena */
+@media screen {
+  .ficha[data-aba="estudar"] > #anexo-interativo { display: none !important; }
+}
+/* fora da lei o endereço já está sobre o desenho: a linha de confirmação sai para o conteúdo subir */
+@media screen { .ficha[data-aba="estudar"] > .geocodificado, .ficha[data-aba="levar"] > .geocodificado { display: none !important; } }
+/* em Estudar e Levar a busca sai da frente por fade: o lugar dela continua ali (o desenho já passa por trás), nada pula */
+.consulta-topo > .modos, .consulta-topo > .caixa-busca, .consulta-topo > .erro { transition: opacity .45s ease, visibility 0s; }
+.consulta-topo.no-palco > .modos, .consulta-topo.no-palco > .caixa-busca, .consulta-topo.no-palco > .erro { opacity: 0; visibility: hidden; transition: opacity .45s ease, visibility 0s .45s; }
+@media print { .palco, .palco-aviso, .e3d { display: none !important; } }
+
+/* Estudar e Levar cabem numa tela só, sem rolagem (25/12/2026): o desenho fica com o que sobra acima das abas.
+   O texto de apoio, os atalhos, o rodapé e o apoio continuam na aba "A lei". */
+@media screen {
+  body:has(.ficha[data-aba="estudar"]) footer, body:has(.ficha[data-aba="levar"]) footer,
+  body:has(.ficha[data-aba="estudar"]) .doacao-cartao, body:has(.ficha[data-aba="levar"]) .doacao-cartao,
+  .ficha[data-aba="estudar"] > .aba-proximo, .ficha[data-aba="levar"] > .aba-proximo { display: none !important; }
+  .consulta-topo:has(.ficha[data-aba="estudar"]), .consulta-topo:has(.ficha[data-aba="levar"]) { padding-bottom: 0; margin-bottom: 0; }
+  .ficha[data-aba="estudar"], .ficha[data-aba="levar"] { margin-bottom: 0; box-shadow: none; }
+  .ficha[data-aba="levar"] .levar { margin: 10px 18px 12px; }
+  .ficha[data-aba="levar"] .levar-itens button { min-height: 48px; padding: 4px 2px 6px; }
+  .ficha[data-aba="levar"] .levar-painel.ativo { gap: 8px; padding-top: 10px; }
+}
+@media screen and (max-width: 560px), screen and (max-height: 820px) {
+  .ficha[data-aba="levar"] .levar { margin: 6px 14px 8px; }
+  .ficha[data-aba="levar"] .levar-itens button { min-height: 42px; }
+  .ficha[data-aba="levar"] .levar-painel h3 { font-size: 15px; }
+  .ficha[data-aba="levar"] .levar-painel > p { display: none; }
+  .ficha[data-aba="levar"] .levar-chave { min-height: 32px; }
+  .ficha[data-aba="levar"] .levar-acao { min-height: 40px; margin-top: 0; }
+}
+/* celular: o seletor do item escolhido ja diz o nome dele, entao o titulo sai e as escolhas ficam em linhas baixas */
+@media screen and (max-width: 560px) {
+  .ficha[data-aba="levar"] .levar-painel h3 { display: none; }
+  .ficha[data-aba="levar"] .levar-painel.ativo { gap: 6px; padding-top: 8px; }
+  .ficha[data-aba="levar"] .levar-painel > p.levar-url { display: none; }
+  .ficha[data-aba="levar"] .levar-chaves { grid-template-columns: repeat(4, 1fr); gap: 4px; }
+  .ficha[data-aba="levar"] .levar-chave { justify-content: center; gap: 4px; min-height: 30px; padding: 3px 2px; font-size: 11.5px; }
+  .ficha[data-aba="levar"] .levar-chave::before { width: 8px; height: 8px; }
+  .ficha[data-aba="levar"] .levar-escolhas { gap: 4px; }
+  .ficha[data-aba="levar"] .levar-seg button { min-height: 28px; padding-top: 2px; padding-bottom: 2px; font-size: 12px; }
+}
+/* a margem do seletor conta na altura dele (palco.js mede o bloco para dar o resto ao desenho) */
+@media screen { .ficha[data-aba="levar"] > .aba-levar, .ficha[data-aba="estudar"] > .aba-estudar { display: flow-root; } }
+
+/* crédito do OpenStreetMap continua à vista em Estudar e Levar (exigência da licença); o Mercado tem o dele */
+.mapa-lote.palco-vai .mapa-credito { z-index: 7; }
+.mapa-lote.com-mercado .mapa-credito { visibility: hidden; }
+.mapa-lote.palco-vai .e3d .e3d-escala { bottom: calc(var(--faixa-b, 0px) + 24px); }
+.mapa-lote.palco-vai .e3d .e3d-legenda { bottom: calc(var(--faixa-b, 0px) + 46px); }
+@media screen and (max-width: 420px) { .ficha[data-aba="levar"] .levar-chaves { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

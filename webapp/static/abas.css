@@ -1,0 +1,58 @@
+/* Três abas do lote: barra da ficha (.abas). A escolha antes da busca (.peca) está em inicio.css. */
+.abas button { font-family: var(--sans); background: var(--papel-vivo); color: var(--tinta); border: 0; border-right: 2px solid var(--tinta); padding: 9px 6px 8px; cursor: pointer; text-align: center; min-width: 0; transition: background-color .25s ease, color .25s ease; }
+.abas button:last-child { border-right: 0; }
+.abas b { display: block; font-size: 15px; font-weight: 700; line-height: 1.2; }
+.abas small { display: block; font-size: 11.5px; line-height: 1.3; opacity: .75; }
+.abas button[aria-selected="true"] { background: var(--tinta); color: var(--papel); }
+@media (hover: hover) { .abas button[aria-selected="false"]:hover { background: var(--papel); } }
+.abas button:focus-visible { outline: 3px solid var(--terra); outline-offset: -5px; }
+
+.abas { position: sticky; top: var(--nav-h, 62px); z-index: 30; display: grid; grid-template-columns: repeat(3, 1fr); border-bottom: 2px solid var(--tinta); background: var(--papel-vivo); }
+.aba-painel { display: none; }
+.aba-cartoes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; margin: 22px; }
+.aba-cartao { border: 1.5px solid var(--linha); padding: 16px; display: flex; flex-direction: column; gap: 6px; }
+.aba-cartao h3 { margin: 0; font-size: 18px; }
+.aba-cartao p { margin: 0; font-size: 13px; line-height: 1.5; color: var(--tinta-2); flex: 1; }
+.aba-cartao .botao { align-self: flex-start; margin-top: 8px; cursor: pointer; }
+.aba-cartao .botao:disabled { opacity: .45; cursor: default; }
+.aba-cartao.principal:only-of-type, .aba-levar .aba-cartao.principal { grid-column: 1 / -1; }
+.aba-cartao.principal { border-color: var(--tinta); border-width: 2px; }
+.aba-proximo { margin: 26px 22px 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.aba-proximo span { font-size: 13px; color: var(--tinta-2); margin-right: 4px; }
+
+@media screen {
+  .ficha[data-aba="estudar"] > :not(.abas):not(.carimbo):not(.geocodificado):not(.aba-estudar):not(#anexo-interativo):not(.aba-sai),
+  .ficha[data-aba="levar"] > :not(.abas):not(.carimbo):not(.geocodificado):not(.aba-levar):not(.aba-sai) { display: none !important; }
+  .ficha[data-aba="estudar"] > .aba-estudar, .ficha[data-aba="levar"] > .aba-levar { display: block; animation: aba-entra .3s ease .15s backwards; }
+  .ficha[data-aba="estudar"] #anexo-interativo .num { display: none; }
+}
+@keyframes aba-entra { from { opacity: 0; transform: translateY(6px); } }
+/* a troca: o que sai e o que entra se cruzam (abas.js, cruzar) */
+.ficha { position: relative; }
+.ficha > .aba-sai { position: absolute; left: 0; right: 0; height: 0; z-index: 5; pointer-events: none; animation: aba-sai .15s ease-out forwards; }
+@keyframes aba-sai { to { opacity: 0; } }
+@media screen { .ficha[data-aba="lei"] > :not(.abas):not(.aba-sai):not(dialog) { animation: aba-surge .3s ease .15s backwards; } }
+@keyframes aba-surge { from { opacity: 0; } }
+@media print { .abas, .aba-painel, .aba-proximo { display: none !important; } }
+@media (max-width: 560px) {
+  .aba-cartoes { grid-template-columns: 1fr; margin: 16px; }
+  .aba-cartao .botao { align-self: stretch; justify-content: center; text-align: center; }
+  .aba-proximo { margin-left: 16px; margin-right: 16px; }
+  .abas small { font-size: 11px; }
+}
+
+/* ícones */
+.aba-ico { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; display: block; margin: 0 auto 3px; }
+@media (min-width: 700px) {
+  .abas button { display: grid; grid-template-columns: auto auto; grid-template-areas: "i t" "i s"; justify-content: center; align-items: center; column-gap: 11px; text-align: left; }
+  .abas .aba-ico { grid-area: i; width: 22px; height: 22px; margin: 0; }
+  .abas b { grid-area: t; } .abas small { grid-area: s; }
+}
+/* fora da lei a aba vai direto ao assunto: sem o carimbo, e sem o segundo "copiar link" em Levar */
+@media screen {
+  .ficha[data-aba="estudar"] > .carimbo, .ficha[data-aba="levar"] > .carimbo { display: none; }
+  .ficha[data-aba="levar"] #copiar-link { display: none; }
+}
+/* a consulta vazia já saía colada na borda esquerda no site publicado (padding 0 medido em 24/12/2026) */
+.consulta-topo:not(.com-ficha) { padding-left: 32px; padding-right: 32px; }
+@media (max-width: 560px) { .consulta-topo:not(.com-ficha) { padding-left: 18px; padding-right: 18px; } }

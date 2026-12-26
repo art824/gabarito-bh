@@ -1,0 +1,221 @@
+/* Desenho 3D embutido das abas Estudar e Levar (sol.js, GabaritoSol.montar). Ocupa 100% do elemento que o recebe. */
+.e3d { position: absolute; inset: 0; z-index: 8; overflow: hidden; container-type: size; pointer-events: none; color: var(--tinta); font-family: var(--sans); text-align: left; -webkit-tap-highlight-color: transparent; }
+/* a camada de controles fica por cima do mapa vivo: só os próprios controles pegam o toque */
+.e3d-vistas button, .e3d-chip, .e3d-carregando button { pointer-events: auto; }
+.e3d > * { transition: opacity .4s ease, visibility 0s, transform .45s ease; }
+.e3d-fora > * { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; transition: opacity .3s ease, visibility 0s .3s !important; }
+.e3d-fora * { pointer-events: none !important; }
+.e3d-link > *, .e3d-entorno > .e3d-carregando, .e3d-planta > .e3d-carregando { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
+.e3d-link * { pointer-events: none !important; }
+.e3d [hidden] { display: none !important; }
+.e3d button { font-family: var(--sans); cursor: pointer; }
+.e3d button:focus-visible, .e3d input:focus-visible { outline: 2px solid var(--terra); outline-offset: 1px; }
+.e3d-tela { position: absolute; inset: 0; display: block; width: 100%; height: 100%; touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none; }
+.e3d-tela:active { cursor: grabbing; }
+.e3d-tela:focus-visible { outline-offset: -3px; }
+.e3d-carregando { position: absolute; z-index: 3; left: 50%; top: 52px; transform: translateX(-50%); white-space: nowrap; display: flex; align-items: center; gap: 10px; width: max-content; max-width: 84%; margin: 0; padding: 9px 14px; background: var(--papel-vivo); border: 1px solid var(--linha); font-size: 13px; transition: opacity .4s ease, visibility 0s; }
+.e3d-carregando.some { opacity: 0; visibility: hidden; transition: opacity .4s ease, visibility 0s .4s; }
+.e3d-carregando i { flex: none; width: 12px; height: 12px; border: 2px solid var(--linha); border-top-color: var(--terra); border-radius: 50%; animation: e3d-gira .8s linear infinite; }
+.e3d-carregando.erro i, .e3d-semgl .e3d-carregando i { display: none; }
+.e3d-carregando button, .e3d-aviso button { border: 0; background: none; padding: 0; color: var(--terra); font: inherit; text-decoration: underline; }
+@keyframes e3d-gira { to { transform: rotate(360deg); } }
+.e3d-semgl > :not(.e3d-carregando) { display: none; }
+
+/* peças flutuantes: mesma "placa" em todas */
+.e3d-pill, .e3d-chip, .e3d-vistas button, .e3d-legenda, .e3d-dica { background: var(--papel-vivo); background: color-mix(in srgb, var(--papel-vivo) 92%, transparent); border: 1px solid var(--linha); color: var(--tinta); }
+.e3d-alto { position: absolute; left: 10px; top: 10px; right: 56px; pointer-events: none; }
+.e3d-info { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.e3d-pill { padding: 6px 9px; font-size: 10.5px; letter-spacing: .06em; line-height: 1.3; max-width: 100%; }
+.e3d-chip { pointer-events: auto; display: none; align-items: center; gap: 7px; min-height: 30px; padding: 4px 10px; font-size: 12px; font-weight: 500; }
+.e3d-chip::before { content: ""; width: 9px; height: 9px; border: 1.5px solid currentColor; transition: background .25s ease; }
+.e3d-chip[aria-pressed="true"]::before { background: var(--terra); border-color: var(--terra); }
+.e3d-estudar .e3d-chip { display: inline-flex; }
+
+.e3d-vistas { position: absolute; right: 10px; top: 10px; display: flex; flex-direction: column; gap: 4px; }
+.e3d-vistas button { width: 38px; height: 38px; display: grid; place-items: center; padding: 0; font-size: 19px; line-height: 1; transition: background .2s ease; }
+.e3d-vistas .e3d-bussola { height: 38px; border-radius: 50%; }
+.e3d-bussola svg { width: 38px; height: 38px; overflow: visible; }
+.e3d-bussola .n { fill: var(--terra); }
+.e3d-bussola .s { fill: var(--grafite); opacity: .55; }
+.e3d-bussola text { font: 800 8px var(--sans); fill: var(--tinta); text-anchor: middle; }
+.e3d-bussola .sol { fill: #F0A828; stroke: var(--tinta); stroke-width: .8; }
+@media (hover: hover) {
+  .e3d-vistas button:hover, .e3d-chip:hover { background-color: color-mix(in srgb, var(--terra) 12%, var(--papel-vivo)); }
+}
+.e3d-dica { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); padding: 8px 12px; font-size: 10.5px; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .3s ease; }
+.e3d-dica.ve { opacity: 1; }
+
+/* legenda da planta e escala */
+.e3d-legenda { position: absolute; left: 10px; bottom: 36px; right: 10px; width: max-content; max-width: calc(100% - 20px); display: flex; flex-wrap: wrap; gap: 3px 14px; padding: 7px 10px; font-size: 12px; opacity: 0; visibility: hidden; transition: opacity .35s ease, visibility 0s .35s; }
+.e3d-planta .e3d-legenda { opacity: 1; visibility: visible; transition: opacity .35s ease .4s, visibility 0s; }
+.e3d-legenda span { display: inline-flex; align-items: center; gap: 6px; }
+.e3d-legenda i { width: 16px; height: 10px; box-sizing: border-box; }
+.e3d-legenda i.lote { border: 2px solid var(--tinta); }
+.e3d-legenda i.env { height: 0; border-top: 2px dashed var(--tinta); }
+.e3d-legenda i.mancha { border: 1.5px solid var(--terra); background: repeating-linear-gradient(135deg, var(--terra) 0 1.5px, transparent 1.5px 5px); }
+.e3d-escala { position: absolute; left: 12px; bottom: 10px; display: flex; align-items: center; gap: 7px; font-size: 10.5px; text-transform: none; color: var(--tinta); pointer-events: none; opacity: 0; transition: opacity .35s ease; }
+.e3d-escala i { height: 6px; border: 1.5px solid currentColor; border-top: 0; transition: width .2s ease; }
+.e3d-entorno .e3d-escala, .e3d-planta .e3d-escala { opacity: .85; }
+
+@media print { .e3d-vistas, .e3d-chip { display: none; } }
+.e3d-legenda i.perm { border: 1.5px solid #386690; background: rgba(56,102,144,.34); }
+.e3d-legenda i.exist { border: 1.5px dashed var(--tinta); background: rgba(20,32,44,.14); }
+
+
+/* ---------- o modelo do sol sobre o lote (SVG com a matriz do mapa) ---------- */
+.e3d > .e3d-ceu { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; transition: visibility 0s; will-change: transform; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.e3d-ceu path, .e3d-ceu circle { fill: none; }
+.e3d-ceu .anel { stroke: var(--tinta); stroke-width: 1.2; opacity: .5; }
+.e3d-ceu .marca { stroke: var(--tinta); stroke-width: 2; }
+.e3d-ceu .outro { stroke: var(--tinta); stroke-width: 1.2; stroke-dasharray: 2 6; opacity: .6; }
+.e3d-ceu .dia-fundo { stroke: var(--tinta); stroke-width: 6; opacity: .85; }
+.e3d-ceu .dia { stroke: #F0A828; stroke-width: 3; }
+.e3d-ceu .tique { fill: var(--papel-vivo); stroke: var(--tinta); stroke-width: 1.4; }
+.e3d-ceu .prumo { stroke: var(--tinta); stroke-width: 1; stroke-dasharray: 3 4; opacity: .55; }
+.e3d-ceu .raio { stroke: #D98E0E; stroke-width: 2.5; stroke-dasharray: 7 5; }
+.e3d-ceu .ponta { fill: #D98E0E; }
+.e3d-ceu .astro path { stroke: var(--tinta); stroke-width: 4.5; }
+.e3d-ceu .astro path { stroke: #D98E0E; }
+.e3d-ceu .astro circle { fill: #F6B73C; stroke: var(--tinta); stroke-width: 1.8; }
+.e3d-ceu text { font: 600 10.5px var(--mono); fill: var(--tinta); stroke: var(--papel-vivo); stroke-width: 3.5px; paint-order: stroke; text-anchor: middle; dominant-baseline: central; }
+.e3d-ceu text.card { font: 800 13px var(--sans); }
+.e3d-ceu text.n { fill: var(--terra); }
+.e3d-ceu text.agora { font: 600 12px var(--mono); }
+.e3d-link > .e3d-ceu, .e3d-planta > .e3d-ceu, .e3d-entorno > .e3d-ceu { visibility: hidden; }
+
+/* ---------- os controles, ABAIXO do mapa: três células (sol, altura, leitura) na linguagem da ficha ---------- */
+.estudo-painel { min-height: 168px; }
+.estudo-espera { margin: 0; padding: 20px; font: 500 10.5px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--grafite); }
+.estudo-painel ~ .estudo-acoes { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 14px 12px; }
+.estudo-acoes .botao { cursor: pointer; border-radius: 0; justify-content: center; text-align: center; }
+.estudo-acoes .botao:disabled { opacity: .45; cursor: default; }
+.estudo-acoes .estudo-baixar { flex: 1 1 auto; }
+.ficha .estudo-acoes .estudo-mais { background: transparent; color: var(--tinta); border: 2px solid var(--tinta); }
+
+.estudo-painel .e3d-doca { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.05fr); color: var(--tinta); text-align: left; }
+.estudo-painel p { margin: 0; }
+.estudo-painel button { font-family: var(--sans); cursor: pointer; color: var(--tinta); -webkit-tap-highlight-color: transparent; }
+.estudo-painel button:focus-visible, .estudo-painel input:focus-visible { outline: 2px solid var(--terra); outline-offset: -2px; }
+.estudo-painel .est-col { display: flex; flex-direction: column; min-width: 0; border-right: 2px solid var(--tinta); }
+.estudo-painel .est-col:last-child { border-right: 0; }
+.estudo-painel .est-k { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 7px 12px 0; font: 500 9.5px/1.4 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--grafite); white-space: nowrap; overflow: hidden; }
+.estudo-painel [data-hora] { font: 700 24px/1 var(--serif); font-variant-numeric: tabular-nums; }
+
+.estudo-painel input[type="range"] { -webkit-appearance: none; appearance: none; display: block; width: 100%; min-width: 0; height: 30px; margin: 0; padding: 0; background: transparent; border: 0; box-shadow: none; touch-action: pan-y; cursor: pointer; }
+.estudo-painel input[type="range"][hidden] { display: none; }
+.estudo-painel input[type="range"]::-webkit-slider-runnable-track { height: 2px; background: var(--tinta); }
+.estudo-painel input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 24px; margin-top: -11px; border-radius: 0; background: var(--terra); border: 2px solid var(--tinta); }
+.estudo-painel input[type="range"]::-moz-range-track { height: 2px; background: var(--tinta); }
+.estudo-painel input[type="range"]::-moz-range-thumb { width: 10px; height: 20px; border-radius: 0; background: var(--terra); border: 2px solid var(--tinta); }
+
+.estudo-painel .e3d-hora { flex: 1; display: flex; align-items: center; gap: 12px; padding: 6px 12px; }
+.estudo-painel .e3d-hora button { flex: none; width: 38px; height: 38px; border: 2px solid var(--tinta); background: transparent; font-size: 12px; }
+.estudo-painel .e3d-hora input { flex: 1; }
+.estudo-painel .e3d-hora output { flex: none; min-width: 66px; text-align: right; }
+.estudo-painel .e3d-datas { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 2px solid var(--tinta); }
+.estudo-painel .e3d-datas button { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; min-height: 46px; padding: 3px 2px; border: 0; border-right: 2px solid var(--tinta); background: transparent; transition: background-color .25s ease, color .25s ease; }
+.estudo-painel .e3d-datas button:last-child { border-right: 0; }
+.estudo-painel .e3d-datas b { font-size: 13px; line-height: 1.2; white-space: nowrap; }
+.estudo-painel .e3d-datas small { font-size: 10.5px; line-height: 1.2; opacity: .72; white-space: nowrap; }
+.estudo-painel .e3d-datas button.on { background: var(--tinta); color: var(--papel); }
+
+.estudo-painel .e3d-max { letter-spacing: .06em; overflow: hidden; text-overflow: ellipsis; }
+.estudo-painel .e3d-alt { flex: 1; display: flex; align-items: center; gap: 12px; padding: 4px 12px; }
+.estudo-painel .e3d-alt input { flex: 1; }
+.estudo-painel .e3d-cab { flex: none; display: flex; flex-direction: column; min-width: 72px; }
+.estudo-painel .e3d-cab b { font: 700 24px/1.05 var(--serif); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.estudo-painel .e3d-cab em { font: 500 10px var(--mono); font-style: normal; color: var(--grafite); white-space: nowrap; }
+.estudo-painel .e3d-lei.sem .e3d-cab b { font-size: 16px; }
+.estudo-painel .e3d-num { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; min-height: 46px; background: var(--linha); border-top: 1px solid var(--linha); transition: opacity .25s ease; }
+.estudo-painel .e3d-num:empty { display: none; }
+.estudo-painel .e3d-num span { display: flex; flex-direction: column; justify-content: space-between; gap: 1px; min-width: 0; padding: 4px 6px 5px 12px; background: var(--papel-vivo); font: 500 8.5px/1.3 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--grafite); }
+.estudo-painel .e3d-num b { font: 700 13.5px var(--sans); letter-spacing: 0; text-transform: none; color: var(--tinta); white-space: nowrap; }
+.estudo-painel .e3d-lei.esperando .e3d-num { opacity: .45; }
+.estudo-painel .e3d-aviso { padding: 4px 12px 6px; border-top: 1px solid var(--linha); font-size: 10.5px; line-height: 1.35; color: var(--tinta-2); }
+.estudo-painel .e3d-aviso:empty { display: none; }
+.estudo-painel .e3d-aviso button { border: 0; background: none; padding: 0; color: var(--terra); font: inherit; text-decoration: underline; }
+
+/* a leitura tem altura fixa: o texto muda sem empurrar o mapa */
+.estudo-painel .est-texto { height: 88px; overflow: hidden; contain: content; padding: 4px 12px 0; font-size: 12.5px; line-height: 1.38; color: var(--tinta-2); }
+.estudo-painel .est-texto b { color: var(--tinta); }
+.estudo-painel .est-texto p + p { margin-top: 3px; }
+.estudo-painel .est-leg { display: flex; flex-wrap: wrap; gap: 2px 12px; padding: 4px 12px; font-size: 11px; color: var(--tinta-2); }
+.estudo-painel .est-leg span { display: inline-flex; align-items: center; gap: 5px; }
+.estudo-painel .est-leg i { width: 11px; height: 11px; border: 1px solid var(--tinta); }
+.estudo-painel .est-leg .vol { background: #E58754; }
+.estudo-painel .est-leg .sv { background: #75468a; }
+.estudo-painel .est-leg .se { background: #8d8a86; }
+.estudo-painel .estudo-acoes { display: flex; gap: 6px; margin-top: auto; padding: 4px 12px 9px; }
+.estudo-painel .estudo-acoes .estudo-baixar { background: var(--tinta); color: var(--papel); border: 2px solid var(--tinta); }
+.estudo-painel .estudo-acoes .botao { min-height: 36px; padding-top: 4px; padding-bottom: 4px; font-size: 12.5px; }
+
+/* tablet: sol e altura lado a lado, a leitura embaixo */
+@media screen and (max-width: 940px) {
+  .estudo-painel .e3d-doca { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .estudo-painel .est-sol + .e3d-lei { border-right: 0; }
+  .estudo-painel .est-ler { grid-column: 1 / -1; border-top: 2px solid var(--tinta); }
+  .estudo-painel .est-texto { height: 56px; }
+}
+/* celular: um embaixo do outro, tudo mais justo para o mapa continuar grande */
+@media screen and (max-width: 640px) {
+  .estudo-painel { min-height: 300px; }
+  .estudo-painel .e3d-doca { display: flex; flex-direction: column; }
+  .estudo-painel .est-col { border-right: 0; }
+  .estudo-painel .e3d-lei, .estudo-painel .est-ler { border-top: 2px solid var(--tinta); }
+  .estudo-painel .est-k { padding: 3px 10px 0; font-size: 8.5px; letter-spacing: .07em; }
+  .estudo-painel .est-sol > .est-k, .estudo-painel .est-ler > .est-k { display: none; }
+  .estudo-painel input[type="range"] { height: 26px; }
+  .estudo-painel input[type="range"]::-webkit-slider-thumb { height: 22px; margin-top: -10px; }
+  .estudo-painel .e3d-hora { gap: 10px; padding: 3px 10px; }
+  .estudo-painel .e3d-hora button { width: 30px; height: 30px; }
+  .estudo-painel [data-hora] { font-size: 18px; }
+  .estudo-painel .e3d-hora output { min-width: 52px; }
+  .estudo-painel .e3d-datas { border-top-width: 1px; }
+  .estudo-painel .e3d-datas button { min-height: 32px; padding: 1px 2px; border-right-width: 1px; }
+  .estudo-painel .e3d-datas b { font-size: 12px; }
+  .estudo-painel .e3d-datas small { font-size: 9px; }
+  .estudo-painel .e3d-alt { padding: 0 10px; }
+  .estudo-painel .e3d-cab { flex-direction: row; align-items: baseline; gap: 5px; min-width: 88px; }
+  .estudo-painel .e3d-cab b { font-size: 18px; }
+  .estudo-painel .e3d-cab em { font-size: 9px; }
+  .estudo-painel .e3d-num { min-height: 30px; }
+  .estudo-painel .e3d-num span { padding: 1px 4px 2px 10px; font-size: 7.5px; }
+  .estudo-painel .e3d-num b { font-size: 11.5px; }
+  .estudo-painel .e3d-num:not(:empty) ~ .e3d-aviso { display: none; }
+  .estudo-painel .est-texto { height: 62px; padding: 3px 10px 0; font-size: 11px; line-height: 1.32; }
+  .estudo-painel .est-texto p + p { margin-top: 1px; }
+  .estudo-painel .est-leg { padding: 0 10px 1px; font-size: 9.5px; gap: 0 10px; }
+  .estudo-painel .est-leg i { width: 9px; height: 9px; }
+  .estudo-painel .estudo-acoes { padding: 3px 10px 6px; }
+  .estudo-painel .estudo-acoes .botao { min-height: 32px; padding: 3px 8px; font-size: 11.5px; line-height: 1.2; }
+  .estudo-painel .estudo-acoes .estudo-baixar { flex: 1.5 1 auto; }
+}
+/* celular baixo (até uns 700 px): as abas perdem o ícone e a segunda linha enquanto se estuda, e o mapa ganha esse espaço */
+@media screen and (max-width: 640px) and (max-height: 720px) {
+  .ficha[data-aba="estudar"] > .abas .aba-ico, .ficha[data-aba="estudar"] > .abas small { display: none; }
+  .ficha[data-aba="estudar"] > .abas button { padding-top: 7px; padding-bottom: 7px; }
+  .estudo-painel .e3d-datas small { display: none; }
+  .estudo-painel .e3d-datas button { min-height: 28px; }
+  .estudo-painel .est-texto { height: 62px; font-size: 10.8px; }
+}
+/* celular muito baixo (320x568): o texto fica em três linhas para nada rolar */
+@media screen and (max-width: 360px) and (max-height: 600px) {
+  .estudo-painel { min-height: 0; }
+  .estudo-painel .est-texto { height: 43px; }
+  .estudo-painel .e3d-datas button { min-height: 26px; }
+  .estudo-painel .e3d-hora { padding-top: 1px; padding-bottom: 1px; }
+  .estudo-painel .estudo-acoes { padding-bottom: 0; }
+  .estudo-painel .e3d-num { min-height: 27px; }
+  .ficha[data-aba="levar"] .levar { margin-bottom: 2px; }
+}
+/* notebook baixo: a mesma coisa, um pouco mais justa */
+@media screen and (min-width: 941px) and (max-height: 700px) {
+  .estudo-painel .e3d-datas button { min-height: 40px; }
+  .estudo-painel .est-texto { height: 80px; font-size: 12px; }
+  .estudo-painel .est-k { padding-top: 5px; }
+  .estudo-painel .estudo-acoes { padding-bottom: 6px; }
+  .estudo-painel .estudo-acoes .botao { min-height: 32px; }
+}
+@media print { .estudo-painel, .estudo-acoes, .e3d-ceu { display: none !important; } }
+
+.e3d-carregando.erro { white-space: normal; text-align: center; }

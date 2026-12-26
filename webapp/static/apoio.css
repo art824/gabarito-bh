@@ -1,0 +1,17 @@
+/* apoio compacto: um cartão pequeno no canto, o QR só depois de escolher Pix */
+.doacao-popup.apoio2 { width: 320px; right: 16px; left: auto; padding: 16px 16px 8px; }
+.doacao-popup.apoio2 .doacao-corpo { flex-direction: column; align-items: stretch; gap: 10px; }
+.apoio2 .doacao-txt, .apoio2 .doacao-eyebrow { display: none; }
+.doacao-popup.apoio2 .doacao-titulo { font-size: 17px; margin: 0; }
+.apoio2 .recado { margin: 8px 0 0; }
+.apoio2 .recado .sub { font-size: 11px; line-height: 1.4; margin: 0; opacity: .7; }
+.apoio-dois { display: grid; grid-template-columns: 1fr 1fr; border: 2px solid var(--tinta); }
+.apoio-dois button { min-height: 44px; padding: 6px; border: 0; background: transparent; color: var(--tinta); font: 700 13px/1.25 var(--sans); cursor: pointer; }
+.apoio-dois button[data-e="pix"] { background: var(--tinta); color: var(--papel); }
+.apoio2 .doacao-qr, .apoio2 .doacao-copiar, .apoio2 .doacao-link { display: none !important; }
+.apoio2.apoio-pix .doacao-qr { display: flex !important; animation: apoio-abre .35s ease; }
+.apoio2.apoio-pix .doacao-copiar { display: inline-flex !important; }
+.apoio2.apoio-pix .doacao-link { display: inline-flex !important; }
+@keyframes apoio-abre { from { opacity: 0; transform: translateY(8px); } }
+.doacao-popup.apoio2 .doacao-qr img { width: 124px; height: 124px; }
+@media (max-width: 560px) { .doacao-popup.apoio2 { width: auto; left: 12px; right: 12px; } }
