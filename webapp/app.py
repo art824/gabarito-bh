@@ -140,6 +140,7 @@ def _cabecalhos(resp):
 # Limite simples por visitante (em memória, por processo) pros formulários de
 # relato: sem isto qualquer um enche o log e a caixa de e-mail.
 _LIMITES: dict = {}
+_LIMITES_JANELA: dict = {}   # nome do limite -> janela: a poda de um limite curto não pode zerar um de 1 hora
 
 
 def _ip_cliente() -> str:
@@ -150,6 +151,7 @@ def _ip_cliente() -> str:
 
 def _excedeu_limite(chave: str, maximo: int, janela_s: int) -> bool:
     agora = time.time()
+    _LIMITES_JANELA[chave] = janela_s
     fila = _LIMITES.setdefault((chave, _ip_cliente()), deque())
     while fila and agora - fila[0] > janela_s:
         fila.popleft()
@@ -157,7 +159,7 @@ def _excedeu_limite(chave: str, maximo: int, janela_s: int) -> bool:
         return True
     fila.append(agora)
     if len(_LIMITES) > 5000:  # poda: descarta quem não pediu nada na janela
-        for k in [k for k, v in _LIMITES.items() if not v or agora - v[-1] > janela_s]:
+        for k in [k for k, v in _LIMITES.items() if not v or agora - v[-1] > _LIMITES_JANELA.get(k[0], 3600)]:
             _LIMITES.pop(k, None)
     return False
 
@@ -180,11 +182,12 @@ def _ponto_em_bh(lat, lon) -> bool:
 # pico de memória (500 x 493 MB) e ainda devolveu 503 a 3 de 8 pessoas. O que sobe a
 # memória é o acúmulo de fichas calculadas, não a simultaneidade (ver CLAUDE.md).
 _TETO_POR_MIN = {"/consulta": 60, "/consulta/estudo": 300, "/consulta/dxf": 30,
-                 "/consulta/mapa": 120}
+                 "/consulta/mapa": 120,
+                 "/busca/indice.bin": 10}   # 5,8 MB por pedido: banda do Render
 
 
 def _e_pedido_pesado() -> bool:
-    if request.path in ("/consulta/estudo", "/consulta/dxf", "/consulta/mapa"):
+    if request.path in ("/consulta/estudo", "/consulta/dxf", "/consulta/mapa", "/busca/indice.bin"):
         return True
     if request.path == "/consulta":
         # formulário vazio é barato; só conta quando há conta de verdade a fazer
@@ -737,6 +740,10 @@ def _montar_cindacta(lat: float, lon: float) -> dict:
             if (len(_CINDACTA_CHAMADAS) >= _CINDACTA_MAX_POR_MINUTO
                     or len(_CINDACTA_CHAMADAS_HORA) >= _CINDACTA_MAX_POR_HORA):
                 return {"disponivel": None}  # freio: não insiste na PBH
+            # por visitante: sem isto, um aparelho só gastava o teto da hora e todos viam "Não verificado".
+            # Só conta consulta nova (o que sai do cache não chega aqui).
+            if _excedeu_limite("cindacta", 40, 3600):
+                return {"disponivel": None}
             _CINDACTA_CHAMADAS.append(agora)
             _CINDACTA_CHAMADAS_HORA.append(agora)
     if em_cache:
@@ -978,6 +985,12 @@ def consulta_page():
         if not endereco:
             contexto["tipo_erro"] = "endereco_vazio"
             contexto["erro"] = "Digite um endereço para consultar."
+            return render_template("consulta.html", **contexto)
+        # cota do Mapbox: um aparelho sozinho não gasta o teto do dia (engine/geocode.py)
+        if _excedeu_limite("geo", 100, 3600):
+            contexto["tipo_erro"] = "endereco_limite"
+            contexto["erro"] = ("Muitas buscas por endereço seguidas neste aparelho. Espere alguns minutos "
+                                "ou use o índice cadastral.")
             return render_template("consulta.html", **contexto)
         try:
             g = endereco_para_latlon(endereco)
@@ -1562,7 +1575,8 @@ def _contagem_propria(resp):
 @app.route("/contagem", methods=["GET"])
 def contagem():
     chave = os.environ.get("CONTAGEM_CHAVE", "")
-    if not chave or request.args.get("k") != chave:
+    import hmac  # comparação em tempo constante
+    if not chave or not hmac.compare_digest(request.args.get("k", "").encode(), chave.encode()):
         from flask import abort
         abort(404)
     with _CONTAGEM_LOCK:
@@ -1676,6 +1690,10 @@ registrar_predios(app)
 # Busca reversa "Explorar a cidade" (/onde e os dados em /busca/): webapp/busca.py. Filtro no navegador, 0 MB aqui.
 from busca import registrar_busca
 registrar_busca(app)
+
+# Aba "Mercado" da ficha (/consulta/mercado): webapp/mercado.py. Só agregados de data/mercado (ITBI e obras), lidos no 1º uso.
+from mercado import registrar_mercado
+registrar_mercado(app)
 
 # Coleta anônima para a Central (site privado à parte): webapp/painel.py. Liga sozinha no Render.
 import painel

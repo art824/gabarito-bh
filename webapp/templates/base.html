@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
+<script>/* decisão do dono: nunca reduzir movimento, nem em biblioteca de terceiros */(function(){var m=window.matchMedia.bind(window);window.matchMedia=function(q){return m(/reduced-motion/.test(q)?"not all":q)}})();</script>
+
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block titulo %}Gabarito — parâmetros urbanísticos de BH{% endblock %}</title>
@@ -9,20 +11,23 @@
 <script>/* pushState/replaceState originais, guardados ANTES de o gtag.js envolvê-los: o que a página muda na barra não vira page_view */
   window.gabPush = history.pushState.bind(history); window.gabReplace = history.replaceState.bind(history);
   /* o "voltar" também não chega ao GA4 (viraria page_view com o lote): quem precisa dele usa window.gabVoltar */
-  window.addEventListener('popstate', function (e) { e.stopImmediatePropagation(); if (window.gabVoltar) window.gabVoltar(e); }, true);</script>
+  window.addEventListener('popstate', function (e) { e.stopImmediatePropagation(); if (window.gabVoltar) window.gabVoltar(e); if (window.gabVoltarExplorar) window.gabVoltarExplorar(e); }, true);</script>
 <script>/* teste local (localhost, 127.0.0.1, rede da casa): nada vai ao GA4 de produção */
   window.gabLocal = /^(localhost|127\.|\[::1\]|0\.0\.0\.0|192\.168\.|10\.)|\.(localhost|test)$/.test(location.hostname);
   if (!window.gabLocal) { var _g = document.createElement('script'); _g.async = true; _g.src = 'https://www.googletagmanager.com/gtag/js?id=G-DKFJ0FHDN6'; document.head.appendChild(_g); }</script>
 <script>
   window.dataLayer = window.dataLayer || [];
-  /* cada evento do GA4 também vai, só o nome, para a contagem própria (/e): funciona com bloqueador */
-  function gtag(){dataLayer.push(arguments);{% if painel_ativo %}try{if(arguments[0]==='event'&&!gabInterno&&navigator.sendBeacon)navigator.sendBeacon('/e',String(arguments[1]).slice(0,40))}catch(e){}{% endif %}}
+  /* cada evento do GA4 também vai para a contagem própria (/e): só o nome e, nestes, qual aba, item ou tipo. Funciona com bloqueador */
+  var gabSub={aba_escolhida:'onde',aba_aberta:'onde',levar_item:'item',mercado_tipo:'tipo',mercado_vista:'vista',sol_baixar:'tipo',em_breve_clicado:'recurso'};
+  function gtag(){dataLayer.push(arguments);{% if painel_ativo %}try{if(arguments[0]==='event'&&!gabInterno&&navigator.sendBeacon){var n=String(arguments[1]),k=gabSub[n],v=k&&arguments[2]&&arguments[2][k];navigator.sendBeacon('/e',(v?n+':'+v:n).slice(0,40))}}catch(e){}{% endif %}}
   gtag('js', new Date());
   /* O lote consultado NÃO vai ao Google: tira lat, lon, índice e endereço da página e de onde a pessoa veio.
      A barra do navegador continua com eles (recarregar e copiar o link funcionam). */
   var gabLimpa = function (u) { try { var x = new URL(u); ['lat','lon','indice','endereco'].forEach(function (k) { x.searchParams.delete(k); }); return x.href; } catch (e) { return ''; } };
-  gtag('set', { page_location: gabLimpa(location.href) });
-  if (document.referrer) gtag('set', { page_referrer: gabLimpa(document.referrer) });
+  /* o Explorar guarda o lote depois do "#": o trecho inteiro também fica de fora */
+  var gabSemTrecho = function (u) { return gabLimpa(String(u).split('#')[0]); };
+  gtag('set', { page_location: gabSemTrecho(location.href) });
+  if (document.referrer) gtag('set', { page_referrer: gabSemTrecho(document.referrer) });
   /* Tráfego interno (do dono): abrir o site uma vez com ?interno=1 marca este navegador; ?interno=0 desmarca.
      O GA4 recebe traffic_type=internal e o filtro de dados do GA4 exclui. Independe de IP/cidade. */
   var gabInterno = false;
@@ -70,11 +75,11 @@ st.setProperty("--esb-l",(innerWidth/2+mx(W)-mx(c[0]))+"px");st.setProperty("--e
 <meta name="twitter:card" content="summary_large_image">
 {% block jsonld %}<script type="application/ld+json">{"@context":"https://schema.org","@graph":[
 {"@type":"WebSite","@id":"https://gabaritoarq.com.br/#site","name":"Gabarito","alternateName":"Gabarito BH","url":"https://gabaritoarq.com.br/","inLanguage":"pt-BR","description":"Parâmetros urbanísticos de qualquer lote de Belo Horizonte.","publisher":{"@id":"https://gabaritoarq.com.br/sobre#arthur"}},
-{"@type":"WebApplication","@id":"https://gabaritoarq.com.br/#app","name":"Gabarito","url":"https://gabaritoarq.com.br/consulta","applicationCategory":"UtilitiesApplication","operatingSystem":"Web","inLanguage":"pt-BR","isAccessibleForFree":true,"description":"Ficha urbanística de qualquer lote de Belo Horizonte: zoneamento, ADEs, coeficientes de aproveitamento, afastamentos, permeabilidade, altura liberada pelo CINDACTA, estudo de altura estudo de sol e sombra e download do lote em DXF (CAD).","featureList":["Zoneamento e ADEs do lote por endereço ou índice cadastral","Coeficientes de aproveitamento, quota, afastamentos e taxas","Proteção cultural e altura máxima do CINDACTA","Mapa do lote em 3D","Download do lote em DXF para AutoCAD, Revit e SketchUp","Estudo de sol e sombra do lote, com imagens para baixar"],"offers":{"@type":"Offer","price":"0","priceCurrency":"BRL"},"areaServed":{"@type":"City","name":"Belo Horizonte","containedInPlace":{"@type":"AdministrativeArea","name":"Minas Gerais"}},"author":{"@id":"https://gabaritoarq.com.br/sobre#arthur"}},
+{"@type":"WebApplication","@id":"https://gabaritoarq.com.br/#app","name":"Gabarito","url":"https://gabaritoarq.com.br/consulta","applicationCategory":"UtilitiesApplication","operatingSystem":"Web","inLanguage":"pt-BR","isAccessibleForFree":true,"description":"Ficha urbanística de qualquer lote de Belo Horizonte: zoneamento, ADEs, coeficientes de aproveitamento, afastamentos, permeabilidade, altura liberada pelo CINDACTA, estudo de altura, estudo de sol e sombra e download do lote em DXF (CAD).","featureList":["Zoneamento e ADEs do lote por endereço ou índice cadastral","Coeficientes de aproveitamento, quota, afastamentos e taxas","Proteção cultural e altura máxima do CINDACTA","Mapa do lote em 3D","Download do lote em DXF para AutoCAD, Revit e SketchUp","Estudo de sol e sombra do lote, com imagens para baixar"],"offers":{"@type":"Offer","price":"0","priceCurrency":"BRL"},"areaServed":{"@type":"City","name":"Belo Horizonte","containedInPlace":{"@type":"AdministrativeArea","name":"Minas Gerais"}},"author":{"@id":"https://gabaritoarq.com.br/sobre#arthur"}},
 {"@type":"Person","@id":"https://gabaritoarq.com.br/sobre#arthur","name":"Arthur Cunha Ferreira","url":"https://gabaritoarq.com.br/sobre","jobTitle":"Graduando em Arquitetura e Urbanismo","sameAs":["https://www.linkedin.com/in/arthur-cunha-ferreira-873a672bb/","http://lattes.cnpq.br/6143467336960761"],"affiliation":{"@type":"CollegeOrUniversity","name":"Universidade Federal de Minas Gerais (UFMG)"}}
 ]}</script>{% endblock %}
 <link rel="stylesheet" href="{{ asset('style.css') }}">
-<script src="{{ asset('script.js') }}" defer></script>
+<script src="{{ asset('script.js') }}" defer></script><link rel="stylesheet" href="{{ asset('apoio.css') }}"><script src="{{ asset('apoio.js') }}" defer></script>
 {% block cabeca %}{% endblock %}
 </head>
 <body class="{% block corpo_classe %}{% endblock %}">
@@ -145,7 +150,7 @@ st.setProperty("--esb-l",(innerWidth/2+mx(W)-mx(c[0]))+"px");st.setProperty("--e
     <button type="button" class="modal-fechar" data-fechar-relato aria-label="Fechar">×</button>
     <p class="rotulo-secao">Reportar</p>
     <h3>O que estava errado?</h3>
-    <p class="relato-ajuda">Descreva o que você viu de incorreto ou confuso. Se for sobre um lote específico, cole o endereço ou o índice cadastral — ajuda muito a reproduzir.</p>
+    <p class="relato-ajuda">Descreva o que você viu de incorreto ou confuso. Se for sobre um lote específico, cole o endereço ou o índice cadastral — ajuda muito a reproduzir. O relato leva junto o endereço desta página. <a href="/privacidade">Privacidade</a></p>
     <textarea id="relato-mensagem" rows="5" placeholder="Ex.: o afastamento frontal da Rua X, 100 está como 3 m, mas na informação básica é 4 m."></textarea>
     <input type="text" id="relato-contato" placeholder="Seu e-mail (opcional, se quiser resposta)">
     <p class="relato-status" id="relato-status" hidden></p>

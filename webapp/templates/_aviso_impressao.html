@@ -1,0 +1,5 @@
+{# só existe no papel: a ficha não se imprime nem vira PDF (style.css, "impressão"). Precisa ser filho direto do <body>. #}
+<div class="somente-print aviso-impressao">
+  <p><b>A ficha completa fica no site.</b> Consulte {{ 'este lote' if permalink else 'um lote' }} em gabaritoarq.com.br:</p>
+  <p><a href="https://gabaritoarq.com.br{{ permalink or '/consulta' }}">https://gabaritoarq.com.br{{ permalink or '/consulta' }}</a></p>
+</div>

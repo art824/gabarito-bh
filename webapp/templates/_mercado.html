@@ -1,0 +1,39 @@
+{# Quarta porta da ficha: o bairro em R$/m². O mapa do topo cresce e vira o mapa dos bairros (palco.js abre o espaço,
+   mercado.js pinta e move a câmera). Aqui embaixo, altura fixa: a aba cabe na janela, sem rolagem. #}
+<div class="aba-painel aba-mercado" role="tabpanel" aria-labelledby="aba-mercado"
+     data-bairro="{{ resultado.bairro_popular or '' }}" data-oficial="{{ resultado.bairro_oficial_secao or resultado.bairro_oficial or '' }}">
+  <div class="mk">
+    <div class="mk-tipos" role="radiogroup" aria-label="O que comparar">
+      <button type="button" role="radio" data-mk-tipo="terreno">Terreno</button>
+      <button type="button" role="radio" data-mk-tipo="apartamento">Apartamento</button>
+      <button type="button" role="radio" data-mk-tipo="casa">Casa</button>
+      <button type="button" role="radio" data-mk-tipo="obras">Obras</button>
+    </div>
+    <div class="mk-corpo">
+      <div class="mk-numero" aria-live="polite"><p class="mk-espera">Buscando os números do bairro…</p></div>
+      <div class="mk-graficos">
+        <div class="mk-vistas" role="radiogroup" aria-label="Gráfico">
+          <button type="button" role="radio" aria-checked="true" data-mk-vista="vizinhos">Vizinhos</button>
+          <button type="button" role="radio" aria-checked="false" data-mk-vista="anos">Por ano</button>
+        </div>
+        <div class="mk-graf mk-vizinhos ativo"></div>
+        <div class="mk-graf mk-anos"></div>
+      </div>
+    </div>
+    <div class="mk-pe">
+      <p></p>
+      <button type="button" class="mk-como">Como ler</button>
+    </div>
+  </div>
+  <dialog class="mk-dialogo" aria-labelledby="mk-dlg-t">
+    <h3 id="mk-dlg-t">Como ler estes números</h3>
+    <p><b>Não é preço nem avaliação.</b> O ITBI é o imposto pago na compra de um imóvel. O número é o valor que a Prefeitura usou para calcular o imposto, dividido pela área. Ele é maior que o valor declarado pelo comprador em metade das compras de terreno e casa e em 4 de cada 10 de apartamento. Nunca é menor.</p>
+    <p><b>É do bairro, não deste lote.</b> Não multiplique pela área do terreno: lotes do mesmo bairro mudam muito em tamanho, zona e relevo.</p>
+    <p><b>Mediana:</b> metade das compras ficou abaixo dela. "Metade entre X e Y" é a faixa do meio. De 5 a 9 compras vêm marcadas como poucos casos.</p>
+    <p><b>Quando não há número:</b> menos de 5 compras (em casa, menos de 10), ou um só prédio ou rua pesando demais. Em terreno, a mesma rua no mesmo dia conta como uma compra.</p>
+    <p><b>Apartamento e casa</b> usam a área construída do cadastro (na casa, o valor inclui o terreno, às vezes comprado para demolir, e é dividido só pela construção). Novos e antigos entram juntos. Valores da época, sem correção pela inflação.</p>
+    <p><b>Obras:</b> projetos novos aprovados (aprovado não quer dizer construído) e baixas de construção, o habite-se. Unidades contam uma vez por obra. Ano com menos de 5 fica sem número e fora da soma.</p>
+    <p class="mk-fontes"><a href="https://dados.pbh.gov.br/dataset/itbi-relatorios" target="_blank" rel="noopener">ITBI</a> · <a href="https://dados.pbh.gov.br/dataset/projeto-edificacao-licenciado" target="_blank" rel="noopener">projetos aprovados</a> · <a href="https://dados.pbh.gov.br/dataset/baixas-de-construcao-concedidas" target="_blank" rel="noopener">habite-se</a> (PBH, CC BY, agregados pelo Gabarito)</p>
+    <button type="button" class="botao botao-mini" data-mk-fechar>Fechar</button>
+  </dialog>
+</div>

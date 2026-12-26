@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block titulo %}Explore a cidade pela lei: o que BH permite em cada lugar — Gabarito{% endblock %}
 {% block descricao %}Descubra onde Belo Horizonte permite prédio alto, onde protege casas antigas e onde a lei concentra comércio. Perguntas prontas, contagem sobre todos os 365 mil lotes e cada lote explicado em linguagem simples, com dados públicos da PBH.{% endblock %}
-{% block cabeca %}<link rel="stylesheet" href="{{ asset('onde.css') }}"><link rel="stylesheet" href="{{ asset('onde-v6.css') }}"><link rel="stylesheet" href="{{ asset('onde-frase.css') }}">{% endblock %}
+{% block cabeca %}<link rel="stylesheet" href="{{ asset('abas.css') }}"><link rel="stylesheet" href="{{ asset('onde.css') }}"><link rel="stylesheet" href="{{ asset('onde-v6.css') }}"><link rel="stylesheet" href="{{ asset('onde-frase.css') }}">{% endblock %}
 {% block corpo_classe %}onde-tela{% endblock %}
 {% block conteudo %}
 {#  v5, enquadramento de 23/12/2026: transparência urbana (direito à informação), para morador e estudante.
@@ -11,6 +11,8 @@
 
 
 <div class="v6-mapa" id="v6-mapa">
+    <script>/* veio da ficha: a foto do mapa dela fica no fundo até o mapa daqui abrir no mesmo ponto (script.js guarda; onde-voo.js recua a câmera) */
+    try{var g=JSON.parse(sessionStorage.getItem("gab-camera")||"null");sessionStorage.removeItem("gab-camera");if(g&&Date.now()-g.t<30000){window.__vinda=g;if(/^data:image\/jpeg;base64,/.test(g.q||"")){var m=document.getElementById("v6-mapa");m.style.backgroundImage="url("+g.q+")";m.style.backgroundSize="cover";m.style.backgroundPosition="center";m.classList.add("com-foto")}}}catch(e){}</script>
     <div class="voo" id="voo" data-js="{{ asset('onde-voo.js') }}" data-mljs="{{ asset('vendor/maplibre-gl.js') }}" data-mlcss="{{ asset('vendor/maplibre-gl.css') }}" hidden>
       <div class="voo-mapa" id="voo-mapa" role="application" aria-label="Mapa 3D de BH: toque numa regional para voar até ela e num lote aceso para ver o que a lei permite"></div>
       <div class="voo-topo">
@@ -21,24 +23,51 @@
       <p class="voo-legenda mono" id="voo-legenda"><i class="esc"></i> mais alto e mais forte = maior parte dos lotes da regional responde</p>
       <p class="voo-aviso">Os blocos em 3D são os prédios que existem hoje<span id="voo-fonte"></span>. A cor mostra o que a lei permite, não o que vai ser construído. Fundo © OpenStreetMap · OpenFreeMap</p>
       </div>
-      <div class="voo-cartao" id="voo-cartao" hidden></div>
     </div>
 </div>
-<aside class="v6-painel" id="v6-painel" aria-label="Perguntas e resposta">
-  <button type="button" class="v6-alca" id="v6-alca" aria-expanded="true"><span class="v6-alca-txt">Esconder perguntas</span></button>
-  <nav class="v6-abas" id="v6-abas" role="tablist" aria-label="Partes do painel">
-    <button type="button" role="tab" data-aba="perguntar" aria-selected="true">Perguntar</button>
-    <button type="button" role="tab" data-aba="resposta">Resposta <b class="v6-conta" id="v6-conta">—</b></button>
-    <button type="button" role="tab" data-aba="lotes">Lotes</button>
-    <button type="button" role="tab" data-aba="sobre">Sobre</button>
-  </nav>
+<aside class="v6-painel px" id="v6-painel" data-passo="cidade" aria-label="Explorar a cidade: pergunta e resposta">
+  <button type="button" class="v6-alca" id="v6-alca" aria-expanded="true"><span class="v6-alca-txt">Esconder painel</span></button>
+  <header class="px-topo">
+    <nav class="abas px-trilha" aria-label="Onde você está">
+      <button type="button" data-p="cidade" aria-current="step"><svg class="aba-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15"/></svg><b>A cidade</b><small>BH inteira</small></button>
+      <button type="button" data-p="lugar" disabled><svg class="aba-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.1-7-11.5a7 7 0 0 1 14 0C19 14.900 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.4"/></svg><b id="px-t-lugar">Um lugar</b><small id="px-s-lugar">bairro ou regional</small></button>
+      <button type="button" data-p="lote" disabled><svg class="aba-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6l10-3 5 8-3 10-13-2z"/></svg><b>Um lote</b><small>o que pode</small></button>
+    </nav>
+  </header>
+  <div class="carimbo px-carimbo">
+    <div><span class="k">Documento</span><span class="titulo" id="px-doc">Ficha da cidade</span></div>
+    <div><span class="k">Base</span><span class="v" id="c-base">365.539 lotes · dados de 14/11/2026</span></div>
+    <button type="button" class="fr-info" id="px-info" aria-pressed="false" aria-label="Sobre esta busca: fontes e limites" title="Sobre: fontes e limites">i</button>
+  </div>
   <div class="v6-rolo" id="v6-rolo">
-  <div class="v6-cab" data-aba="perguntar">
-    <p class="rotulo-secao">Explore a cidade pela lei · em breve</p>
-    <h1 class="onde-h1">Escolha as regras. O mapa acha os lotes.</h1>
-    <p class="onde-sub">Em vez de um endereço, diga o que procura: o mapa acende os lotes de BH que se encaixam.</p>
-    <p class="k v6-prontas-k">Comece por uma pergunta pronta</p>
-    <div class="prontas" id="prontas" role="group" aria-label="Perguntas prontas">
+    <p class="px-carga" id="resumo" role="status">Carregando os lotes de BH…</p>
+
+    <section class="px-passo fr" id="px-pergunta" data-em="cidade lugar">
+      <div class="px-intro" data-so="cidade">
+        <h1 class="onde-h1">O que a lei permite no seu pedaço de BH?</h1>
+        <p class="px-breve"><b>Em breve.</b> Você já pode ver como vai ser; o uso ainda não abriu.</p>
+      </div>
+      <div class="q-lugar px-busca" data-so="cidade">
+        <label for="bairro">Comece pelo seu bairro</label>
+        <input id="bairro" list="lista-bairros" placeholder="digite o nome do bairro" autocomplete="off" spellcheck="false" enterkeyhint="search">
+        <datalist id="lista-bairros"></datalist>
+        <p class="sub" id="lugar-dica" hidden></p>
+      </div>
+      <p class="px-ou" data-so="cidade">ou veja a cidade inteira</p>
+      <div class="origem" id="origem" hidden></div>
+
+      <p class="fr-frase" id="fr-frase">Lotes onde a lei deixa construir <button type="button" class="fr-p" data-m="c"></button> em <button type="button" class="fr-p" data-m="z"></button>, <button type="button" class="fr-p" data-m="lugar"></button><span id="fr-mais-txt"></span>.</p>
+      <div class="fr-resp" aria-live="polite">
+        <span class="k">Lotes que respondem</span>
+        <div class="fr-num"><b id="fr-n">—</b><span id="fr-de">&nbsp;</span></div>
+        <div class="fr-barra" aria-hidden="true"><i id="fr-fatia"></i></div>
+        <p class="px-compara" id="px-compara" hidden></p>
+      </div>
+      <details class="px-mais" id="px-ajustar">
+        <summary>Mudar a pergunta</summary>
+        <div class="fr-mais" role="group" aria-label="Acrescentar uma condição"><span class="k">Acrescentar</span><button type="button" class="fr-add" data-m="a">+ tamanho</button><button type="button" class="fr-add" data-m="pt">+ patrimônio</button><button type="button" class="fr-add" data-m="ad">+ regra especial</button><button type="button" class="fr-add" data-m="ce">+ comércio</button><button type="button" class="fr-add" data-m="rs">+ risco</button></div>
+        <p class="k">Perguntas prontas</p>
+        <div class="prontas" id="prontas" role="group" aria-label="Perguntas prontas">
       <button type="button" data-q="c=alto&ord=pot">Onde a lei deixa construir mais?</button>
       <button type="button" data-q="pt=sim" data-foco="bairro">Quais lotes do meu bairro são protegidos pelo patrimônio?</button>
       <button type="button" data-q="c=baixo">Onde a lei quer manter o bairro baixo?</button>
@@ -47,22 +76,36 @@
       <button type="button" data-q="c=alto" data-compara="1">Como a regra muda entre a Pampulha e o Centro-Sul?</button>
       <button type="button" data-q="rs=sim">Onde há risco de inundação ou deslizamento mapeado?</button>
     </div>
-  </div>
-<article class="ficha ficha-cidade" id="cidade" aria-busy="true">
-  <div class="carimbo" data-aba="resposta">
-    <div><span class="k">Documento</span><span class="titulo">Ficha da cidade</span></div>
-    <div><span class="k">Base</span><span class="v" id="c-base">365.539 lotes · dados de 14/11/2026</span></div>
-  </div>
-  <div class="geocodificado onde-resumo" data-aba="resposta">
-    <span id="resumo">Carregando os lotes de BH…</span>
-    <button type="button" class="botao botao-mini" id="copiar">Copiar link desta pergunta</button>
-  </div>
-  <div class="origem" id="origem" data-aba="resposta" hidden></div>
+        <div id="px-arq"></div>
+        <button type="button" class="link-btn" id="copiar">Copiar link desta pergunta</button>
+      </details>
 
-  <section class="fsec" id="s1" data-aba="perguntar">
-    <header class="fsec-cab"><span class="num">01</span><h3>O que você quer saber</h3><span class="fonte mono">o número é quantos lotes dá</span></header>
-    <form id="pergunta" onsubmit="return false">
-      <div class="celulas">
+      <div class="px-cidade" data-so="cidade">
+        <p class="k">Ou escolha uma regional</p>
+        <ol class="fr-regs" id="fr-regs"></ol>
+      </div>
+      <div class="px-bairros" data-so="lugar" id="px-bairros">
+        <p class="k" id="fr-bt">Bairros com mais lotes</p>
+        <ol class="fr-bairros" id="fr-bairros"></ol>
+      </div>
+      <details class="px-mais px-ex" id="px-ex">
+        <summary>Ver exemplos de lotes</summary>
+        <div class="ordem" role="group" aria-label="Ordem dos exemplos">
+          <button type="button" data-ord="pot">Mais pode construir</button>
+          <button type="button" data-ord="area">Maior terreno</button>
+        </div>
+        <ol class="px-lista" id="prancha"></ol>
+        <button type="button" class="botao botao-claro mais" id="mais" hidden>Mostrar mais</button>
+        <p class="sub" id="prancha-nota"></p>
+      </details>
+      <p class="fr-nota" id="fr-nota"></p>
+
+      <div class="fr-menu" id="fr-m-lugar" hidden>
+        <p class="k">Região da cidade</p>
+        <div class="ops ops-lugar" id="ops-lugar"><button type="button" data-r="">Toda BH</button></div>
+        <p class="sub">As nove regionais da Prefeitura. Cada bairro conta inteiro na regional onde fica o centro dos seus lotes (aproximado na divisa). Para um bairro, volte a "A cidade" e digite o nome.</p>
+      </div>
+      <div class="fr-menu" id="fr-m-c" hidden>
         <fieldset class="cel cel-3 q" data-c="c"><legend class="k">Quanto se pode construir</legend>
           <div class="ops">
             <button type="button" data-v="">Tanto faz<small>&nbsp;</small></button>
@@ -70,8 +113,10 @@
             <button type="button" data-v="medio">Médio<small>de 1× a 2×</small></button>
             <button type="button" data-v="alto">Muito<small>mais de 2×</small></button>
           </div>
-          <p class="sub">É o coeficiente de aproveitamento máximo (CA): 2× quer dizer que a soma dos andares pode chegar ao dobro da área do terreno.</p>
+          <p class="sub">É o coeficiente de aproveitamento máximo (CA): 2× quer dizer que a soma dos andares pode chegar ao dobro da área do terreno. Em centralidade regional, vale o CA de centralidade.</p>
         </fieldset>
+      </div>
+      <div class="fr-menu" id="fr-m-z" hidden>
         <fieldset class="cel cel-3 q" data-c="z"><legend class="k">Que tipo de área é</legend>
           <div class="ops">
             <button type="button" data-v="">Qualquer<small>&nbsp;</small></button>
@@ -83,18 +128,7 @@
           </div>
         </fieldset>
       </div>
-      <div class="celulas">
-        <div class="cel cel-full q-lugar">
-          <span class="k">Região da cidade</span>
-          <div class="ops ops-lugar" id="ops-lugar"><button type="button" data-r="">Toda BH<small>—</small></button></div>
-          <label class="lugar-campo"><span class="sr">Bairro</span><input id="bairro" list="lista-bairros" placeholder="ou digite o seu bairro" autocomplete="off" spellcheck="false" enterkeyhint="search"></label>
-          <datalist id="lista-bairros"></datalist>
-          <p class="sub" id="lugar-dica">As nove regionais da Prefeitura. Cada bairro conta inteiro na regional onde fica o centro dos seus lotes (aproximado na divisa).</p>
-        </div>
-      </div>
-      <details class="mais-q" id="mais-q">
-      <summary><span class="k">Mais perguntas</span><span class="mais-resumo" id="mais-resumo">tamanho, patrimônio, regras especiais, comércio, risco</span></summary>
-      <div class="celulas">
+      <div class="fr-menu" id="fr-m-a" hidden>
         <fieldset class="cel cel-2 q" data-c="a"><legend class="k">Tamanho do terreno</legend>
           <div class="ops ops-col">
             <button type="button" data-v="">Qualquer</button>
@@ -103,12 +137,16 @@
             <button type="button" data-v="1000-">Mais de 1.000 m²<small>terreno grande</small></button>
           </div>
         </fieldset>
+      </div>
+      <div class="fr-menu" id="fr-m-pt" hidden>
         <fieldset class="cel cel-2 q" data-c="pt"><legend class="k">Protegido pelo patrimônio</legend>
           <div class="ops ops-col">
             <button type="button" data-v="">Tanto faz</button>
             <button type="button" data-v="sim">Só os protegidos<small>tombado ou no entorno protegido (IEPHA, IPHAN)</small></button>
           </div>
         </fieldset>
+      </div>
+      <div class="fr-menu" id="fr-m-ad" hidden>
         <fieldset class="cel cel-2 q" data-c="ad"><legend class="k">Área com regra especial</legend>
           <div class="ops ops-col">
             <button type="button" data-v="">Tanto faz</button>
@@ -116,13 +154,15 @@
           </div>
         </fieldset>
       </div>
-      <div class="celulas">
+      <div class="fr-menu" id="fr-m-ce" hidden>
         <fieldset class="cel cel-3 q" data-c="ce"><legend class="k">Comércio e serviço</legend>
           <div class="ops ops-col">
             <button type="button" data-v="">Tanto faz</button>
             <button type="button" data-v="sim">Na centralidade<small>o lote toca um eixo de comércio e serviço do Plano Diretor</small></button>
           </div>
         </fieldset>
+      </div>
+      <div class="fr-menu" id="fr-m-rs" hidden>
         <fieldset class="cel cel-3 q" data-c="rs"><legend class="k">Risco mapeado pela Prefeitura</legend>
           <div class="ops ops-col">
             <button type="button" data-v="">Tanto faz</button>
@@ -130,85 +170,36 @@
           </div>
         </fieldset>
       </div>
-      </details>
-    </form>
-  </section>
+    </section>
 
-  <section class="fsec" id="s2" data-aba="resposta">
-    <header class="fsec-cab"><span class="num">02</span><h3>Resposta</h3><span class="fonte mono">conta sobre todos os lotes</span></header>
-    <p class="frase-resumo" id="frase">&nbsp;</p>
-    <div class="celulas">
-      <div class="cel cel-2 r-total"><span class="k">Lotes que respondem</span><span class="v vnum grande" id="r-total">—</span><span class="sub" id="r-de">&nbsp;</span></div>
-      <div class="cel cel-2"><span class="k">Mais lotes, em número</span><span class="v" id="r-onde">—</span><span class="sub" id="r-onde-sub">&nbsp;</span></div>
-      <div class="cel cel-2"><span class="k">Não verificados · fora da conta</span><span class="v vnum" id="r-nv">—</span><span class="sub" id="r-nv-sub">&nbsp;</span></div>
-      <div class="cel cel-full aviso-cel"><span class="sub">Informação baseada na Lei 11.181/2019 e em dados públicos da PBH, para consulta e estudo. Não substitui a consulta oficial à Prefeitura. Dado ausente aparece como "Não verificado". Regras podem mudar com a revisão do Plano Diretor em curso.</span></div>
-    </div>
-  </section>
+    <section class="px-passo" id="px-lote" data-em="lote" aria-live="polite"></section>
 
-  <section class="fsec" id="s3" data-aba="resposta">
-    <header class="fsec-cab"><span class="num">03</span><h3>Onde ficam</h3><span class="fonte mono">regionais e bairros da PBH</span></header>
-    <div class="celulas onde-grid">
-      <div class="cel cel-3 mapa-reg-cel">
-        <svg id="mapa-reg" class="mapa-reg" role="img" aria-label="As nove regionais de BH, mais escuras onde a resposta pesa mais"></svg>
-        <p class="sub legenda"><i class="esc"></i> mais escuro = maior parte dos lotes da regional · o número é a % · toque para escolher</p>
-      </div>
-      <div class="cel cel-3">
-        <span class="k" id="b-titulo">Bairros com mais lotes</span>
-        <ol class="bairros" id="bairros"></ol>
-      </div>
-    </div>
-  </section>
-
-  <section class="fsec" id="s4" data-aba="lotes">
-    <header class="fsec-cab"><span class="num">04</span><h3>Alguns lotes, explicados</h3><span class="fonte mono">desenho em escala real</span></header>
-    <div class="ordem" role="tablist" aria-label="Ordem dos lotes">
-      <span class="k">Ordem</span>
-      <button type="button" data-ord="pot" role="tab">Quanto se pode construir</button>
-      <button type="button" data-ord="area" role="tab">Tamanho do terreno</button>
-      <span class="escala mono" id="escala"></span>
-    </div>
-    <div class="prancha" id="prancha"></div>
-    <p class="sub prancha-nota" id="prancha-nota"></p>
-    <button type="button" class="botao botao-claro mais" id="mais" hidden>Mostrar mais 12</button>
-  </section>
-
-  <section class="fsec" id="s5" data-aba="lotes">
-    <header class="fsec-cab"><span class="num">05</span><h3>A quadra</h3><span class="fonte mono" id="q-nome">contornos reais · 1 km</span></header>
-    <div class="planta-caixa" id="planta-caixa">
-      <svg id="planta" class="planta" role="img" aria-label="Contornos reais dos lotes do quadrado; em destaque, os que respondem à pergunta"></svg>
-      <p class="planta-vazia sub" id="planta-vazia">Escolha um lote em 04 ("Ver na quadra") para ver os vizinhos e, em destaque, os outros lotes que respondem à pergunta.</p>
-      <div class="cartao" id="cartao" hidden></div>
-    </div>
-  </section>
-
-  <section class="fsec" id="s6" data-aba="sobre">
-    <header class="fsec-cab"><span class="num">06</span><h3>O que esta ficha não sabe</h3></header>
+    <section class="px-passo" id="px-sobre" data-em="sobre">
+      <p class="sub">Informação baseada na Lei 11.181/2019 e em dados públicos da PBH, para consulta e estudo. Não substitui a consulta oficial à Prefeitura. Dado ausente aparece como "Não verificado". Regras podem mudar com a revisão do Plano Diretor em curso.</p>
+      <section class="fsec" id="s6">
+    <header class="fsec-cab"><h3>O que esta ficha não sabe</h3></header>
     <ul class="naosabe">
       <li>Altura máxima, afastamentos, taxa de ocupação e o limite dos aviões (CINDACTA): só a ficha de cada lote calcula. Por isso aqui não se fala em "andares".</li>
       <li>Preço, dono e se o lote está à venda: não estão nos dados abertos, e esta ficha não é para isso.</li>
       <li>Patrimônio: tombamentos e entornos que estão nas camadas públicas da PBH. Um bem em estudo de tombamento pode não aparecer.</li>
-      <li>Lote sem o dado que a pergunta exige não entra e é contado como "Não verificado" em 02, nunca como "não".</li>
+      <li>Lote sem o dado que a pergunta exige não entra e é contado como "Não verificado" abaixo do número, nunca como "não".</li>
       <li>Dados de <span id="r-data">14/11/2026</span>. Fonte: PBH/Prodabel, CC BY 4.0; zoneamento da Lei 11.181/2019.</li>
     </ul>
   </section>
 
-  <section class="fsec fsec-cmpu" id="s7" data-aba="sobre">
-    <header class="fsec-cab"><span class="num">07</span><h3>A lei está em revisão</h3></header>
+  <section class="fsec fsec-cmpu" id="s7">
+    <header class="fsec-cab"><h3>A lei está em revisão</h3></header>
     <div class="cmpu">
       <p>A 7ª Conferência Municipal de Política Urbana avalia o Plano Diretor de BH, a lei que define tudo o que esta ficha mostra: adensamento, centralidades, patrimônio. A Prefeitura abriu escutas públicas para qualquer morador.</p>
       <a class="botao" href="https://prefeitura.pbh.gov.br/setima-cmpu" target="_blank" rel="noopener" data-ga="saida_cmpu">Saiba como participar, na página da Prefeitura →</a>
     </div>
   </section>
 
-  <div class="ficha-rodape" data-aba="sobre"><span>Para consulta e estudo: não substitui a consulta oficial à Prefeitura. Plano Diretor em revisão.</span></div>
-</article>
+      </section>
   </div>
 </aside>
 
-<div class="barra-resposta" id="barra-resposta" aria-hidden="true"><b id="br-n">—</b> <span>lotes respondem</span><a href="#s4">Ver os lotes ↓</a></div>
-
 <script src="{{ asset('onde-breve.js') }}" defer></script>
-<script src="{{ asset('onde-painel.js') }}" defer></script>
 <script src="{{ asset('onde-v6.js') }}" defer></script>
 <script src="{{ asset('onde.js') }}" defer></script>
 <script src="{{ asset('onde-frase.js') }}" defer></script>

@@ -1,8 +1,8 @@
 {% extends "base.html" %}
-{% block titulo %}Gabarito: zoneamento de lote em BH, DXF e 3D (SIURBE, BHMAP){% endblock %}
-{% block descricao %}Zoneamento, coeficientes e afastamentos de um lote de BH por endereço. Baixe o lote em DXF e o entorno em 3D com terreno. Grátis e sem cadastro.{% endblock %}
+{% block titulo %}Gabarito: zoneamento de lote em BH e DXF (SIURBE, BHMAP){% endblock %}
+{% block descricao %}Zoneamento, coeficientes e afastamentos de um lote de BH por endereço. Baixe o lote em DXF para CAD; o entorno em 3D vem em breve. Grátis e sem cadastro.{% endblock %}
 
-{% block cabeca %}<link rel="stylesheet" href="{{ asset('onde.css') }}">{% endblock %}
+{% block cabeca %}<link rel="stylesheet" href="{{ asset('onde.css') }}"><link rel="stylesheet" href="{{ asset('abas.css') }}"><link rel="stylesheet" href="{{ asset('inicio.css') }}"><script src="{{ asset('abas.js') }}" defer></script>{% endblock %}
 {% block conteudo %}
 
 <div class="carregando-overlay" id="carregando-overlay" hidden aria-hidden="true">
@@ -13,9 +13,9 @@
 </div>
 
 <header class="hero">
-  <div class="container">
+  <div class="container hero-dobra">
 
-    <div>
+    <div class="hero-texto">
       <h1>Gabarito<span class="ponto">.</span></h1>
       <p class="subtitulo">
         Os parâmetros urbanísticos de qualquer lote de BH, em segundos.
@@ -23,48 +23,50 @@
       <p class="apoio">
         Zoneamento, coeficientes, afastamentos, proteção cultural e altura do
         CINDACTA, direto das camadas oficiais da Prefeitura. Com o desenho do
-        lote, o entorno em 3D e o arquivo para o CAD.
+        lote e o arquivo para o CAD.
       </p>
-      <div class="hero-modos" id="hero-modos">
-        <button type="button" class="hm mono ativo" data-modo="endereco">Endereço</button>
-        <button type="button" class="hm mono" data-modo="indice">Índice cadastral</button>
-      </div>
-      <form class="busca-hero" method="post" action="/consulta">
-        <input type="hidden" name="modo" id="hero-modo" value="endereco">
-        <input type="text" name="endereco" id="busca-input" placeholder="Ex.: Rua Fernandes Tourinho, 200"
-               autocomplete="street-address" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="search">
-        <input type="text" name="indice_cadastral" id="busca-indice" placeholder="Ex.: 863004A004 0034" hidden
-               autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="search">
-        <button class="botao" type="submit">Consultar</button>
-      </form>
-      {# v5 (23/12): a segunda entrada do hero é a cidade inteira, pela lei (transparência urbana, não "ache seu terreno") #}
-      <div class="hero-inversa v5" id="hero-inversa">
-        <p class="hi-titulo"><span class="tag-novo">Novo</span>Sem endereço? Explore a cidade pela lei</p>
-        <div class="hi-ops">
-          <a href="/onde#c=alto" data-ga="cta_buscar" data-ga-onde="home_hero_alto">Onde a lei deixa construir mais<small>prédios altos</small></a>
-          <a href="/onde#pt=sim" data-ga="cta_buscar" data-ga-onde="home_hero_patrimonio">O que é protegido<small>patrimônio</small></a>
-          <a href="/onde#ce=sim" data-ga="cta_buscar" data-ga-onde="home_hero_comercio">Onde fica o comércio<small>centralidades</small></a>
+      <div class="peca" data-escolha>
+        {% include "_escolha.html" %}
+        <div class="peca-corpo">
+          <form class="busca-hero" method="post" action="/consulta">
+            <input type="hidden" name="modo" id="hero-modo" value="endereco">
+            <input type="text" name="endereco" id="busca-input" placeholder="Ex.: Rua Fernandes Tourinho, 200" aria-label="Endereço do lote"
+                   autocomplete="street-address" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="search">
+            <input type="text" name="indice_cadastral" id="busca-indice" placeholder="Ex.: 863004A004 0034" hidden aria-label="Índice cadastral"
+                   autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="search">
+            <button class="botao" type="submit">Consultar</button>
+          </form>
+          <div class="hero-modos" id="hero-modos">
+            <span class="peca-por">Buscar por</span>
+            <button type="button" class="hm mono ativo" data-modo="endereco">Endereço</button>
+            <button type="button" class="hm mono" data-modo="indice">Índice cadastral</button>
+          </div>
         </div>
       </div>
+      {# a cidade inteira pela lei: entrada discreta, uma linha só (os três cards saíram a pedido do dono, 24/12) #}
+      <p class="hero-cidade">Sem endereço? <a href="/onde" data-ga="cta_buscar" data-ga-onde="home_hero_explorar">Explorar a cidade pela lei <span aria-hidden="true">→</span></a> <small class="tag-nova">em breve</small></p>
     </div>
 
     {% include "_mapa_bh.html" %}
 
   </div>
 
+  {# fora da primeira tela: aparece ao rolar (pedido do dono, 25/12) #}
+  <div class="container prova-abaixo">
   {# Prova de confiança: o Arthur foi selecionado na 15ª edição (lista oficial de 04/12/2026: 17 projetos em Tecnologias Urbanas,
-     selecionados entre as inscrições do Brasil todo). Só diz "selecionado": não é prêmio nem vitória. Logos tirados do site oficial. #}
-  <div class="hero-confianca">
-    <a class="confianca-card" href="https://www.institutoclaro.org.br/campus-mobile/noticias/campus-mobile-conheca-os-projetos-selecionados-para-a-15a-edicao/" rel="noopener" target="_blank" data-ga="clique_campus_mobile" data-ga-onde="home_confianca">
-      <span class="confianca-corpo">
-        <span class="confianca-texto"><b>Um dos 17 projetos selecionados em todo o Brasil</b> para a categoria Tecnologias Urbanas do Campus Mobile, 15ª edição.</span>
-        <span class="confianca-link">Ver a lista oficial →</span>
-      </span>
-      <span class="confianca-logos">
-        <span class="confianca-logo"><img src="/static/parceiros/campus-mobile-15.png" alt="Campus Mobile, 15ª edição" width="512" height="157" loading="lazy"></span>
-        <span class="confianca-logo"><img src="/static/parceiros/instituto-claro.png" alt="Instituto Claro" width="430" height="74" loading="lazy"></span>
-      </span>
-    </a>
+       selecionados entre as inscrições do Brasil todo). Só diz "selecionado": não é prêmio nem vitória. Logos tirados do site oficial. #}
+    <div class="hero-confianca">
+      <a class="confianca-card" href="https://www.institutoclaro.org.br/campus-mobile/noticias/campus-mobile-conheca-os-projetos-selecionados-para-a-15a-edicao/" rel="noopener" target="_blank" data-ga="clique_campus_mobile" data-ga-onde="home_confianca">
+        <span class="confianca-corpo">
+          <span class="confianca-texto"><b>Um dos 17 projetos selecionados em todo o Brasil</b> para a categoria Tecnologias Urbanas do Campus Mobile, 15ª edição.</span>
+          <span class="confianca-link">Ver a lista oficial →</span>
+        </span>
+        <span class="confianca-logos">
+          <span class="confianca-logo"><img src="/static/parceiros/campus-mobile-15.png" alt="Campus Mobile, 15ª edição" width="512" height="157" loading="lazy"></span>
+          <span class="confianca-logo"><img src="/static/parceiros/instituto-claro.png" alt="Instituto Claro" width="430" height="74" loading="lazy"></span>
+        </span>
+      </a>
+    </div>
   </div>
 </header>
 
@@ -144,15 +146,6 @@
 
 <section class="faixa-escura" id="baixar-cad">
   <div class="container reveal">
-    <div class="card-cad">
-      <p class="rotulo-secao">Para o CAD</p>
-      <h2 class="titulo-secao">Baixe o lote em DXF, pronto para abrir no AutoCAD.</h2>
-      <p>Um arquivo .dxf com o contorno oficial do lote, o envelope construtivo, a projeção máxima, a faixa permeável e as construções existentes, cada um em uma camada, e você liga só as que quer. As coordenadas vêm em UTM real (SIRGAS 2000 / 23S), então o desenho entra na posição certa sobre o levantamento. Funciona no AutoCAD, Revit, SketchUp e na maioria dos programas de CAD. Grátis e sem cadastro.</p>
-      <div class="cta-meio">
-        <a class="botao botao-claro" href="/baixar-lote-dxf-bh" data-ga="cta_dxf" data-ga-onde="home_baixar_cad">Ver o que vem no arquivo →</a>
-      </div>
-    </div>
-
     <div class="card3d card3d-sobe" id="baixar-3d">
       <div class="card3d-texto">
         <p class="rotulo-secao"><span class="tag-novo">Em breve</span>Entorno em 3D</p>
@@ -165,13 +158,48 @@
         </ul>
         <div class="cta-meio">
           <a class="botao botao-claro" href="/baixar-lote-dxf-bh#entorno-3d" data-ga="cta_3d" data-ga-onde="home_baixar_3d">Ver como funciona →</a>
+          <a class="botao botao-claro" href="/baixar-lote-dxf-bh" data-ga="cta_dxf" data-ga-onde="home_baixar_cad">Só o lote em DXF (já disponível) →</a>
         </div>
       </div>
       <figure class="card3d-fig">
-        <canvas id="home-3d-canvas" data-url="{{ asset('home-3d-dados.json') }}" role="img" aria-label="Modelo 3D girando: prédios de um trecho de Belo Horizonte sobre o relevo do terreno, com o lote em destaque"></canvas>
-        <figcaption class="mono">Modelo real de um lote de BH, raio de 300 m. Arraste para girar. Prédios: Overture Maps e OpenStreetMap; altura e curvas de nível: Prefeitura de BH (2015).</figcaption>
+        <video class="laco" muted loop playsinline preload="none" poster="{{ asset('home-volume.jpg') }}" data-src="{{ asset('home-volume.mp4') }}" aria-label="Prédios de um trecho de Belo Horizonte em 3D, girando, com o lote em destaque"></video>
+        <figcaption class="mono">Modelo real de um lote de BH, raio de 300 m. Prédios: Overture Maps e OpenStreetMap; altura e curvas de nível: Prefeitura de BH (2015).</figcaption>
       </figure>
     </div>
+  </div>
+</section>
+
+<section class="faixa" id="estudos">
+  <div class="container reveal est2 est2-inv">
+    <div>
+      <p class="rotulo-secao">Estudos</p>
+      <h2 class="titulo-secao">Veja o sol no seu lote antes de desenhar.</h2>
+      <p>Sombras em qualquer dia e hora sobre os prédios vizinhos, o caminho do sol no céu, as horas de sol no chão e a altura que a lei permite.</p>
+      <ul class="est2-lista"><li><b>Sol</b> na ficha, aba Estudos</li><li><b>Vento</b> em 3D, na mesma aba</li></ul>
+      <div class="cta-meio"><a class="botao" href="/consulta" data-ga="cta_consultar" data-ga-onde="home_estudos">Estudar um lote →</a></div>
+    </div>
+    <figure class="quadro"><video class="laco" muted loop playsinline preload="none" poster="{{ asset('home-estudos.jpg') }}" data-src="{{ asset('home-estudos.mp4') }}" aria-label="O sol e o vento passando por um lote e seus vizinhos, em 3D"></video><figcaption class="mono">Ilustração sobre prédios reais de um lote de BH.</figcaption></figure>
+  </div>
+</section>
+
+
+
+{# Explore a cidade pela lei (v5, enquadramento de 23/12/2026; antes "a pergunta ao contrário"). As faixas alternam escuro/claro pela posição: esta entra escura. A frase é a
+   mesma de /onde; aqui ela só monta o link (o índice de 6 MB só desce lá). #}
+<section class="faixa-escura" id="encontrar">
+  <div class="container reveal exp2">
+    <div>
+      <p class="rotulo-secao"><span class="tag-novo">Em breve</span>Explorar a cidade</p>
+      <h2 class="titulo-secao">Onde em BH a lei deixa construir mais?</h2>
+      <p>Em vez de consultar um lote de cada vez, olhe a cidade inteira: regional, bairro, lote.</p>
+      <div class="exp2-perguntas">
+        <a href="/onde#c=alto" data-ga="cta_buscar" data-ga-onde="home_pronta_alto">Construir mais</a>
+        <a href="/onde#c=baixo" data-ga="cta_buscar" data-ga-onde="home_pronta_baixo">Bairro baixo</a>
+        <a href="/onde#pt=sim" data-ga="cta_buscar" data-ga-onde="home_pronta_patrimonio">Patrimônio</a>
+        <a href="/onde#rs=sim&amp;c=" data-ga="cta_buscar" data-ga-onde="home_pronta_risco">Risco mapeado</a>
+      </div>
+    </div>
+    <a class="exp2-mapa" href="/onde" data-ga="cta_buscar" data-ga-onde="home_explorar"><figure class="quadro"><video class="laco" muted loop playsinline preload="none" poster="{{ asset('home-explorar.jpg') }}" data-src="{{ asset('home-explorar.mp4') }}" aria-label="A página Explorar a cidade aproximando de um bairro em 3D"></video><figcaption class="mono">Gravado na própria página de explorar.</figcaption></figure></a>
   </div>
 </section>
 
@@ -236,47 +264,19 @@
   </div>
 </section>
 
-{# Explore a cidade pela lei (v5, enquadramento de 23/12/2026; antes "a pergunta ao contrário"). As faixas alternam escuro/claro pela posição: esta entra escura. A frase é a
-   mesma de /onde; aqui ela só monta o link (o índice de 6 MB só desce lá). #}
-<section class="faixa-escura" id="encontrar">
-  <div class="container reveal">
-    <p class="rotulo-secao"><span class="tag-novo">Em breve</span>Explore a cidade pela lei</p>
-    <h2 class="titulo-secao">Escolha as regras. O mapa acha os lotes.</h2>
-    <p class="enc-sub">A ficha de um lote mostra o que a lei permite ali. A ficha da cidade faz a mesma pergunta para os 365 mil lotes de uma vez, para quem mora, estuda ou só tem curiosidade sobre o próprio bairro.</p>
-    <div class="enc-v5">
-      <div class="enc-ficha enc-prontas">
-        <div class="enc-carimbo"><span class="k">Documento</span><b>Ficha da cidade</b></div>
-        <div class="enc-q enc-lista"><span class="k">Perguntas prontas · um toque</span>
-          <a href="/onde#c=alto" data-ga="cta_buscar" data-ga-onde="home_pronta_alto">Onde a lei deixa construir mais?</a>
-          <a href="/onde#pt=sim" data-ga="cta_buscar" data-ga-onde="home_pronta_patrimonio">Quais lotes são protegidos pelo patrimônio?</a>
-          <a href="/onde#c=baixo" data-ga="cta_buscar" data-ga-onde="home_pronta_baixo">Onde a lei quer manter o bairro baixo?</a>
-          <a href="/onde#rs=sim&amp;c=" data-ga="cta_buscar" data-ga-onde="home_pronta_risco">Onde há risco de inundação ou deslizamento mapeado?</a>
-        </div>
-        <a class="botao" href="/onde" data-ga="cta_buscar" data-ga-onde="home_explorar">Ver como vai ser →</a>
-      </div>
-      <ol class="enc-passos">
-        <li><b>Uma frase com a conta da cidade inteira</b>, nunca de uma amostra: quantos lotes, que parte do total, em que regional pesa mais.</li>
-        <li><b>O mapa das nove regionais</b> e os bairros, para comparar a Pampulha com o Centro-Sul.</li>
-        <li><b>Lotes explicados em linguagem simples</b>, desenhados em escala, com a ficha completa a um toque.</li>
-      </ol>
-    </div>
-    <p class="nota mono">Para consulta e estudo, com dados públicos da Prefeitura (PBH/Prodabel) e a Lei 11.181/2019. Não substitui a consulta oficial. A lei está em revisão na 7ª Conferência Municipal de Política Urbana.</p>
-  </div>
-</section>
-
 <section class="faixa" id="perguntas">
   <div class="container reveal">
     <p class="rotulo-secao">Perguntas frequentes</p>
     <h2 class="titulo-secao">Dúvidas comuns sobre o Gabarito.</h2>
     <div class="faq">
       <details class="faq-item"><summary><h3>Posso confiar nos dados do site?</h3></summary><p>Os dados vêm de bases públicas da Prefeitura e do texto da lei, e cada número da ficha indica a fonte. A ficha é montada por regras fixas, sem inteligência artificial inventando valores. Quando uma camada não está disponível, ela diz "Não verificado" em vez de "Não". Ainda assim, é uma ferramenta de apoio ao estudo preliminar: o responsável técnico e a consulta oficial continuam necessários.</p></details>
-      <details class="faq-item"><summary><h3>Os dados estão atualizados?</h3></summary><p>A altura do CINDACTA é buscada na hora, direto no serviço da Prefeitura. O resto (zoneamento, ADEs, proteção cultural, lotes) fica guardado no site, e eu atualizo quando as camadas oficiais mudam. A fonte de cada dado aparece no fim da ficha, no bloco "Fontes dos dados". O Plano Diretor está em revisão, então confira a lei vigente antes de protocolar qualquer coisa.</p></details>
+      <details class="faq-item"><summary><h3>Os dados estão atualizados?</h3></summary><p>A altura do CINDACTA é consultada no serviço da Prefeitura na hora da busca (a resposta pode ficar guardada por até 6 horas). O resto (zoneamento, ADEs, proteção cultural, lotes) fica guardado no site, e eu atualizo quando as camadas oficiais mudam. A fonte de cada dado aparece no fim da ficha, no bloco "Fontes dos dados". O Plano Diretor está em revisão, então confira a lei vigente antes de protocolar qualquer coisa.</p></details>
       <details class="faq-item"><summary><h3>O site é oficial? Tem ligação com a Prefeitura?</h3></summary><p>Não. O Gabarito é um projeto independente, feito por um estudante de arquitetura. Ele usa os dados abertos que a Prefeitura de Belo Horizonte publica e o texto da lei, mas não tem vínculo com ela. Por isso a ficha serve de apoio ao estudo preliminar, e a consulta oficial continua valendo para o projeto que vai ser protocolado.</p></details>
       <details class="faq-item"><summary><h3>Preciso de cadastro, CPF ou e-mail?</h3></summary><p>Não. Você digita o endereço e a ficha aparece. Não guardo o texto do endereço quando você só consulta. Os detalhes, inclusive o que fica nos registros técnicos, estão na <a href="/privacidade">página de privacidade</a>.</p></details>
       <details class="faq-item"><summary><h3>Posso buscar só pelo endereço, ou preciso do índice cadastral?</h3></summary><p>Os dois funcionam. O endereço é o caminho mais rápido. Se você tiver o índice cadastral (ele costuma aparecer no IPTU), a busca por ele vai direto ao lote, sem depender de o endereço ser localizado no mapa. Quer comparar os caminhos? Veja o <a href="/como-consultar-zoneamento-bh" data-ga="clique_guia" data-ga-onde="home_faq">guia: como consultar o zoneamento de um lote em BH</a>.</p></details>
       <details class="faq-item"><summary><h3>Como saber o que posso construir no meu terreno em BH?</h3></summary><p>Digite o endereço. A ficha mostra a zona, o coeficiente de aproveitamento, os afastamentos, as taxas e a altura liberada pelo CINDACTA. O número de andares depende do projeto, e a ficha não substitui a consulta oficial.</p></details>
       <details class="faq-item"><summary><h3>Como descobrir o índice cadastral pelo endereço?</h3></summary><p>Consulte o endereço: a ficha mostra o índice cadastral do lote encontrado. Confira se é o seu lote, comparando com o IPTU.</p></details>
-      <details class="faq-item"><summary><h3>Dá para ver o que a lei permite na cidade inteira, sem ter um endereço?</h3></summary><p>Dá. Em <a href="/onde" data-ga="cta_buscar" data-ga-onde="home_faq">Explore a cidade pela lei</a> você escolhe uma pergunta (onde se pode construir mais, o que é protegido pelo patrimônio, onde há risco mapeado) e recebe uma ficha da cidade: quantos lotes respondem, em que regionais e bairros, e alguns lotes explicados em linguagem simples. A conta é sobre todos os lotes. A altura, os afastamentos e o CINDACTA de cada lote ficam na ficha dele.</p></details>
+      <details class="faq-item"><summary><h3>Dá para ver o que a lei permite na cidade inteira, sem ter um endereço?</h3></summary><p>Ainda não: está em breve. Em <a href="/onde" data-ga="cta_buscar" data-ga-onde="home_faq">Explore a cidade pela lei</a> já dá para ver como vai ser: você escolhe uma pergunta (onde se pode construir mais, o que é protegido pelo patrimônio, onde há risco mapeado) e recebe uma ficha da cidade: quantos lotes respondem, em que regionais e bairros, e alguns lotes explicados em linguagem simples. A conta é sobre todos os lotes. A altura, os afastamentos e o CINDACTA de cada lote ficam na ficha dele.</p></details>
       <details class="faq-item"><summary><h3>Funciona no celular?</h3></summary><p>A ficha funciona: zoneamento, coeficientes, afastamentos, proteção cultural e o mapa do lote.</p></details>
     </div>
   </div>
@@ -288,6 +288,6 @@
 </div>
 {% endif %}
 
-<script src="{{ asset('home-3d.js') }}" defer></script>
+<link rel="stylesheet" href="{{ asset('inicio2.css') }}"><script src="{{ asset('inicio2.js') }}" defer></script>
 <script src="{{ asset('chegada.js') }}" defer></script>
 {% endblock %}

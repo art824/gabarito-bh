@@ -36,13 +36,17 @@ SUPABASE_URL = os.environ.get("SUPABASE_URL", "https://stzyupmnecfdqxwmgtti.supa
 SUPABASE_CHAVE = os.environ.get("SUPABASE_KEY", "sb_publishable_14UjF-WUf11reBTuzZFk3g_xjsIhjvd")
 
 PAGINAS = {"/": "home", "/consulta": "consulta", "/sobre": "sobre", "/apoiar": "apoiar", "/exemplos": "exemplos",
-           "/privacidade": "privacidade", "/baixar-lote-dxf-bh": "baixar-dxf", "/como-consultar-zoneamento-bh": "guia"}
+           "/privacidade": "privacidade", "/baixar-lote-dxf-bh": "baixar-dxf", "/como-consultar-zoneamento-bh": "guia",
+           "/onde": "explorar"}
 ACOES = {"cta_consultar", "cta_explorar_em_breve", "cta_dxf", "cta_3d", "busca_enviada", "busca_falhou", "mapa_3d", "baixar_entorno_3d", "sol_aberto", "sol_baixar", "em_breve_clicado", "recado_enviado",
          "baixou_dxf", "estudo_beta_aberto", "estudo_bloqueado_celular", "slider_altura_usado", "link_copiado",
          "info_aberta", "tema_alternado", "relato_enviado", "reportar_desenho", "contato_email_clicado",
          "clique_campus_mobile", "clique_guia", "chegada_lote", "mapa_pronto", "erro_js", "parte_indisponivel",
          "apoio_aberto", "pix_copiado", "apoio_clicado", "doacao_pix_copiado", "doacao_aviso_aberto",
-         "doacao_aviso_fechado", "doacao_contato_aberto", "doacao_link_clicado", "link_compartilhado"}
+         "doacao_aviso_fechado", "doacao_contato_aberto", "doacao_link_clicado", "link_compartilhado",
+         "cta_buscar", "cta_explorar", "saida_cmpu", "aba_escolhida", "aba_aberta", "levar_item", "mercado_tipo", "mercado_vista",
+         "mercado_bh_inteira", "mercado_compara", "estudo_baixar_pedido", "estudo_sol_usado", "explorar_ficha_lei",
+         "explorar_ficha_estudar", "explorar_ficha_levar", "explorar_pergunta", "explorar_filtro", "explorar_lugar", "explorar_lote"}
 
 _RE_ROBO = re.compile(r"bot|crawl|spider|monitor|uptime|ping|preview|headless|python-requests|curl|wget|"
                       r"whatsapp|facebookexternalhit|skype|slurp|lighthouse|pagespeed", re.I)
@@ -189,6 +193,7 @@ def _origem():
         return None
     if not host or host.endswith("gabaritoarq.com.br") or host.endswith("onrender.com"):
         return None
+    host = re.sub(r"[^a-z0-9.-]", "", host)   # o Referer é texto de quem visita
     return host[4:80] if host.startswith("www.") else host[:80]
 
 
@@ -339,8 +344,9 @@ def registrar(app, excedeu_limite):
         """Cliques do navegador (espelho dos eventos do GA4, funciona mesmo com bloqueador)."""
         try:
             nome = request.get_data(as_text=True)[:40].strip()
-            if (ativo() and nome in ACOES and not _RE_ROBO.search(request.headers.get("User-Agent", ""))
-                    and not _dono() and not excedeu_limite("evento", 120, 600) and not _repetida(nome)):
+            base, _, sub = nome.partition(":")   # "levar_item:dxf": o que foi escolhido vai depois dos dois-pontos
+            if (ativo() and base in ACOES and (not sub or re.fullmatch(r"[a-z0-9_]{1,30}", sub))
+                    and not _RE_ROBO.search(request.headers.get("User-Agent", "")) and not _dono() and not excedeu_limite("evento", 120, 600) and not _repetida(nome)):
                 registrar_evento("acao", acao=nome)
         except Exception as e:
             print(f"[CENTRAL][aviso] evento: {type(e).__name__}", flush=True)
