@@ -108,9 +108,35 @@ function iniciar(base) {
       });
       ["lon", "lat", "area"].forEach(function (k) { if (!COL[k]) throw new Error("coluna " + k + " ausente"); });
 
+      centralidade();
       pronto(Date.now() - t0);
     });
   }).catch(function (e) { aviso(e && e.message || e); });
+}
+
+/* CR e OM-4 não têm CAmax na Lei 11.181/19 (Anexo XII, tabela 10), e o índice vem sem número. O teto é (art. 45 e 108):
+   CR = CAcent 5,0; OM-4 em área de centralidade = CAcent 1,2; OM-4 fora dela = o básico, 1,0.
+   Fica sem número onde há exceção que o índice não resolve (ADEs, fundo de vale, projeto viário, operação urbana)
+   e no OM-4 só em parte dentro de centralidade. CAREGRA: 1 = CR, 2 = OM-4 centralidade, 3 = OM-4 básico. */
+var CAREGRA = null;
+function centralidade() {
+  CAREGRA = null;
+  var C = COL.ca_max, Z = COL.zona, R = COL.restr, A = COL.ades, CE = COL.centr;
+  if (!C || !Z || !R || !A || !CE) return;
+  var zonas = META.dicts.zonas.map(function (z) { return z.cod || z; }), ades = (META.bits && META.bits.ades) || [];
+  var cr = zonas.indexOf("CR"), om4 = zonas.indexOf("OM-4"), semAde = 0;
+  ades.forEach(function (n, j) { if (/Bacia da Pampulha|^ADE Pampulha|Santa Tereza|Cidade Jardim|Estoril/.test(n.cod || n)) semAde |= 1 << j; });
+  var semCamada = 0x8000 | (1 << 4) | (1 << 9) | (1 << 10);
+  C.a = C.a.slice();   // o índice guardado no navegador continua como veio
+  CAREGRA = new Uint8Array(N);
+  for (var i = 0; i < N; i++) {
+    var z = Z.a[i];
+    if ((z !== cr && z !== om4) || C.a[i] !== C.nulo || (A.a[i] & semAde) || (R.a[i] & semCamada)) continue;
+    var regra = z === cr ? 1 : CE.a[i] >= 50 ? 2 : CE.a[i] === 0 ? 3 : 0;
+    if (!regra) continue;
+    CAREGRA[i] = regra;
+    C.a[i] = Math.round([0, 5, 1.2, 1][regra] * C.esc);
+  }
 }
 
 function pronto(ms) {
@@ -334,7 +360,7 @@ function linha(i) {
   return {
     i: i, cod: cod, lon: val("lon", i), lat: val("lat", i), area: a, larg: val("larg", i),
     bairro: nomeDe("bairros", val("bairro", i)), zona: nomeDe("zonas", val("zona", i)), mista: val("zona_mista", i) === 1,
-    caMin: val("ca_min", i), caBas: cb, caMax: cm, construida: ct, unid: val("unid", i),
+    caMin: val("ca_min", i), caBas: cb, caMax: cm, caRegra: CAREGRA ? CAREGRA[i] : 0, construida: ct, unid: val("unid", i),
     padrao: nomeDe("padroes", val("padrao", i)), tipo: nomeDe("tipos", val("tipo", i)), uso22: nomeDe("usos22", val("uso22", i)),
     ano: val("ano", i), alt15: val("alt15", i), pegada: val("pegada", i), situ: nomeDe("situacoes", val("situ", i)),
     vazio: val("vazio", i), restr: bitsDe(bits.restr, (val("restr", i) || 0) & 0x3FFF), restrNV: !!((val("restr", i) || 0) & 0x8000), ades: bitsDe(bits.ades, val("ades", i)),

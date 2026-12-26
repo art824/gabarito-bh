@@ -9,7 +9,7 @@
     liberado = q === "1" || (q !== "0" && localStorage.getItem("gab_liberado") === "1");
   } catch (e) { /* fica fechado */ }
   if (liberado) return;
-  if (location.hash) history.replaceState(history.state, "", location.pathname);   // link com pergunta pronta abre sem aplicar
+  if (location.hash) (window.gabReplace || history.replaceState.bind(history))(history.state, "", location.pathname);   // link com pergunta pronta abre sem aplicar
 
   /* o que continua funcionando: topo, rodapé, avisos, abas do painel, recolher, créditos e os controles do mapa */
   var LIVRE = "nav, footer, .modal-fundo, .doacao-popup, #v6-abas, [role=tablist], [role=tab], [data-aba-ir], .fr-info, #v6-alca, summary, a[href], .maplibregl-ctrl, [data-livre]";

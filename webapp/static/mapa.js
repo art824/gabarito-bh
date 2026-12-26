@@ -246,8 +246,18 @@
   function faixa() {
     // o mapa sobe por trás da caixa de busca e para seco embaixo da barra do topo (sem desvanecer em cima):
     // estica o bloco para cima até a barra, sem mexer onde o pé dele fica
+    // no meio da passagem para as abas Estudar/Levar (palco.js) a altura está animando: valem as últimas medidas
+    if (el.classList.contains("palco-anima")) return medidas;
     el.style.marginTop = ""; el.style.height = ""; el.style.removeProperty("--extra-t");
     if (el.classList.contains("cheio") || el.classList.contains("chegada")) return { t: 0, b: 0 };
+    var noPalco = el.classList.contains("com-palco");
+    if (noPalco) el.classList.remove("com-palco");    // mede sempre o bloco como ele é na aba "A lei"
+    var r = medir();
+    if (noPalco) el.classList.add("com-palco");
+    return r;
+  }
+  var medidas = { t: 0, b: 0 };
+  function medir() {
     var barra = document.querySelector("nav");
     if (barra) {
       var d = Math.round(el.getBoundingClientRect().top + window.pageYOffset - barra.offsetHeight);
@@ -269,7 +279,7 @@
     var b = ficha ? Math.max(0, Math.round(m.bottom - ficha.getBoundingClientRect().top)) : 0;
     el.style.setProperty("--faixa-t", t + "px");
     el.style.setProperty("--faixa-b", b + "px");
-    return { t: t, b: b };
+    return (medidas = { t: t, b: b });
   }
   faixa();
   window.addEventListener("resize", faixa);
@@ -507,12 +517,14 @@
   /* depois de enquadrar: o zoom não afasta além da visão padrão até a vizinhança larga chegar; só então libera 2 níveis a mais */
   function posEnquadramento(map, dados, zd) {
     window.addEventListener("resize", function () {
-      if (el.classList.contains("cheio")) return;
-      var f = faixa(); map.setPadding({ top: f.t, bottom: f.b, left: 0, right: 0 });
+      if (el.classList.contains("cheio") || el.classList.contains("palco-vai")) return;   // nas abas Estudar/Levar a câmera é do estudo
+      var f = faixa(), p = map.getPadding();
+      if (p.top !== f.t || p.bottom !== f.b) map.setPadding({ top: f.t, bottom: f.b, left: 0, right: 0 });   // a barra do celular dispara "resize" à toa
     });
     porLarga(map, zd, el.clientWidth, el.clientHeight).then(function (l) {
       if (desistiu || !l) return mostrarVizinhos(map);
-      map.setMinZoom(Math.min(zd, l.zmin));
+      // nas abas (palco) a câmera é de outro: o limite de zoom só entra na volta, senão puxava o mapa de perto outra vez
+      (function soltar() { if (el.classList.contains("palco-vai")) return setTimeout(soltar, 800); map.setMinZoom(Math.min(zd, l.zmin)); })();
       // só aparecem quando TODOS já estão desenhados
       // (não por "idle": com o 3D girando o mapa nunca fica parado e as linhas só apareceriam se o giro parasse)
       var vez = 0, olhar = function () {
@@ -575,6 +587,8 @@
         // crédito próprio na legenda (sempre visível, uma linha): o do MapLibre
         // se abria sozinho e cobria a faixa do mapa no celular
         attributionControl: false,
+        renderWorldCopies: false, refreshExpiredTiles: false,   // mapa de um bairro: sem cópias do mundo nem rebuscar pedaços vencidos
+        maxTileCacheZoomLevels: toque ? 2 : 5,   // celular guarda menos pedaços na memória
         trackResize: false,   // quem avisa é o vigia de tamanho logo abaixo: o do MapLibre refazia a tela do mapa duas vezes no pouso
         // mapa QUASE PARADO (pedido do Arthur): nada de arrastar, girar ou pinçar;
         // só os botões + e − (zoom). A página rola normalmente por cima dele.
@@ -588,9 +602,13 @@
     // refaz a tela do mapa só quando o tamanho mudou de verdade
     var ajustar = function () {
       var c = map.getCanvas();
+      if (el.classList.contains("tela-fixa")) return;       // passagem das abas: a tela está fixa na altura maior (sol.js)
       if (el.clientWidth && (Math.abs(c.clientWidth - el.clientWidth) > 0 || Math.abs(c.clientHeight - el.clientHeight) > 0)) map.resize();
     };
-    if ("ResizeObserver" in window) new ResizeObserver(function () { requestAnimationFrame(ajustar); }).observe(el);
+    // se a caixa mudar de altura durante a passagem das abas sem a tela fixa, o mapa se redesenha no mesmo quadro (senão pisca em branco)
+    if ("ResizeObserver" in window) new ResizeObserver(function () {
+      if (el.classList.contains("palco-anima")) { ajustar(); try { map.redraw(); } catch (e) {} } else requestAnimationFrame(ajustar);
+    }).observe(el);
     else window.addEventListener("resize", ajustar);
     if (chegando) {
       mapaC = map;
@@ -681,6 +699,7 @@
       // desenhado. (Esperar o "idle" levava vários segundos no celular.)
       clearTimeout(tempoLimite);
       el.classList.add("mapa-pronto");
+      window.GabaritoMapa = map;                  // a aba Mercado usa o mapa mesmo quando a cena 3D não vem
       // o desenho SVG continua visível; o fundo real (ainda a 0 de opacidade) entra em revelar()
       // trocar o tema com a ficha aberta: recolore o mapa na hora
       document.addEventListener("gabarito-tema", function () { if (!desistiu) aquecerFundo(map); });

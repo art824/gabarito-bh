@@ -33,17 +33,13 @@
   }
 
   function montar() {
-    var cx = document.querySelector(".fr"), painel = document.getElementById("v6-painel"), abas = document.getElementById("v6-abas");
+    var cx = document.querySelector(".fr");
     if (!cx || !window.ONDE || !ONDE.meta) return setTimeout(montar, 120);
     var meta = ONDE.meta, esc = function (t) { return String(t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
     var chave = document.createElement("div");
     chave.className = "arq-chave";
-    chave.innerHTML = '<button type="button" class="arq-sw" role="switch" aria-checked="false" title="Filtros técnicos no lugar da pergunta"><i aria-hidden="true"></i>Modo arquiteto</button>' +
-      '<button type="button" class="fr-info" aria-pressed="false" aria-label="Sobre esta busca: fontes e limites" title="Sobre: fontes e limites">i</button>';
-    painel.insertBefore(chave, abas);
-    abas.querySelector('[data-aba="sobre"]').hidden = true;
-    var antesSobre = "perguntar";
-
+    chave.innerHTML = '<button type="button" class="arq-sw" role="switch" aria-checked="false" title="Filtros técnicos no lugar da pergunta"><i aria-hidden="true"></i>Modo arquiteto</button>';
+    document.getElementById("px-arq").appendChild(chave);
     var chip = function (tipo, v, t) { return '<button type="button" class="arq-chip" data-' + tipo + '="' + esc(v) + '" aria-pressed="false">' + esc(t) + "</button>"; };
     var faixa = function (f) {
       var campo = function (i, ph) { return '<input type="text" inputmode="decimal" autocomplete="off" data-f="' + f[0] + '" data-i="' + i + '" placeholder="' + ph + '" aria-label="' + esc(f[1] + " " + ph) + '">'; };
@@ -59,7 +55,7 @@
       grupo("Restrições <small>1 clique: com · 2: sem</small>", '<div class="arq-chips">' + RESTR.map(function (r) { return chip("r", r[0], r[1]); }).join("") + "</div>") +
       grupo(FAIXAS[1][0], FAIXAS[1][1].map(faixa).join("")) +
       '<button type="button" class="link-btn arq-limpar">Limpar filtros</button>';
-    cx.insertBefore(f, cx.querySelector(".fr-onde"));
+    cx.insertBefore(f, cx.querySelector(".px-cidade"));
 
     var A = ONDE.arqAtual() || { f: {}, z: [], ad: [], r: {} }, t = 0;
     A.f = A.f || {}; A.z = A.z || []; A.ad = A.ad || []; A.r = A.r || {};
@@ -99,15 +95,8 @@
       aplicar();
     });
     chave.addEventListener("click", function (e) {
-      var b = e.target.closest("button"); if (!b || !window.V6Abas) return;
-      if (b.classList.contains("fr-info")) {
-        var sobre = painel.dataset.aba === "sobre";
-        if (!sobre) antesSobre = painel.dataset.aba || "perguntar";
-        b.setAttribute("aria-pressed", !sobre); return V6Abas.ir(sobre ? antesSobre : "sobre");
-      }
-      chave.querySelector(".fr-info").setAttribute("aria-pressed", "false");
+      if (!e.target.closest("button")) return;
       ligado = !ligado; pintar(); ONDE.arquiteto(ligado ? copia() : null);
-      if (window.V6Abas) V6Abas.ir("perguntar");
     });
     pintar();
   }

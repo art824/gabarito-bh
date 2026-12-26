@@ -9,8 +9,8 @@
   var txt = alca.querySelector(".v6-alca-txt");
   function rotulo() {
     var fechado = b.classList.contains("v6-fechado");
-    if (cel()) txt.textContent = fechado || b.classList.contains("v6-lote") ? "Perguntas e resposta ↑" : (b.classList.contains("v6-alta") ? "Ver mais mapa ↓" : "Ver tudo ↑");
-    else txt.textContent = fechado ? "Perguntas" : "Esconder perguntas";
+    if (cel()) txt.textContent = fechado || b.classList.contains("v6-lote") ? "Mostrar o painel ↑" : (b.classList.contains("v6-alta") ? "Ver mais mapa ↓" : "Ver tudo ↑");
+    else txt.textContent = fechado ? "Mostrar" : "Esconder painel";
     alca.setAttribute("aria-expanded", String(!fechado));
   }
   alca.addEventListener("click", function () {

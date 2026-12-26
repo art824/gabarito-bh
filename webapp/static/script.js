@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var reduzMovimento = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var reduzMovimento = ({ matches: false }).matches;
 
   /* Sonda: o IntersectionObserver dispara neste ambiente?
      (Alguns renderers sem frames nunca chamam o callback.) */
@@ -16,6 +16,7 @@
   } catch (e) { /* sem suporte — fallback cuida */ }
 
   function fmtBR(n, casas) {
+    if (typeof n !== "number" || !isFinite(n)) return "—";   /* resposta incompleta não vira "NaN" nem 0 */
     return n.toLocaleString("pt-BR", { minimumFractionDigits: casas || 0, maximumFractionDigits: casas || 0 });
   }
 
@@ -323,6 +324,27 @@
     window.GabaritoLiberado = lib;
   })();
   var avisoBreve = null;
+  /* da ficha para "Explorar a cidade": a câmera do mapa viaja junto e a outra página abre no mesmo ponto (onde-voo.js) */
+  document.addEventListener("click", function (e) {
+    var a = e.target.closest && e.target.closest('a[href^="/onde"]'), m = window.GabaritoCena && window.GabaritoCena.map;
+    if (!a || !m || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    var v = { t: Date.now(), c: m.getCenter().toArray(), z: m.getZoom(), p: m.getPitch(), b: m.getBearing() }, foi = false;
+    var guardar = function () { try { sessionStorage.setItem("gab-camera", JSON.stringify(v)); } catch (er) {} };
+    var ir = function () { if (foi) return; foi = true; guardar(); location.href = a.href; };
+    e.preventDefault();
+    m.once("render", function () {       // a foto do mapa só existe dentro do quadro em que ele é desenhado
+      try {
+        var tela = m.getCanvas(), k = Math.min(1, 1000 / tela.width), mini = document.createElement("canvas");
+        mini.width = Math.round(tela.width * k); mini.height = Math.round(tela.height * k);
+        var x = mini.getContext("2d"); x.fillStyle = getComputedStyle(document.body).backgroundColor; x.fillRect(0, 0, mini.width, mini.height);
+        x.drawImage(tela, 0, 0, mini.width, mini.height); v.q = mini.toDataURL("image/jpeg", 0.72);
+      } catch (er) {}
+      ir();
+    });
+    m.triggerRepaint();
+    setTimeout(ir, 400);
+  });
+
   window.GabaritoEmBreve = function (oQue, id) {
     ga("em_breve_clicado", { recurso: id || "" });
     if (avisoBreve) return;
@@ -488,14 +510,27 @@
     // 30 s por página (conta de novo a cada página aberta); dentro da própria página de apoio não faz sentido
     var segundos = 0;
     var naPaginaApoio = location.pathname.indexOf("/apoiar") === 0;
-    /* celular lendo uma ficha: o aviso cobriria metade da tela no meio da leitura. Ali ele não sobe sozinho; o cartão
-       de apoio no fim da ficha e o "Apoiar" do topo continuam. */
-    var celLendoFicha = !!document.getElementById("ficha-meta") && window.matchMedia && window.matchMedia("(max-width: 560px)").matches;
-    var relogio = (naPaginaApoio || celLendoFicha) ? 0 : setInterval(function () {
+    /* o aviso não sobe sozinho em cima de uma tarefa: nunca no celular (cobria mais de metade da tela), nem na ficha do
+       lote ou no Explorar. O cartão de apoio no fim da ficha e o "Apoiar" do topo continuam. */
+    var semSozinho = !!document.getElementById("ficha-meta") || document.body.classList.contains("onde-tela") ||
+      !!(window.matchMedia && window.matchMedia("(max-width: 780px), (pointer: coarse)").matches);
+    /* nas abas Estudar e Levar o aviso cobriria os controles: se já estiver aberto sai (sem contar como dispensado) e volta depois */
+    var adiado = false;
+    document.addEventListener("gab:palco", function () {
+      if (doacao.hidden || doacao.classList.contains("doacao-saindo")) return;
+      adiado = true;
+      doacao.classList.add("doacao-saindo");
+      setTimeout(function () { doacao.hidden = true; doacao.classList.remove("doacao-saindo"); }, 280);
+    });
+    setInterval(function () {
+      if (adiado && doacao.hidden && !dispensado() && !document.querySelector(".no-palco")) { adiado = false; abrirDoacao(); }
+    }, 2000);
+    var relogio = (naPaginaApoio || semSozinho) ? 0 : setInterval(function () {
       if (dispensado()) { clearInterval(relogio); return; }
       if (document.visibilityState !== "visible" || !doacao.hidden) return;
       segundos++;
-      var ocupado = overlayEspera && !overlayEspera.hidden;
+      var ocupado = (overlayEspera && !overlayEspera.hidden) || !!document.querySelector(".no-palco") ||
+        /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName);   // quem está mexendo no desenho ou digitando não é interrompido
       if (segundos >= 30 && !ocupado) { clearInterval(relogio); abrirDoacao(); }
     }, 1000);
   }
@@ -638,24 +673,6 @@
     if (ioSaudavel) return;
     reveals.forEach(function (el) { el.classList.add("visivel"); });
   }, 2500);
-
-  /* ---------- 4e. PDF: abrir todos os <details> ao imprimir ----------
-     Um <details> fechado não revela o conteúdo só escondendo o summary no
-     CSS — o navegador o mantém colapsado. Então abrimos todos antes de
-     imprimir (fontes, "ver o que foi verificado") e restauramos depois. */
-  (function () {
-    var estadoDetails = [];
-    window.addEventListener("beforeprint", function () {
-      estadoDetails = [];
-      document.querySelectorAll("details").forEach(function (d) {
-        estadoDetails.push([d, d.open]);
-        d.open = true;
-      });
-    });
-    window.addEventListener("afterprint", function () {
-      estadoDetails.forEach(function (par) { par[0].open = par[1]; });
-    });
-  })();
 
   /* Potencial construtivo: agora é 100% renderizado no servidor (gráfico +
      números), sem interatividade — a área é dado do lote, não algo a variar. */
@@ -922,14 +939,18 @@
     function pedirAltura(H, aoReceber) {
       var meu = ++pedido;
       marcarCarregando(true);
+      var corte = window.AbortController ? new AbortController() : null;   /* sem isto, "calculando" ficava para sempre */
+      var prazo = corte && setTimeout(function () { corte.abort(); }, 60000);
       fetch("/consulta/estudo", {
-        method: "POST", headers: { "Content-Type": "application/json" },
+        method: "POST", headers: { "Content-Type": "application/json" }, signal: corte ? corte.signal : undefined,
         body: JSON.stringify({ lat: est.lat, lon: est.lon, altura: H, altura_maxima: alturaMaximaConhecida }),
       }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (d) {
+        clearTimeout(prazo);
         if (meu !== pedido) return;     /* resposta antiga: já há um pedido mais novo */
         marcarCarregando(false);
         aoReceber(d);
       }).catch(function () {
+        clearTimeout(prazo);
         if (meu !== pedido) return;
         marcarCarregando(false);
         avisar("Não conseguimos calcular agora. O servidor pode estar acordando; tente de novo em instantes.");
@@ -1079,7 +1100,7 @@
   if (btnLink) {
     var permalink = btnLink.getAttribute("data-permalink");
     /* gabReplace = replaceState original: trocar a barra não vira page_view no GA4 (ver base.html) */
-    try { (window.gabReplace || history.replaceState.bind(history))(null, "", permalink); } catch (e) {}
+    try { (window.gabReplace || history.replaceState.bind(history))(null, "", permalink + location.hash)   /* mantém a aba (#estudar, #levar) */; } catch (e) {}
     if (navigator.share && window.matchMedia && window.matchMedia("(pointer: coarse)").matches) btnLink.textContent = "Compartilhar esta ficha";
     btnLink.addEventListener("click", function () {
       var url = location.origin + permalink;
@@ -1219,7 +1240,21 @@
       fcTimer = setInterval(proximo, 4200);
     }
 
+    /* o quadro fica com a altura do texto mais alto: a troca automática não empurra mais o resto da página */
+    var larguraMedida = 0;
+    function igualar() {
+      if (fcFoco.clientWidth === larguraMedida) return;
+      larguraMedida = fcFoco.clientWidth;
+      fcFoco.style.minHeight = "";
+      var alta = 0;
+      fcDados.forEach(function (d) { fcTitulo.textContent = d.t; fcTexto.textContent = d.d; alta = Math.max(alta, fcFoco.offsetHeight); });
+      fcFoco.style.minHeight = alta + "px";
+      aplicar();
+    }
     aplicar();
+    igualar();
+    window.addEventListener("resize", igualar);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { larguraMedida = 0; igualar(); });
     reiniciarCiclo();
   }
 
@@ -1589,3 +1624,10 @@
   window.addEventListener("load", alinhar);
   if (window.ResizeObserver) new ResizeObserver(alinhar).observe(mapa);
 })();
+
+/* links externos com dado do lote (SIATU): abertos por botão, para a medição de "clique de saída" do GA4 não levar o endereço */
+document.addEventListener("click", function (e) {
+  var b = e.target.closest && e.target.closest("[data-abrir]");
+  var u = b && b.getAttribute("data-abrir");
+  if (u && /^https?:\/\//i.test(u)) window.open(u, "_blank", "noopener");
+});

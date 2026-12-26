@@ -142,6 +142,7 @@
     cobertura.className = "chegada-home";
     cobertura.setAttribute("aria-hidden", "true");
     cobertura.innerHTML = '<div class="chegada-mapa"></div>' +
+      '<span style="position:absolute;left:8px;bottom:6px;z-index:2;font-size:10px;opacity:.8">© OpenStreetMap · OpenMapTiles · OpenFreeMap</span>' +
       '<div class="chegada-legenda" role="status"><span class="carregando-spinner"></span><span class="chegada-texto">Consultando o lote nas bases oficiais…</span></div>';
     document.body.appendChild(cobertura);
   }

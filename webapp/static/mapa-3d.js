@@ -304,7 +304,8 @@
         if (parado) return;
         quadro = requestAnimationFrame(passo);
         // fora da tela, ou durante um zoom: espera (e não conta para a medida de fluidez)
-        if (!visivel || map.isMoving() || arrastando || !antes) { antes = agora; if (antes) vel = Math.min(vel, 0.2); return; }
+        if (!visivel || el.classList.contains("palco-vai") || map.isMoving() || arrastando || !antes) { antes = agora; if (antes) vel = Math.min(vel, 0.2); return; }   // coberto pelo palco das abas
+        if (agora - antes < 10) return;   // telas de 120/144 Hz: redesenhar a ~60 por segundo basta para este giro lento (metade do trabalho da placa)
         var gap = agora - antes, dt = Math.min(gap, 50) / 1000;      // depois de um engasgo a câmera segue de onde estava, sem pulo
         antes = agora;
         // guarda de fluidez: intervalo entre quadros em média móvel. Se o aparelho não dá conta por ~2 s, primeiro o mapa fica com menos
@@ -464,7 +465,8 @@
       el.addEventListener("pointerdown", function (e) {
         if (!podeGirar || morto || (e.pointerType === "mouse" && e.button !== 0)) return;
         var cheio = el.classList.contains("cheio");
-        if (cheio && e.pointerType !== "touch") return;   // tela cheia no computador: os gestos do próprio mapa mandam
+        if (cheio && e.pointerType !== "touch") return;   // (nas abas Estudar/Levar o arrasto com o mouse também inclina)
+        var noPalco = el.classList.contains("com-palco") && e.pointerType === "mouse";   // tela cheia no computador: os gestos do próprio mapa mandam
         if (e.pointerType === "touch") {
           if (e.isPrimary) dedos = {};
           dedos[e.pointerId] = 1;
@@ -472,7 +474,7 @@
         }
 
         if (e.target.closest && e.target.closest("button, a, .maplibregl-ctrl, .exportar-fundo")) return;
-        ini = { x: e.clientX, y: e.clientY, b: map.getBearing(), p: map.getPitch(), cheio: cheio, id: e.pointerId, ativo: false };
+        ini = { x: e.clientX, y: e.clientY, b: map.getBearing(), p: map.getPitch(), cheio: cheio || noPalco, id: e.pointerId, ativo: false };
       });
       el.addEventListener("pointermove", function (e) {
         if (!ini || e.pointerId !== ini.id) return;

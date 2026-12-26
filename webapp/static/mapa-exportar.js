@@ -285,10 +285,19 @@
     return L.join("\n") + "\n";
   }
   /* DXF R12 com cabeçalho: $INSUNITS = 6 diz ao programa que a unidade é o metro (sem isso o SketchUp lê polegadas e tudo sai ~40 vezes menor) */
-  function escreverDXF(grupos) {
+  /* DXF R12: texto sem acento e sem símbolos fora do ASCII */
+  function semAcento(s) { return String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/©/g, "(c)").replace(/·/g, "-").replace(/²/g, "2").replace(/[^ -~]/g, ""); }
+  /* marca (opcional): { cab: linhas do cabeçalho, textos: crédito desenhado, x, y, z, h } na camada GABARITO_FONTES, ao sul do recorte */
+  function escreverDXF(grupos, marca) {
     var L = ["0", "SECTION", "2", "HEADER", "9", "$ACADVER", "1", "AC1009", "9", "$INSUNITS", "70", "6", "9", "$MEASUREMENT", "70", "1", "0", "ENDSEC"];
     var camadas = [], cores = {};
     grupos.forEach(function (g) { if (!(g.camada in cores)) { camadas.push(g.camada); cores[g.camada] = g.aci || 7; } });
+    if (marca) {
+      camadas.push("GABARITO_FONTES"); cores.GABARITO_FONTES = 8;
+      var topo = [];
+      marca.cab.forEach(function (s) { topo.push("999", semAcento(s).slice(0, 250)); });
+      L = topo.concat(L);
+    }
     L.push("0", "SECTION", "2", "TABLES", "0", "TABLE", "2", "LAYER", "70", String(camadas.length));
     camadas.forEach(function (c) { L.push("0", "LAYER", "2", c, "70", "0", "62", String(cores[c]), "6", "CONTINUOUS"); });
     L.push("0", "ENDTAB", "0", "ENDSEC");
@@ -316,11 +325,16 @@
     grupos.forEach(function (g) {
       if (g.bloco) L.push("0", "INSERT", "8", g.camada, "2", g.curto, "10", "0", "20", "0", "30", "0"); else faces(g);
     });
+    var sul = Infinity;                                      // ponto mais ao sul da geometria: prédio e terreno passam um pouco do raio
+    if (marca) grupos.forEach(function (g) { g.malha.v.forEach(function (p) { sul = Math.min(sul, p[1]); }); });
+    if (marca) marca.textos.forEach(function (s, i) {
+      L.push("0", "TEXT", "8", "GABARITO_FONTES", "10", marca.x.toFixed(3), "20", (Math.min(marca.y, sul - 3 * marca.h) - i * marca.h * 2).toFixed(3), "30", marca.z.toFixed(3), "40", marca.h.toFixed(2), "1", semAcento(s));
+    });
     L.push("0", "ENDSEC", "0", "EOF");
     return L.join("\n") + "\n";
   }
   /* Collada (.dae): guarda cores e a unidade (metro); é o que o SketchUp importa */
-  function escreverDAE(grupos, cabecalho) {
+  function escreverDAE(grupos, cabecalho, credito) {
     function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
     var ef = "", mt = "", ge = "", nos = "", feitos = {};
     grupos.forEach(function (g) {
@@ -344,7 +358,7 @@
       nos += '<node id="n_' + id + '" name="' + esc(g.nome) + '"><instance_geometry url="#g_' + id + '"><bind_material><technique_common><instance_material symbol="mat" target="#m_' + mat + '"/></technique_common></bind_material></instance_geometry></node>';
     });
     return '<?xml version="1.0" encoding="UTF-8"?>\n<COLLADA xmlns="http://www.collada.org/2005/11/COLLADASchema" version="1.4.1">\n<asset><contributor><authoring_tool>Gabarito (gabaritoarq.com.br)</authoring_tool><comments>' +
-      esc(cabecalho.join(" | ")) + '</comments></contributor><unit name="meter" meter="1"/><up_axis>Z_UP</up_axis></asset>\n<library_effects>' + ef + '</library_effects>\n<library_materials>' + mt +
+      esc(cabecalho.join(" | ")) + '</comments>' + (credito ? '<copyright>' + esc(credito) + '</copyright>' : "") + '</contributor><unit name="meter" meter="1"/><up_axis>Z_UP</up_axis></asset>\n<library_effects>' + ef + '</library_effects>\n<library_materials>' + mt +
       '</library_materials>\n<library_geometries>' + ge + '</library_geometries>\n<library_visual_scenes><visual_scene id="cena">' + nos + '</visual_scene></library_visual_scenes>\n<scene><instance_visual_scene url="#cena"/></scene>\n</COLLADA>\n';
   }
 
@@ -477,6 +491,20 @@
     };
   }
 
+  // faixas finas em volta da fachada, 5 cm para fora, uma em cada divisão de pavimento (altura / nº aproximado de pavimentos)
+  function divisoes(malha, anel, base, h, pav) {
+    var r = limpar(anel);
+    if (r.length < 3 || pav < 2) return;
+    if (areaAssinada(r) < 0) r = r.slice().reverse();
+    r.forEach(function (a, i) {
+      var b = r[(i + 1) % r.length], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, nx = dy / l * 0.05, ny = -dx / l * 0.05;
+      for (var k = 1; k < pav; k++) {
+        var z = base + k * h / pav;
+        malha.f.push([malha.ponto(a[0] + nx, a[1] + ny, z - 0.06), malha.ponto(b[0] + nx, b[1] + ny, z - 0.06), malha.ponto(b[0] + nx, b[1] + ny, z + 0.06), malha.ponto(a[0] + nx, a[1] + ny, z + 0.06)]);
+      }
+    });
+  }
+
   /* ---------- montagem do entorno ---------- */
   // pedaços: lista de {id, props, aneis(lon/lat)}; lote: GeoJSON do lote; opcoes: raio, lotePlaca, predios, origem
   function montar(pedacos, lote, cod, centro, op) {
@@ -491,6 +519,7 @@
     var gl = { nome: "lote", camada: "LOTE", malha: new Malha(), cor: [0.88, 0.64, 0.35], aci: 40 };
     var predios = [], forma = op.forma || "circulo";
     var vistos = {}, n = { lote: 0, entorno: 0, semAltura: 0 };
+    var linhas = op.detalhes ? new Malha() : null;          // divisões de pavimento: só com op.detalhes (desligado por padrão)
     if (op.lotePlaca) {
       var g = lote.geometry, aneis = g.type === "Polygon" ? [g.coordinates[0]] : g.coordinates.map(function (q) { return q[0]; });
       aneis.forEach(function (a) { gl.malha.placa(a.map(proj), alt ? function (x, y) { return chao(x, y) + 0.2; } : 0.05); });
@@ -520,13 +549,15 @@
           var metros = Math.round(h * 10) / 10, pav = Math.max(1, Math.round(h / 3)), fonte = f.props.f || 0;
           var g1 = { nome: (doLote ? "Prédio do lote " : "Prédio ") + num + " · " + String(metros).replace(".", ",") + " m · aprox. " + pav + " pav. · " + FONTE_ALTURA[fonte] + " · " + m2 + " m² em planta",
             curto: (doLote ? "LOTE_" : "P_") + num + "_" + String(metros).replace(".", "-") + "m_" + pav + "pav_" + FONTE_CURTA[fonte], id: "predio_" + num,
-            camada: doLote ? "PREDIO_DO_LOTE" : "PREDIOS_ENTORNO", malha: new Malha(), cor: doLote ? [0.69, 0.25, 0.17] : [0.79, 0.77, 0.74], aci: doLote ? 12 : 252, bloco: true };
+            camada: doLote ? "PREDIO_DO_LOTE" : "PREDIOS_ENTORNO", h: h, malha: new Malha(), cor: doLote ? [0.69, 0.25, 0.17] : [0.79, 0.77, 0.74], aci: doLote ? 12 : 252, bloco: true };
           g1.malha.prisma(m, alto, pe); predios.push(g1);
+          if (linhas && fonte !== 3) divisoes(linhas, m, pe + alto - h, h, pav);   // prédio sem dado de altura não ganha pavimentos
           if (doLote) n.lote++; else n.entorno++;
         });
       });
     }
     var grupos = [gl].concat(predios);
+    if (linhas && linhas.f.length) grupos.push({ nome: "divisões de pavimento (aprox., a partir da altura)", camada: "PAVIMENTOS", malha: linhas, cor: [0.45, 0.43, 0.41], aci: 8 });
     var passoT = op.passo || 5;
     if (alt) grupos.push({ nome: "terreno", camada: "TERRENO", malha: malhaTerreno(alt, cu, op.raio, passoT, [ox, oy], z0, forma), cor: [0.91, 0.88, 0.83], aci: 254, suave: true });
     if (op.ruas && op.ruas.length) {
@@ -539,12 +570,21 @@
       });
       grupos.push(gr); n.ruas = op.ruas.length;
     }
-    return { grupos: grupos, origem: [ox, oy], contagem: n, cota: cota, z0: z0 };
+    /* a marca vai no NOME do primeiro objeto com faces (normalmente o lote): é o que sobrevive à importação no SketchUp. Sem geometria nova */
+    var marcado = grupos.filter(function (g) { return g.malha.f.length; })[0];
+    if (marcado) {
+      var ehLote = marcado.camada === "LOTE";
+      marcado.nome += " · Gabarito (gabaritoarq.com.br)";
+      marcado.curto = ehLote ? "LOTE_GABARITOARQ_COM_BR" : "GABARITOARQ_COM_BR_" + (marcado.id || marcado.camada);   // sem ponto: nome de bloco do DXF R12
+      marcado.bloco = true;
+    }
+    return { centro: [cu[0] - ox, cu[1] - oy], grupos: grupos, origem: [ox, oy], contagem: n, cota: cota, z0: z0 };
   }
 
   var nucleo = { contorno: contorno, recortar: recortar, utm: utm, tileDe: tileDe, decodificarPedaco: decodificarPedaco, triangular: triangular, Malha: Malha, montar: montar, decodificarTerreno: decodificarTerreno, amostrador: amostrador, decodificarCurvas: decodificarCurvas, amostradorCurvas: amostradorCurvas, malhaTerreno: malhaTerreno, escreverOBJ: escreverOBJ, escreverDXF: escreverDXF, escreverDAE: escreverDAE, alturaNaMalha: alturaNaMalha, areaAssinada: areaAssinada };
   if (typeof module !== "undefined" && module.exports) { module.exports = nucleo; return; }
   window.GabaritoExportar = { nucleo: nucleo, abrir: abrir };
+  var MEU_JS = document.currentScript ? document.currentScript.src : "";
 
   /* ---------- interface ---------- */
   function tamanho(b) { return b < 1024 * 1024 ? Math.max(1, Math.round(b / 1024)) + " KB" : (b / 1048576).toFixed(1).replace(".", ",") + " MB"; }
@@ -738,6 +778,9 @@
     // altitude ao redor do lote (os quadrados que cobrem o raio máximo)
     function terreno(passo) {
       if ((passo || estado.passo) === 1) return terreno1m();
+      return terrenoDados().then(function (d) { return amostrador(d.q, d.meta); });
+    }
+    function terrenoDados() {          // os quadrados do terreno ainda como dados (o processo paralelo do estudo não recebe funções)
       var cu = utm(cx, cy), L = metaT.lado, folga = RAIO_MAX * CANTO + 100, pedidos = [];
       for (var x = Math.floor((cu[0] - folga) / L); x <= Math.floor((cu[0] + folga) / L); x++)
         for (var y = Math.floor((cu[1] - folga) / L); y <= Math.floor((cu[1] + folga) / L); y++) (function (k) {
@@ -750,7 +793,7 @@
         })(x + "_" + y);
       return Promise.all(pedidos).then(function (l) {
         var q = {}; l.forEach(function (p) { q[p[0]] = p[1]; });
-        return amostrador(q, metaT);
+        return { q: q, meta: metaT };
       });
     }
 
@@ -762,17 +805,32 @@
       return Promise.all([estado.predios ? carregar() : [], estado.terreno ? terreno() : null, estado.ruas ? ruasCarregar() : []]).then(function (dados) {
         var r = montar(dados[0], lote, cod, [cx, cy], { raio: estado.raio, forma: estado.forma, lotePlaca: estado.lote, predios: estado.predios, utmReal: estado.utmReal, alt: dados[1], passo: estado.passo, ruas: dados[2] });
         if (estado.terreno && r.cota === null) throw new Error("sem dado de terreno neste ponto; desmarque Terreno");
+        /* crédito: só as fontes que entraram neste arquivo */
+        var temRuas = estado.ruas && !!dados[2], pbh = estado.lote || estado.predios || estado.terreno, dadosDe = [];
+        if (pbh) dadosDe.push("Prefeitura de Belo Horizonte/Prodabel (CC BY 4.0)");
+        if (estado.predios) dadosDe.push("© colaboradores do OpenStreetMap e Overture Maps (ODbL)");
+        else if (temRuas) dadosDe.push("© colaboradores do OpenStreetMap (ODbL)");
+        var credito = "Gabarito · gabaritoarq.com.br" + (dadosDe.length ? " · Dados: " + dadosDe.join("; ") : "");
         var cab = [
           "Gabarito (gabaritoarq.com.br): entorno 3D do lote, " + (estado.forma === "quadrado" ? "quadrado de " + 2 * estado.raio + " m de lado" : "raio de " + estado.raio + " m"),
+          credito,
           "Unidade: metro. Z para cima. Sistema: SIRGAS 2000 / UTM 23S (EPSG:31983)",
-          estado.utmReal ? "Coordenadas em UTM real (mesmas do DXF do lote)" : "Origem deslocada: some E=" + r.origem[0] + " e N=" + r.origem[1] + " para voltar ao UTM",
-          "Prédios: Overture Maps e OpenStreetMap; altura: Prefeitura de Belo Horizonte (BHMap, 2015); " + (pctSem || 0) + "% sem altura medida = 2 andares",
-          "Prédios são blocos (sem telhado nem detalhe). Se o modelo aparecer deitado, troque Y por Z na importação."
+          estado.utmReal ? "Coordenadas em UTM real (mesmas do DXF do lote)" : "Origem deslocada: some E=" + r.origem[0] + " e N=" + r.origem[1] + " para voltar ao UTM"
         ];
-        if (estado.terreno) cab.push("Terreno: malha de " + estado.passo + " m a partir das curvas de nível de 1 m da Prefeitura de Belo Horizonte / Prodabel (2015), CC BY. Não substitui levantamento topográfico.",
+        if (estado.lote) cab.push("Limite do lote: Cadastro Técnico da Prefeitura de Belo Horizonte / Prodabel (CC BY 4.0)");
+        if (estado.predios) cab.push("Prédios: Overture Maps e OpenStreetMap (ODbL); altura: Prefeitura de Belo Horizonte (BHMap, 2015, CC BY 4.0); " + (pctSem || 0) + "% sem altura medida = 2 andares",
+          "Prédios são blocos (sem telhado nem detalhe).");
+        cab.push("Se o modelo aparecer deitado, troque Y por Z na importação.");
+        if (estado.terreno) cab.push("Terreno: malha de " + estado.passo + " m a partir das curvas de nível de 1 m da Prefeitura de Belo Horizonte / Prodabel (2015), CC BY 4.0. Não substitui levantamento topográfico.",
           estado.utmReal ? "Z = altitude em metros" : "Z = 0 na cota do lote; some " + r.z0 + " m para a altitude");
         if (estado.ruas) cab.push(dados[2] ? "Ruas: eixos do OpenStreetMap (via OpenFreeMap, ODbL); a largura é estimada pela classe da via, não é o alinhamento oficial." : "Ruas: não consegui baixar agora; arquivo sem ruas.");
-        var texto = estado.formato === "dxf" ? escreverDXF(r.grupos) : estado.formato === "dae" ? escreverDAE(r.grupos, cab) : escreverOBJ(r.grupos, cab);
+        /* DXF: o mesmo crédito desenhado fora do recorte, ao sul, sem tocar a geometria */
+        var h = estado.raio / 75, textos = ["Gabarito - gabaritoarq.com.br"];
+        if (pbh) textos.push("Dados: Prefeitura de Belo Horizonte/Prodabel (CC BY 4.0)");
+        if (estado.predios) textos.push("© colaboradores do OpenStreetMap e Overture Maps (ODbL)");
+        else if (temRuas) textos.push("© colaboradores do OpenStreetMap (ODbL)");
+        var marca = { cab: cab, textos: textos, h: h, x: r.centro[0] - estado.raio, y: r.centro[1] - estado.raio - 8 - h, z: r.cota === null ? 0 : r.cota - r.z0 };
+        var texto = estado.formato === "dxf" ? escreverDXF(r.grupos, marca) : estado.formato === "dae" ? escreverDAE(r.grupos, cab, credito) : escreverOBJ(r.grupos, cab);
         memo = { chave: chave, texto: texto, n: r.contagem, bytes: new Blob([texto]).size };
         return memo;
       });
@@ -801,12 +859,37 @@
 
     /* estudo de sol e sombra (sol.js, baixado só quando a pessoa abre): a mesma cena do download, com terreno de 5 m */
     var solJs = null;
-    function cenaSol(raio) {
-      var relevo = promT.then(function () { return metaT ? terreno(5) : null; }).catch(function () { return null; });
-      return Promise.all([carregar(), relevo, ruasCarregar()]).then(function (d) {
-        return montar(d[0], lote, cod, [cx, cy], { raio: raio, forma: "circulo", lotePlaca: true, predios: true, utmReal: false, alt: d[1], passo: 5, ruas: d[2] });
+    // quando: promessa que segura só a montagem (pesada), não o download. leve: para o estudo sobre o mapa da ficha, que já tem as
+    // ruas e só usa o terreno para as sombras (sem ruas e com grade de 10 m a montagem cai a menos da metade)
+    /* modo leve, fora da página (cena-worker.js): montar na própria página travava a tela por até 1 s num celular */
+    var trabalhador = null;
+    function emParalelo(raio, forma, quando) {
+      var relevo = promT.then(function () { return metaT ? terrenoDados() : null; }).catch(function () { return null; });
+      return Promise.all([carregar(), relevo, quando]).then(function (d) {
+        return new Promise(function (ok, erro) {
+          var w = trabalhador || (trabalhador = new Worker(MEU_JS.replace("mapa-exportar.js", "cena-worker.js")));
+          var desistir = function (m) { trabalhador = null; try { w.terminate(); } catch (e) {} erro(new Error(m)); };
+          var teto = setTimeout(function () { desistir("tempo"); }, 15000);
+          w.onmessage = function (ev) { clearTimeout(teto); if (ev.data.pronto) ok(ev.data); else desistir(ev.data.erro); };
+          w.onerror = function () { clearTimeout(teto); desistir("worker"); };
+          w.postMessage({ js: MEU_JS, pedacos: d[0], lote: lote, cod: cod, centro: [cx, cy], raio: raio, forma: forma || "circulo", terreno: d[1] });
+        });
       });
     }
+    function cenaSol(raio, forma, quando, leve) {
+      if (leve && window.Worker && MEU_JS.indexOf("mapa-exportar.js") >= 0) return emParalelo(raio, forma, quando).catch(function () { return cenaAqui(raio, forma, quando, leve); });
+      return cenaAqui(raio, forma, quando, leve);
+    }
+    function cenaAqui(raio, forma, quando, leve) {
+      var relevo = promT.then(function () { return metaT ? terreno(5) : null; }).catch(function () { return null; });
+      return Promise.all([carregar(), relevo, leve ? null : ruasCarregar(), quando]).then(function (d) {
+        return montar(d[0], lote, cod, [cx, cy], { raio: raio, forma: forma || "circulo", lotePlaca: true, predios: true, utmReal: false, alt: d[1], passo: leve ? 10 : 5, ruas: d[2] });
+      });
+    }
+    /* o palco das abas Estudar e Levar (palco.js) usa a mesma cena, o mesmo mapa e o mesmo lote */
+    window.GabaritoCena = { cena: cenaSol, centro: [cx, cy], lote: lote, utm: utm, map: map, el: el,
+      endereco: el.getAttribute("data-endereco") || "" };
+    document.dispatchEvent(new CustomEvent("gabarito-cena"));
     function abrirSol() {
       var caminho = (document.querySelector("[data-sol-js]") || {}).getAttribute;
       var src = caminho ? document.querySelector("[data-sol-js]").getAttribute("data-sol-js") : "/static/sol.js";

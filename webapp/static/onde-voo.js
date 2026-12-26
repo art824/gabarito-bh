@@ -28,6 +28,10 @@
   var GRAUS_POR_S = 2.2, GIRO_CEL_S = 30;   // o mesmo giro da ficha (a cada quadro: o limite de 20/s só fazia tremer)
   var MAX_QUADRADOS = 9;              // o quadrado do destino e os 8 vizinhos (≈ 9 mil lotes no máximo)
 
+  /* movimento reduzido, como na ficha (mapa.js, chegada.js): a câmera continua indo de um lugar ao outro, porque o salto seco desorienta
+     mais; o que sai é o movimento de enfeite (o giro sozinho em volta do lote e os deslizes do CSS). */
+  var calmo = !!(window.matchMedia && ({ matches: false }).matches);
+  var FADE_MS = 900;       // o que entra e sai do mapa (máscara, contorno, bairros, lote) faz isto devagar, nunca de uma vez
   var map = null, carregou = false, estado = "cidade", voando = false;
   var ultimaM = null, ultimaRc = null, regGeo = null, rotulos = {}, nomesReg = O.regNomes.filter(function (n) { return n !== "Hipercentro"; });
   var V = ["coalesce", ["feature-state", "v"], 0];
@@ -39,13 +43,11 @@
   function falhar(motivo) {
     if (cel.classList.contains("voo-falhou")) return;
     cel.classList.add("voo-falhou"); cel.hidden = true;
-    $("s3").classList.remove("voo-ok");
     if (window.console) console.warn("[voo] mapa 3D não exibido:", motivo);
   }
 
   /* ---------- 0. liga só quando 03 chega perto da tela ---------- */
   cel.hidden = false;
-  $("s3").classList.add("voo-ok");
   if ("IntersectionObserver" in window) {
     var ioIni = new IntersectionObserver(function (es) {
       if (es.some(function (x) { return x.isIntersecting; })) { ioIni.disconnect(); carregarLib(); }
@@ -125,6 +127,7 @@
     Object.keys(guardado).forEach(function (k) { var q = k.split("|"); try { map.setPaintProperty(q[0], q[1], guardado[k]); } catch (e) {} });
     (map.getStyle().layers || []).forEach(function (c) {
       if (/^voo-/.test(c.id)) return;
+      if (/shield/.test(c.id)) { try { map.setLayoutProperty(c.id, "visibility", noite ? "none" : "visible"); } catch (e) {} }   // as placas de rodovia viravam borrões brancos no escuro
       try {
         var id = c.id, t = c.type;
         if (noite) {
@@ -170,13 +173,17 @@
         maxPitch: 68, minZoom: 9, maxZoom: 19, pixelRatio: Math.min(window.devicePixelRatio || 1, 2)
       });
     } catch (e) { return falhar("WebGL indisponível"); }
+    // movimento reduzido: a MapLibre faria a câmera saltar. Na ficha ela continua voando, aqui também (só o giro e os deslizes saem)
+    if (calmo) ["flyTo", "easeTo"].forEach(function (n) { var f0 = map[n]; map[n] = function (o, d) { return f0.call(map, Object.assign({ essential: true }, o), d); }; });
     var limite = setTimeout(function () { if (!carregou) falhar("o fundo não chegou em 20 s"); }, 20000);
     map.on("error", function (e) { if (!carregou) { clearTimeout(limite); falhar(e && e.error ? e.error.message : "erro"); } });
     map.once("style.load", function () {
       try { aquecerFundo(); } catch (e) {}
       var inicio = cameraCidade();
-      map.jumpTo({ center: inicio.center, zoom: inicio.zoom - 0.5, pitch: 0, bearing: 0 });
+      if (vinda) map.jumpTo(vinda);
+      else map.jumpTo({ center: inicio.center, zoom: inicio.zoom - 0.5, pitch: 0, bearing: 0 });
       camadas();
+      if (vinda) { map.setPaintProperty("voo-reg", "fill-extrusion-opacity", 0); map.setPaintProperty("voo-reg-linha", "line-opacity", 0); cel.classList.add("voo-perto"); voando = true; }
       // "load" espera TODOS os ladrilhos (num 4G pode levar muito): entra no 1º "idle" ou em 3 s
       var foi = false, entrar = function () { if (foi) return; foi = true; pronto(); };
       map.once("idle", entrar); setTimeout(entrar, 3000);
@@ -186,6 +193,7 @@
       cel.classList.add("voo-pronto");
       // a entrada: a cidade deita e as regionais sobem (só quando 03 está na tela)
       esperarTela(function () {
+        if (vinda) return afastar();
         map.easeTo(Object.assign(cameraCidade(), { duration: 2600, easing: suave })); subirRegionais(1, 2400);
         setTimeout(function () { if (estado === "cidade" && chaveL(O.lugarAtual()) !== lugarMapa) irLugar(O.lugarAtual()); }, 2800);
       });
@@ -246,13 +254,59 @@
     ["mousedown", "touchstart", "wheel"].forEach(function (ev) { map.on(ev, function () { pararGiro(); }); });
     document.addEventListener("gabarito-tema", function () { if (!map || !carregou) return; try { aquecerFundo(); pintar(); } catch (e) {} });
     $("voo-voltar").addEventListener("click", recuar);
-    $("voo-cartao").addEventListener("click", function (e) { if (e.target.closest(".cartao-x")) return fecharCartao(true);
-      var m = e.target.closest(".cartao-mais"); if (!m) return;
-      var aberto = this.classList.toggle("mais");
-      m.textContent = aberto ? "Menos detalhes" : "Mais detalhes"; m.setAttribute("aria-expanded", aberto);
-    });
     document.addEventListener("keydown", function (e) { if (e.key === "Escape" && estado === "lote") fecharCartao(true); });
   }
+  /* quem vem da ficha (script.js guarda a câmera) abre no mesmo ponto e a câmera recua até a cidade, ou até o lugar da pergunta */
+  var vinda = null, gc = window.__vinda;
+  if (gc && isFinite(gc.z) && gc.c && isFinite(gc.c[0]) && isFinite(gc.c[1])) vinda = { center: gc.c, zoom: gc.z, pitch: P(gc.p || 0), bearing: gc.b || 0 };
+  function afastar() {
+    vinda = null;
+    if (O.lugarAtual()) { voando = false; blocos(false); return irLugar(O.lugarAtual()); }
+    map.flyTo(Object.assign(cameraCidade(), { duration: 4200, curve: 1.4, easing: suave, essential: true }));
+    // os blocos das regionais não dependem de ladrilho: sobem no meio do recuo, para a tela nunca ficar vazia; os nomes, só na chegada
+    setTimeout(function () { if (estado !== "cidade") return; subirRegionais(1, 2400); blocos(true); }, 1500);
+    map.once("moveend", function () { if (estado === "cidade") cel.classList.remove("voo-perto"); });
+    setTimeout(function () { voando = false; }, 4300);
+  }
+
+  /* "Ver ficha completa": a câmera deita sobre o lote e a página da ficha continua a descida do mesmo ponto (chegada.js/mapa.js) */
+  var indo = false, antesDeIr = null;
+  document.addEventListener("click", function (e) {
+    var a = e.target.closest && e.target.closest('a[href^="/consulta?"]');
+    if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || !map || !carregou || cel.hidden) return;
+    var u = new URL(a.href, location.href).searchParams, c = [+u.get("lon"), +u.get("lat")];
+    if (!isFinite(c[0]) || !isFinite(c[1]) || !c[0]) return;
+    e.preventDefault(); if (indo) return; indo = true; pararGiro(); interromper(); voando = true;
+    antesDeIr = vistaAtual();
+    var z = Math.max(15.2, Math.min(16, map.getZoom())), foi = false;
+    var ir = function () {
+      if (foi) return; foi = true;
+      try {
+        sessionStorage.removeItem("gab-quadro");
+        sessionStorage.setItem("gab-chegada", JSON.stringify({ t: Date.now(), z: map.getZoom(), v: 0.2, c: map.getCenter().toArray() }));
+      } catch (er) {}
+      map.once("render", function () {
+        try {
+          var tela = map.getCanvas(), k = Math.min(1, (celular ? 640 : 1200) / tela.width), mini = document.createElement("canvas");
+          mini.width = Math.round(tela.width * k); mini.height = Math.round(tela.height * k);
+          var x = mini.getContext("2d"); x.fillStyle = escuro() ? "#141414" : "#F2EDE0"; x.fillRect(0, 0, mini.width, mini.height); x.drawImage(tela, 0, 0, mini.width, mini.height);
+          sessionStorage.setItem("gab-quadro", mini.toDataURL("image/jpeg", 0.75));
+        } catch (er) {}
+        location.href = a.href;
+      });
+      map.triggerRepaint();
+      setTimeout(function () { location.href = a.href; }, 500);
+    };
+    cel.classList.add("voo-saindo"); document.body.classList.add("onde-saindo");
+    map.flyTo({ center: c, zoom: z, pitch: 0, bearing: 0, padding: { top: 0, bottom: 0, left: 0, right: 0 }, duration: 1300, curve: 1.3, easing: suave });
+    map.once("moveend", ir); setTimeout(ir, 1600);
+  });
+  window.addEventListener("pageshow", function (e) {   // voltou pelo "voltar" do navegador: a tela volta como estava
+    if (!e.persisted || !indo) return;
+    indo = false; voando = false; cel.classList.remove("voo-saindo"); document.body.classList.remove("onde-saindo");
+    try { sessionStorage.removeItem("gab-chegada"); sessionStorage.removeItem("gab-quadro"); } catch (er) {}
+    if (antesDeIr) map.easeTo({ center: antesDeIr.center, zoom: antesDeIr.zoom, pitch: antesDeIr.pitch, bearing: antesDeIr.bearing, padding: folga(), duration: 900 });
+  });
   function suave(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
   function esperarTela(f) {
     if (visivel) return f();
@@ -335,11 +389,13 @@
   }
   function pintar() {
     var c = cores();
-    if (map.getLayer("voo-mascara")) {
-      map.setPaintProperty("voo-mascara", "fill-color", escuro() ? "#141311" : "#F1EDE3");
-      map.setPaintProperty("voo-bairros", "fill-color", c.lote);
+    if (map.getLayer("voo-mascara0")) {
+      [0, 1].forEach(function (n) {
+        map.setPaintProperty("voo-contorno" + n, "line-color", c.linha);
+        if (n === via && recNaTela) verVia(n, 1);
+      });
+      map.setPaintProperty("voo-bairros", "fill-color", comAlfa(c.lote, estado === "regiao" ? 1 : 0));
       map.setPaintProperty("voo-bairros-linha", "line-color", c.linha);
-      map.setPaintProperty("voo-contorno", "line-color", c.linha);
     }
     if (map.getLayer("voo-predios-lote")) map.setPaintProperty("voo-predios-lote", "fill-extrusion-color", cores().lote);
     if (map.getLayer("voo-predios")) {
@@ -377,6 +433,7 @@
       b.addEventListener("mouseenter", function () { realcar(nome, "mapa"); });
       b.addEventListener("mouseleave", function () { realcar(null, "mapa"); });
       rotulos[nome] = { el: b, mk: new maplibregl.Marker({ element: b, anchor: "center" }).setLngLat(centroAnel(maior)).addTo(map) };
+      b.setAttribute("aria-label", "Voar até a regional " + nome);
     });
   }
 
@@ -412,7 +469,7 @@
       pararGiro(); fecharCartao(false);
       estado = "bairro"; regSel = null; nomesTrecho = nome; voando = true;
       cel.classList.add("voo-perto"); $("voo-voltar").hidden = false; rotuloVoltar(); legenda();
-      subirRegionais(0, 900); map.setPaintProperty("voo-reg-linha", "line-opacity", 0); map.setPaintProperty("voo-reg", "fill-extrusion-opacity", 0);
+      subirRegionais(0, 900); blocos(false);
       limparRecorte(); recortar(aneis); recorteCods = []; filtroAcesos();
       // os quadrados de 1 km que cobrem o bairro (no máximo 9, do meio para fora)
       var c = caixaDe(aneis), mx = (c[0] + c[2]) / 2, my = (c[1] + c[3]) / 2, qs = O.quadrados(), lista = [];
@@ -422,27 +479,30 @@
       adiantarPredios([mx, my]);
       camera(aneis, 50, 13.2, 16.4, 2400);
       var carga = Promise.all(lista.map(carregarQuadrado));
-      map.once("moveend", function () { voando = false; carga.then(function () { acender(true); contarAcesos(); }); });
+      map.once("moveend", function () { voando = false; });
+      // acendem assim que chegam, ainda com a câmera a caminho (esperar o pouso somava os 2,4 s do voo à espera dos arquivos)
+      carga.then(function () { if (estado !== "bairro" || nomesTrecho !== nome) return; acender(true); contarAcesos(); });
     });
   }
   function rotuloVoltar() {
     var b = $("voo-voltar"); if (!b) return;
-    var l = O.lugarAtual(), pai = l && l.tipo === "bairro" && document.querySelector("#bairros .b-volta [data-reg]"), t = estado === "lote" ? "← " + (l ? l.nome : "Voltar") : pai && pai.getAttribute("data-reg") ? "← " + pai.getAttribute("data-reg") : "← Belo Horizonte";
+    var l = O.lugarAtual(), pai = l && l.tipo === "bairro" && O.regionalDe(l.nome), t = estado === "lote" ? "← " + (l ? l.nome : "Voltar") : pai ? "← " + pai : "← Belo Horizonte";
     if (b.textContent !== t) b.textContent = t;
   }
   // "voltar" recua um nível por vez: lote → onde estava → regional → cidade
   function recuar() {
     if (estado === "lote") return fecharCartao(true);
     var l = O.lugarAtual();
-    if (l && l.tipo === "bairro") { var bt = document.querySelector('#bairros .b-volta [data-reg]'); return O.lugar(bt ? bt.getAttribute("data-reg") || null : null); }
+    if (l && l.tipo === "bairro") return O.lugar(O.regionalDe(l.nome));
     if (l) return O.lugar(null);
     voltarCidade(false);
   }
   function proporcoes() {
     var rc = ultimaRc, out = {};
     if (!rc) return out;
-    var max = Math.max.apply(null, rc.pct.concat([0.0001]));
-    nomesReg.forEach(function (n, j) { out[n] = { a: rc.por[j] ? 0.12 + 0.88 * Math.sqrt(rc.pct[j] / max) : 0, pct: rc.pct[j], por: rc.por[j] }; });
+    // "parecidos com o da ficha": a conta já é só entre os parecidos, a porcentagem daria 100% ou 0%; vale a quantidade
+    var ref = O.ref(), base = ref ? rc.por : rc.pct, max = Math.max.apply(null, base.concat([0.0001]));
+    nomesReg.forEach(function (n, j) { out[n] = { a: rc.por[j] ? 0.12 + 0.88 * Math.sqrt(base[j] / max) : 0, pct: rc.pct[j], por: rc.por[j], txt: ref ? rc.por[j].toLocaleString("pt-BR") : fmtPct(rc.pct[j]) }; });
     return out;
   }
   var fmtPct = function (x) { if (x > 0 && x < 0.1) return "< 0,1%"; return x.toLocaleString("pt-BR", { maximumFractionDigits: x < 10 ? 1 : 0 }) + "%"; };
@@ -463,12 +523,18 @@
     nomesReg.forEach(function (n) {
       var r = rotulos[n]; if (!r) return;
       var v = p[n];
-      var novo = v ? fmtPct(v.pct) : "—", sp = r.el.querySelector("span");
+      var novo = v ? v.txt : "—", sp = r.el.querySelector("span");
       if (sp.textContent !== novo) { sp.textContent = novo; r.el.classList.remove("mudou"); void r.el.offsetWidth; r.el.classList.add("mudou"); }
       r.el.classList.toggle("sel", !!(lugar && lugar.tipo === "regional" && lugar.nome === n));
       r.el.classList.toggle("zero", !!v && !v.por);
     });
     alturaRegionais();
+  }
+  function blocos(ver) {
+    if (!map.getLayer("voo-reg")) return;
+    map.setPaintProperty("voo-reg", "fill-extrusion-opacity-transition", { duration: ver ? 1600 : 320, delay: 0 });
+    map.setPaintProperty("voo-reg", "fill-extrusion-opacity", ver ? 0.92 : 0);
+    map.setPaintProperty("voo-reg-linha", "line-opacity", ver ? 0.55 : 0);
   }
   function corReg(c) { return ["interpolate", ["linear"], ["coalesce", ["feature-state", "a"], 0], 0, mistura(c.base, c.base, 0), 1, mistura(c.forte, c.forte, 0)]; }
   function alturaRegionais() {
@@ -545,30 +611,66 @@
     return c;
   }
   var VAZIO = { type: "FeatureCollection", features: [] };
+  // duas vias (0 e 1): o recorte novo aparece enquanto o antigo se desfaz. Vários pedidos no mesmo instante valem só o último.
+  var via = 0, pedidoRec = false, recNaTela = null, tBairros = 0;
+  function paraFundo(a) { return escuro() ? "rgba(20,19,17," + a + ")" : "rgba(241,237,227," + a + ")"; }
   function recortar(aneis) {
     recorte = aneis && aneis.length ? aneis : null;
-    if (!map.getSource("voo-mascara")) return;
-    var mundo = [[-48, -23], [-40, -23], [-40, -17], [-48, -17], [-48, -23]];
-    map.getSource("voo-mascara").setData(recorte ? { type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [mundo].concat(recorte) } } : VAZIO);
-    map.getSource("voo-contorno").setData(recorte ? { type: "Feature", properties: {}, geometry: { type: "MultiLineString", coordinates: recorte } } : VAZIO);
+    if (pedidoRec) return; pedidoRec = true;
+    Promise.resolve().then(aplicarRecorte);
+  }
+  function aplicarRecorte() {
+    pedidoRec = false;
+    if (!map.getSource("voo-mascara0") || recorte === recNaTela) return;
+    var antiga = via; recNaTela = recorte;
+    if (recorte) {
+      via = 1 - via;
+      var mundo = [[-48, -23], [-40, -23], [-40, -17], [-48, -17], [-48, -23]];
+      map.getSource("voo-mascara" + via).setData({ type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [mundo].concat(recorte) } });
+      map.getSource("voo-contorno" + via).setData({ type: "Feature", properties: {}, geometry: { type: "MultiLineString", coordinates: recorte } });
+      verVia(via, 1);
+    } else verVia(via, 0);
+    if (recorte && antiga !== via) verVia(antiga, 0);
+  }
+  function verVia(n, v) {
+    map.setPaintProperty("voo-mascara" + n, "fill-color", paraFundo(v ? 0.84 : 0));
+    map.setPaintProperty("voo-contorno" + n, "line-opacity", v);
+  }
+  function verBairros(v) {
+    var c = cores();
+    map.setPaintProperty("voo-bairros", "fill-color", comAlfa(c.lote, v));
+    map.setPaintProperty("voo-bairros-linha", "line-opacity", v);
+  }
+  function porBairros(dados) {
+    clearTimeout(tBairros);
+    map.getSource("voo-bairros").setData(dados);
+    tBairros = setTimeout(function () { verBairros(1); }, 60);
   }
   function limparRecorte() {
     recortar(null); recorteCods = null; filtroAcesos();
-    if (map.getSource("voo-bairros")) map.getSource("voo-bairros").setData(VAZIO);
+    if (map.getSource("voo-bairros")) {
+      verBairros(0); clearTimeout(tBairros);
+      tBairros = setTimeout(function () { map.getSource("voo-bairros").setData(VAZIO); }, FADE_MS);
+    }
     if (popB) popB.remove();
   }
   function camadasRecorte(antes, c) {
-    ["voo-mascara", "voo-contorno", "voo-bairros"].forEach(function (id) { map.addSource(id, { type: "geojson", data: VAZIO }); });
-    map.addLayer({ id: "voo-mascara", type: "fill", source: "voo-mascara", paint: { "fill-color": escuro() ? "#141311" : "#F1EDE3", "fill-opacity": 0.84 } }, antes);
-    map.addLayer({ id: "voo-bairros", type: "fill", source: "voo-bairros", paint: { "fill-color": c.lote, "fill-opacity": ["get", "a"] } }, antes);
-    map.addLayer({ id: "voo-bairros-linha", type: "line", source: "voo-bairros", paint: { "line-color": c.linha, "line-width": 1 } }, antes);
-    map.addLayer({ id: "voo-contorno", type: "line", source: "voo-contorno", paint: { "line-color": c.linha, "line-width": 2.6 } }, antes);
+    var tr = { duration: FADE_MS, delay: 0 };
+    ["voo-mascara0", "voo-mascara1", "voo-contorno0", "voo-contorno1", "voo-bairros"].forEach(function (id) { map.addSource(id, { type: "geojson", data: VAZIO }); });
+    [0, 1].forEach(function (n) {
+      map.addLayer({ id: "voo-mascara" + n, type: "fill", source: "voo-mascara" + n, paint: { "fill-color": paraFundo(0), "fill-color-transition": tr } }, antes);
+    });
+    map.addLayer({ id: "voo-bairros", type: "fill", source: "voo-bairros", paint: { "fill-color": comAlfa(c.lote, 0), "fill-color-transition": tr, "fill-opacity": ["get", "a"] } }, antes);
+    map.addLayer({ id: "voo-bairros-linha", type: "line", source: "voo-bairros", paint: { "line-color": c.linha, "line-width": 1, "line-opacity": 0, "line-opacity-transition": tr } }, antes);
+    [0, 1].forEach(function (n) {
+      map.addLayer({ id: "voo-contorno" + n, type: "line", source: "voo-contorno" + n, paint: { "line-color": c.linha, "line-width": 2.6, "line-opacity": 0, "line-opacity-transition": tr } }, antes);
+    });
   }
   function camera(aneis, pitch, zmin, zmax, ms) {
     var c = caixaDe(aneis), f = folga();
     map.setPadding({ top: 0, bottom: 0, left: 0, right: 0 });
     var k = map.cameraForBounds([[c[0], c[1]], [c[2], c[3]]], { padding: f }) || { center: [(c[0] + c[2]) / 2, (c[1] + c[3]) / 2], zoom: zmin };
-    map.flyTo({ center: k.center, zoom: Math.max(zmin, Math.min(zmax, k.zoom)), pitch: P(pitch), bearing: 0, duration: ms, curve: 1.4, easing: suave, essential: true });
+    map.flyTo({ center: k.center, zoom: Math.max(zmin, Math.min(zmax, k.zoom)), pitch: P(pitch), bearing: 0, duration: ms, curve: 1.4, easing: suave });
   }
   // a regional: o contorno dela e os bairros dentro, mais fortes onde mais lotes respondem
   function pintarBairros() {
@@ -578,11 +680,12 @@
       var an = aneisDe(geoBairros[n]); if (!an.length) return;
       var ct = centroAnel(an[0]); if (!recorte || !dentro(ct[0], ct[1], recorte)) return;
       var k = nomes.indexOf(n), tot = k >= 0 && m ? m.basePB[k] : 0, q = k >= 0 && m ? m.livre[k] : 0;
-      feats.push({ type: "Feature", properties: { nome: n, q: q, p: tot ? q / tot : 0 }, geometry: geoBairros[n] });
-      if (tot) max = Math.max(max, q / tot);
+      var p = O.ref() ? q : tot ? q / tot : 0;
+      feats.push({ type: "Feature", properties: { nome: n, q: q, p: p }, geometry: geoBairros[n] });
+      max = Math.max(max, p);
     });
     feats.forEach(function (f) { f.properties.a = f.properties.q ? 0.14 + 0.66 * Math.sqrt(f.properties.p / max) : 0.02; });
-    map.getSource("voo-bairros").setData({ type: "FeatureCollection", features: feats });
+    porBairros({ type: "FeatureCollection", features: feats });
   }
   /* ---------- 2. da cidade ao bairro ---------- */
   function quadradoAlvo(nome) {
@@ -611,10 +714,10 @@
     pararGiro(); fecharCartao(false); acender(false);
     estado = "regiao"; regSel = nome; voando = true; kAlvo = -1; nomesTrecho = "";
     cel.classList.add("voo-perto"); $("voo-voltar").hidden = false; rotuloVoltar(); legenda();
-    subirRegionais(0, 900); map.setPaintProperty("voo-reg-linha", "line-opacity", 0); map.setPaintProperty("voo-reg", "fill-extrusion-opacity", 0);
+    subirRegionais(0, 900); blocos(false);
     limparRecorte(); recortar(aneisDaRegional(nome)); ordemQuads = []; redesenharLotes();
     camera(recorte, 30, 10.5, 13.4, 2200);
-    map.once("moveend", function () { voando = false; });
+    map.once("moveend", function () { voando = false; if (estado === "regiao") passo("Regional " + nome + " · toque num bairro"); });
     bairros().then(pintarBairros);
   }
   var versaoPredios = null;
@@ -648,14 +751,13 @@
   }
   function decolar(centro) {
     subirRegionais(0, VOO_IDA_MS * 0.55);
-    map.setPaintProperty("voo-reg-linha", "line-opacity", 0);
-    map.setPaintProperty("voo-reg", "fill-extrusion-opacity", 0);
+    blocos(false);
     // como no Radar: voo curto, proporcional à distância; os prédios do destino são pedidos já na decolagem
     var zf = (celular ? 15.5 : 16) + (regSel ? 0 : 0.7) - apertoZoom(), de = map.getCenter();
     var km = Math.hypot((centro[0] - de.lng) * 104, (centro[1] - de.lat) * 111);
     var dur = Math.round(Math.min(3200, 2000 + km * 90 + Math.abs(zf - map.getZoom()) * 120));
     adiantarPredios(centro);
-    map.flyTo({ center: centro, zoom: zf, pitch: P(55), bearing: BEARING_CIDADE + 38, padding: folga(), duration: dur, curve: 1.4, easing: suave, essential: true });
+    map.flyTo({ center: centro, zoom: zf, pitch: P(55), bearing: BEARING_CIDADE + 38, padding: folga(), duration: dur, curve: 1.4, easing: suave });
     map.once("moveend", function () {
       voando = false;
       acender(true);
@@ -669,12 +771,28 @@
   }
   var aceso = false, fatorLotes = 0, animLotes = 0;
   function comAlfa(hex, a) { var n = parseInt(hex.slice(1), 16); return "rgba(" + (n >> 16) + "," + (n >> 8 & 255) + "," + (n & 255) + "," + a.toFixed(3) + ")"; }
+  /* com um lote escolhido, os outros que respondem recuam para um tom fraco: na tela, como na ficha, o vermelho é o do lote */
+  var foco = 1, animFoco = 0, tTom = [];
+  // pelo ESTADO de cada prédio (barato): trocar a regra de cor mandava o mapa refazer todos os prédios no meio do voo
+  function tomPredios(t) { idsAcesos.forEach(function (cod) { poePred(cod, 1 - t); }); }
+  function focar(sim) {
+    var de = foco, para = sim ? 0.14 : 1, t0 = performance.now();
+    if (de === para) return;
+    cancelAnimationFrame(animFoco); tTom.forEach(clearTimeout);
+    (function p(t) {
+      var k = Math.max(0, Math.min(1, (t - t0) / FADE_MS)); foco = de + (para - de) * suave(k);
+      try { opLotes(fatorLotes); } catch (e) { return; }
+      if (k < 1) animFoco = requestAnimationFrame(p);
+    })(t0);
+    // a cor dos prédios depende de cada lote: três degraus (um por quadro refaria o mapa inteiro 60 vezes por segundo)
+    tTom = (sim ? [0.35, 0.7, 1] : [0.7, 0.35, 0]).map(function (v, n) { return setTimeout(function () { try { tomPredios(v); } catch (e) {} }, 150 + n * 260); });
+  }
   function opLotes(k) {
     // o fade geral vai no alfa da COR, que é um valor só para a camada. Mexer na opacidade (que depende de cada lote) a cada quadro fazia o
     // mapa refazer até 9 mil lotes 60 vezes por segundo durante 1,2 s (medido em 24/12/2026)
     var c = cores(), cheio = escuro() ? 0.5 : 0.42;
-    map.setPaintProperty("voo-lotes-sim", "fill-color", comAlfa(c.lote, cheio * k));
-    map.setPaintProperty("voo-lotes-sim-borda", "line-color", comAlfa(c.lote, 0.95 * k));
+    map.setPaintProperty("voo-lotes-sim", "fill-color", comAlfa(c.lote, cheio * k * foco));
+    map.setPaintProperty("voo-lotes-sim-borda", "line-color", comAlfa(c.lote, 0.95 * k * Math.min(1, foco * 2.5)));
     map.setPaintProperty("voo-lotes-nao", "line-color", comAlfa(c.loteFundo, 0.45 * k));
   }
   // os lotes do bairro aparecem e somem num fade (1,2 s), como na versão A
@@ -767,7 +885,8 @@
     // estado inicial: aceso ou apagado, sem animação (o quadrado acabou de chegar)
     fs.forEach(function (f) { if (estLote[f.properties.i] !== f.properties.c) poeLote(f.properties.i, f.properties.c); });
     idsAcesos = []; ordemQuads.forEach(function (k) { if (codsQ[k]) idsAcesos = idsAcesos.concat(codsQ[k]); });
-    idsAcesos.forEach(function (cod) { if (estPred[cod] !== 1) poePred(cod, 1); });
+    var tom = foco < 0.5 ? 0 : 1;
+    idsAcesos.forEach(function (cod) { if (estPred[cod] !== tom) poePred(cod, tom); });
     filtroAcesos();
   }
   /* Trocou o filtro: uma ONDA sai do meio da tela e cada lote acende ou apaga quando ela passa, em 3 degraus. Antes todos os lotes mudavam um
@@ -811,8 +930,9 @@
     for (var k = 0; k < qs.length; k++) { var q = qs[k]; if (ll.lng >= Math.min(q[3], q[5]) && ll.lng <= Math.max(q[3], q[5]) && ll.lat >= Math.min(q[4], q[6]) && ll.lat <= Math.max(q[4], q[6])) return k; }
     return -1;
   }
-  function zoomManual() {
-    if (voando || !carregou) return;
+  function zoomManual(e) {
+    // só gesto da pessoa: o reenquadramento da gaveta e a troca de tamanho também terminam em "moveend" e apagavam o bairro
+    if (voando || !carregou || !e || !e.originalEvent) return;
     var z = map.getZoom();
     if (estado === "regiao" || recorte) {
       if (z < (estado === "regiao" ? 9.8 : 11.6)) return void O.lugar(null);
@@ -824,7 +944,7 @@
       pararGiro(); estado = "bairro"; kAlvo = k; regSel = null; nomesTrecho = "";
       cel.classList.add("voo-perto"); $("voo-voltar").hidden = false;
       subirRegionais(0, 1400);
-      map.setPaintProperty("voo-reg-linha", "line-opacity", 0); map.setPaintProperty("voo-reg", "fill-extrusion-opacity", 0);
+      blocos(false);
       legenda();
       carregarVizinhanca(k).then(function () { acender(true); O.quadrado(k).then(function (r) { nomesTrecho = r.bairros && r.bairros.length ? r.bairros.join(" e ") : "Este trecho"; contarAcesos(); }); });
       return;
@@ -833,7 +953,7 @@
       // afastou até a cidade: os lotes apagam e as regionais sobem de novo, sem voo
       pararGiro(); fecharCartao(false); estado = "cidade"; acender(false);
       cel.classList.remove("voo-perto"); $("voo-voltar").hidden = true;
-      subirRegionais(1, 1400); map.setPaintProperty("voo-reg-linha", "line-opacity", 0.55); map.setPaintProperty("voo-reg", "fill-extrusion-opacity", 0.92);
+      subirRegionais(1, 1400); blocos(true);
       passo("BH inteira · toque numa regional ou aproxime o mapa"); legenda();
       ordemQuads = []; redesenharLotes();
       return;
@@ -876,15 +996,42 @@
   }
 
   /* ---------- 3. do bairro ao lote ---------- */
+  var tSel = 0, marcado = -1;
+  function opSel(v, ms) {
+    [["voo-lote-sel-f", "fill-opacity", 0.92], ["voo-lote-sel", "line-opacity", 1]].forEach(function (x) {
+      if (!map || !map.getLayer(x[0])) return;
+      map.setPaintProperty(x[0], x[1] + "-transition", { duration: ms, delay: 0 }); map.setPaintProperty(x[0], x[1], v * x[2]);
+    });
+  }
+  function filtroSel(i) { ["voo-lote-sel-f", "voo-lote-sel"].forEach(function (id) { if (map && map.getLayer(id)) map.setFilter(id, ["==", ["get", "i"], i]); }); }
   function marcarLote(i) {
-    ["voo-lote-sel-f", "voo-lote-sel"].forEach(function (id) { if (map && map.getLayer(id)) map.setFilter(id, ["==", ["get", "i"], i]); });
+    if (!map || !map.getLayer("voo-lote-sel-f")) return;
+    clearTimeout(tSel);
+    if (i < 0) { if (marcado < 0) return; marcado = -1; opSel(0, FADE_MS / 2); tSel = setTimeout(function () { filtroSel(-1); }, FADE_MS / 2); return; }
+    marcado = i; opSel(0, 0); filtroSel(i); tSel = setTimeout(function () { opSel(1, FADE_MS); }, 40);
+  }
+  // o prédio do lote ganha a cor de terra e os vizinhos viram vidro, devagar
+  var tVidro = 0;
+  function vidro(sim) {
+    if (!map || !map.getLayer("voo-predios-lote") || !map.getLayer("voo-predios-perto")) return;
+    var c = cores();
+    var poe = function (id, prop, v, ms) { map.setPaintProperty(id, prop + "-transition", { duration: ms, delay: 0 }); map.setPaintProperty(id, prop, v); };
+    clearTimeout(tVidro);
+    if (sim) {
+      poe("voo-predios-perto", "fill-extrusion-opacity", 0.9, 0); poe("voo-predios-lote", "fill-extrusion-color", c.medio, 0);
+      tVidro = setTimeout(function () { poe("voo-predios-perto", "fill-extrusion-opacity", 0.25, FADE_MS); poe("voo-predios-lote", "fill-extrusion-color", c.lote, FADE_MS); }, 60);
+    } else {
+      poe("voo-predios-perto", "fill-extrusion-opacity", 0.9, FADE_MS / 2);
+      tVidro = setTimeout(function () { perto = []; filtroAcesos(); }, FADE_MS / 2);
+    }
   }
   // com um lote escolhido a tela fica só dele: os prédios em volta viram vidro, e legenda e aviso saem
   var perto = [];
   function dicaGiro() { try { if (localStorage.getItem("ondeGiro")) return true; localStorage.setItem("ondeGiro", "1"); } catch (e) {} return false; }
   function focoLote(sim) {
+    focar(sim);
     cel.classList.toggle("voo-lote", sim);
-    if (!sim) { perto = []; if (map && map.getLayer("voo-predios-lote")) filtroAcesos(); }
+    if (!sim && perto.length) vidro(false);
   }
   function irLote(i, centro, cod) {
     if (voando) return;
@@ -899,61 +1046,48 @@
       var p = f.properties; if (p.i !== i && p.b && Math.hypot((p.x - centro[0]) * 104000, (p.y - centro[1]) * 111000) < 55) perto.push(p.b);
     }); });
     perto = perto.filter(function (x, n) { return perto.indexOf(x) === n && x !== codSel; });
-    if (map.getLayer("voo-predios-lote")) filtroAcesos();
+    if (map.getLayer("voo-predios-lote")) { vidro(true); filtroAcesos(); }
     passo("Chegando ao lote…");
     avisarPainel("lote", { i: i, cod: cod || null });
-    map.flyTo({ center: centro, zoom: (celular ? 17.2 : 17.6) - apertoZoom() * 0.5, pitch: P(48), bearing: map.getBearing() + 32, duration: VOO_LOTE_MS, curve: 1.2, easing: suave, essential: true,
+    map.flyTo({ center: centro, zoom: (celular ? 17.2 : 17.6) - apertoZoom() * 0.5, pitch: P(48), bearing: map.getBearing() + 32, duration: VOO_LOTE_MS, curve: 1.2, easing: suave,
       // o cartão cobre a parte de baixo no celular e a direita no computador: o lote fica no que sobra
       padding: (function () {
         var f = folga();
-        if (celular) return { top: f.top, bottom: Math.max(f.bottom, el.clientHeight * 0.5), left: 0, right: 0 };
-        var livre = el.clientWidth - f.left - 24, carta = Math.min(316, livre * 0.45);
-        return { top: f.top, bottom: f.bottom * 0.5, left: f.left, right: carta };
+        if (celular) return { top: f.top, bottom: f.bottom, left: 0, right: 0 };
+        return { top: f.top, bottom: f.bottom, left: f.left, right: f.right };
       })() });
     map.once("moveend", function () { voando = false; if (estado === "lote" && selI === i) girar(); });
     O.linha(i).then(function (l) {
       if (selI !== i) return;
-      var c = $("voo-cartao");
-      c.innerHTML = '<button type="button" class="cartao-x" aria-label="Fechar">×</button><p class="k voo-k">O que a lei permite neste lote</p>' + O.htmlLote(l) + '<button type="button" class="cartao-mais" aria-expanded="false">Mais detalhes</button>';
-      c.classList.remove("mais");
-      c.hidden = false; requestAnimationFrame(function () { c.classList.add("aberto"); });
-      passo((l.bairro || "Lote") + " · girando devagar · toque no mapa para parar");
+      if (window.OndePassos) OndePassos.lote(l, i);
+      passo((l.bairro || "Lote") + (calmo ? "" : " · girando devagar · toque no mapa para parar"));
       rotuloVoltar();
     });
   }
   function fecharCartao(voltarBairro) {
-    var c = $("voo-cartao");
     selI = null;
     focoLote(false);
-    marcarNaLista(null);
     marcarLote(-1);
-    codSel = -1; if (map && map.getLayer("voo-predios-lote")) filtroAcesos();
-    if (!c.hidden) { c.classList.remove("aberto"); setTimeout(function () { if (!c.classList.contains("aberto")) c.hidden = true; }, 300); }
+    if (window.OndePassos) OndePassos.semLote();
+    codSel = -1; if (map && map.getLayer("voo-predios-lote") && !perto.length) filtroAcesos();   // com vizinhos de vidro, o filtro muda uma vez só, no fim do fade
     if (voltarBairro && estado === "lote") {
       interromper(); pararGiro(); estado = "bairro";
       var a = antesLote; antesLote = null;
       if (a && a.estado === "cidade" && !O.lugarAtual()) return voltarCidade(false);
+      var lug = O.lugarAtual();
+      if (a && a.estado === "regiao" && lug && lug.tipo === "regional") return irRegional(lug.nome);
       if (a && a.texto) $("voo-passo").textContent = a.texto;
       pousar();
-      if (a && a.estado === "bairro") map.flyTo({ center: a.center, zoom: a.zoom, pitch: P(a.pitch), bearing: a.bearing, padding: folga(), duration: 2000, curve: 1.3, easing: suave, essential: true });
+      if (a && a.estado === "bairro") map.flyTo({ center: a.center, zoom: a.zoom, pitch: P(a.pitch), bearing: a.bearing, padding: a.folga, duration: 2000, curve: 1.3, easing: suave });
       else map.easeTo({ zoom: map.getZoom() - 1.6, pitch: P(58), padding: folga(), duration: 1600, easing: suave });
       rotuloVoltar();
     }
   }
-  function vistaAtual() { return { estado: estado, center: map.getCenter(), zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing(), texto: $("voo-passo").textContent }; }
+  function vistaAtual() { return { estado: estado, folga: map.getPadding(), center: map.getCenter(), zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing(), texto: $("voo-passo").textContent }; }
   // o voo de recuo não pode ser cortado pelo reenquadramento do painel (no celular a gaveta sobe junto e parava o zoom no meio)
   function pousar() { voando = true; map.once("moveend", function () { voando = false; setTimeout(function () { if (window.OndeVoo) OndeVoo.painel(500); }, 60); }); }
 
   /* ---------- painel → lote: clicar num lote da lista leva a câmera até ele ---------- */
-  function marcarNaLista(el) {
-    Array.prototype.forEach.call(document.querySelectorAll("#prancha .lote.sel"), function (x) { x.classList.remove("sel"); });
-    if (el) el.classList.add("sel");
-  }
-  function dadosDoCartao(c) {
-    var a = c.querySelector('a[href^="/consulta?"]'), b = c.querySelector("[data-quadra]"); if (!a || !b) return null;
-    var u = new URL(a.href, location.href).searchParams;
-    return { lat: +u.get("lat"), lon: +u.get("lon"), quadra: b.dataset.quadra, i: +b.dataset.i };
-  }
   function verLote(d) {
     if (!map || !carregou) return;
     var qs = O.quadrados(), k = -1;
@@ -961,9 +1095,10 @@
     if (k < 0) return;
     interromper(); pararGiro();
     if (estado !== "lote") antesLote = vistaAtual();
+    if (estado === "regiao") limparRecorte();   // o desenho dos bairros é do passo anterior: sem apagar, a tela inteira ficava vermelha
     if (estado === "cidade") {
       cel.classList.add("voo-perto"); $("voo-voltar").hidden = false;
-      subirRegionais(0, 1400); map.setPaintProperty("voo-reg-linha", "line-opacity", 0); map.setPaintProperty("voo-reg", "fill-extrusion-opacity", 0);
+      subirRegionais(0, 1400); blocos(false);
     }
     estado = "lote"; kAlvo = k; nomesTrecho = ""; legenda(); rotuloVoltar();
     carregarVizinhanca(k).then(function () {
@@ -980,16 +1115,13 @@
     if (!pino) { var el = document.createElement("div"); el.className = "voo-pino"; pino = new maplibregl.Marker({ element: el, anchor: "center" }); }
     pino.setLngLat([d.lon, d.lat]).addTo(map);
   }
-  document.addEventListener("click", function (e) {
-    var c = e.target.closest && e.target.closest("#prancha .lote"); if (!c || e.target.closest("a")) return;   // "ver ficha completa" segue o link
-    e.stopPropagation(); e.preventDefault();
-    var d = dadosDoCartao(c); if (!d) return;
-    porPino(null); marcarNaLista(c); verLote(d);
-  }, true);
-  document.addEventListener("mouseover", function (e) { var c = e.target.closest && e.target.closest("#prancha .lote"); if (c) porPino(dadosDoCartao(c)); });
-  document.addEventListener("mouseout", function (e) { var c = e.target.closest && e.target.closest("#prancha .lote"); if (c && !c.contains(e.relatedTarget)) porPino(null); });
+  // a lista do painel: passar o mouse (ou o foco) numa linha põe o pino no mapa
+  function linhaDe(e) { var c = e.target.closest && e.target.closest("#prancha .px-lin"); return c && !c.contains(e.relatedTarget) ? c : null; }
+  ["mouseover", "focusin"].forEach(function (ev) { document.addEventListener(ev, function (e) { var c = linhaDe(e); if (c) porPino({ lat: +c.dataset.lat, lon: +c.dataset.lon }); }); });
+  ["mouseout", "focusout"].forEach(function (ev) { document.addEventListener(ev, function (e) { if (linhaDe(e)) porPino(null); }); });
   function girar() {
     pararGiro();
+    if (calmo) return;
     var ultimo = performance.now(), vel = 0;
     giroAte = celular ? ultimo + GIRO_CEL_S * 1000 : Infinity;
     (function passoG(t) {
@@ -1041,7 +1173,7 @@
     var lugar = O.lugarAtual();
     if (tirarLugar && lugar && lugar.tipo === "regional") O.lugar(null);
     map.flyTo(Object.assign(cameraCidade(), { padding: { top: 0, bottom: 0, left: 0, right: 0 }, duration: VOO_VOLTA_MS, curve: 1.5, easing: suave, essential: true }));
-    tSobe = setTimeout(function () { subirRegionais(1, VOO_VOLTA_MS * 0.5); map.setPaintProperty("voo-reg-linha", "line-opacity", 0.55); map.setPaintProperty("voo-reg", "fill-extrusion-opacity", 0.92); }, VOO_VOLTA_MS * 0.45);
+    tSobe = setTimeout(function () { subirRegionais(1, VOO_VOLTA_MS * 0.5); blocos(true); }, VOO_VOLTA_MS * 0.45);
     map.once("moveend", function () {
       voando = false;
       passo("BH inteira · toque numa regional");
@@ -1058,10 +1190,15 @@
       if (!map || !carregou || voando) return;
       ms = ms == null ? 900 : ms;
       if (estado === "cidade") map.easeTo(Object.assign(cameraCidade(), { padding: { top: 0, bottom: 0, left: 0, right: 0 }, duration: ms, easing: suave }));
-      else if (estado === "bairro") map.easeTo({ padding: folga(), duration: ms, easing: suave });
+      // bairro ou regional: enquadra o contorno de novo (somar "padding" por cima empurrava o desenho para o topo)
+      else if (recorte && estado !== "lote") camera(recorte, estado === "regiao" ? 30 : 50, estado === "regiao" ? 10.5 : 13.2, estado === "regiao" ? 13.4 : 16.4, ms);
       // com lote aberto, o giro segue; não mexe na câmera
     },
     realcar: function (nome) { realcar(nome || null, "painel"); },
+    // o painel: levar a câmera a um lote, soltar o lote, e saber se dá para pedir isso agora
+    verLote: verLote,
+    fecharLote: function () { if (estado === "lote") fecharCartao(true); },
+    pronto: function () { return carregou && !voando && chaveL(O.lugarAtual()) === lugarMapa; },
     _mapa: function () { return map; }
   };
   // a resposta que já estava na tela antes deste arquivo chegar

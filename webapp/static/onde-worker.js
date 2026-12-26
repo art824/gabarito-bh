@@ -43,7 +43,7 @@ function testa(campo, op, i) {
   }
   if (campo === "a") {
     var ar = COL.area.a[i], pz = op.split("-"), lo = +pz[0] || 0, hi = pz[1] ? +pz[1] : Infinity;
-    return ar >= lo && ar < hi ? 1 : 0;
+    return (lo ? ar > lo : ar >= 0) && ar <= hi ? 1 : 0;   // "até 360" inclui o 360
   }
   if (campo === "pt" || campo === "rs") {
     var r = COL.restr.a[i];
