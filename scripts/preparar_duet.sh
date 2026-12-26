@@ -10,4 +10,10 @@ if [ ! -d data/geo/_cache ]; then
   python -I -c "import sys,zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])" "$tmp/dados.zip" data/geo
   rm -rf "$tmp"
 fi
+for v in home-estudos.mp4 home-volume.mp4; do
+  if [ ! -f "webapp/static/$v" ] && ls "transferencia/$v".part* >/dev/null 2>&1; then
+    cat "transferencia/$v".part* > "webapp/static/$v"
+    sha1sum "webapp/static/$v"
+  fi
+done
 echo "Pronto. Testes: veja GUIA_DUET.md"

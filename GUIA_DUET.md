@@ -42,11 +42,34 @@ Teste por coordenada: `/consulta?lat=-19.855009&lon=-43.965626`.
   (permeabilidade em lote pequeno, Área de Interesse Cultural, lote na divisa, Pampulha).
 - O redesenho não foi testado em celular de verdade. O primeiro commit do redesenho junta várias rodadas de trabalho.
 - Há arquivos experimentais (`webapp/static/lab-*.js`).
-- Faltam na branch dois vídeos da home, que não subiram por falha de rede: `webapp/static/home-estudos.mp4` e
-  `webapp/static/home-volume.mp4`. Não recrie nem remova as referências; o dono envia depois.
+- Os vídeos `home-estudos.mp4` e `home-volume.mp4` estão em pedaços em `transferencia/` (a rede de origem não
+  aguentava o arquivo inteiro). `scripts/preparar_duet.sh` junta os pedaços. **Primeira tarefa:** rodar o script,
+  conferir o `sha1sum` (abaixo), commitar os dois `.mp4` e apagar `transferencia/` (`git rm -r transferencia`).
+  - `961f51b0a9c244ac691c7277f5683fbf1df2be2e  home-estudos.mp4`
+  - `509fb5e1a719cae03712d08ac04ad41a0568e7a7  home-volume.mp4`
 - Pendência conhecida: a base de dados é de julho/2026.
 - Telas 375 px, claro e escuro, precisam ser conferidas antes de dar algo como pronto.
 
 ## Ao terminar uma tarefa
 Commit com mensagem em português dizendo o que mudou, o que foi testado (com o resultado) e o que não foi verificado.
 Arquivos fora do Git somem quando a máquina é reciclada: dê push antes de encerrar.
+
+## O que depende do computador do dono (ou dele em pessoa)
+| Item | Situação |
+|---|---|
+| Publicar (deploy) | Só o dono: é levar para a `master`. Antes, testar. |
+| Segredos do servidor (`MAPBOX_TOKEN`, `SMTP_*`, `SUPABASE_KEY`, `CONTAGEM_CHAVE`, `PAINEL_SAL`) | Não estão no repositório. Os de produção ficam no painel do Render. Não pedir nem gravar em arquivo. |
+| Trocar o pacote de dados (release `dados-v1`) | Manual, pelo dono. |
+| Regerar o pacote a partir dos brutos da Prefeitura | Os CSV e shapes brutos não foram encontrados no computador do dono. Precisaria baixar de novo da Prefeitura (não testado). `scripts/preparar_dados.py` faz a conversão. |
+| Camada APP (área de preservação) | `APP.parquet` não está no pacote. Precisa dos brutos (linha acima). |
+| `scripts/exportar_base_legal.py` | Lê um repositório privado de legislação. O resultado já está em `data/params/base_legal.json`; não regerar. |
+| Gravar os vídeos da home de novo | Script de captura fora do repositório. |
+| Teste visual | Celular de verdade e placa de vídeo: só o dono. Capturas com navegador sem tela podem funcionar aí (não testado). |
+| Servidor de preview usado antes | Fora do repositório e desnecessário aí: rodar `python webapp/app.py` com os dados. |
+
+## Preferências do dono para telas
+- Transições suaves; nada de mudança brusca. Poucas fontes, sem verde, sem tela lotada.
+- Ícone "i" ao lado dos títulos dizendo de onde veio a informação.
+- Conferir claro, escuro e 375 px antes de dizer que está pronto.
+- Alternativa sugerida não é decisão: esperar ele concordar.
+- Nunca commitar `docs/busca_reversa.md` nem `notas_iteracoes.md`.
