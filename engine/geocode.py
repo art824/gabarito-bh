@@ -11,6 +11,7 @@ import re
 import sys
 import time
 import unicodedata
+from collections import deque
 from pathlib import Path
 
 if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
@@ -103,11 +104,18 @@ _RECENTES: dict = {}
 _RECENTES_TTL = 120      # segundos
 _RECENTES_MAX = 200
 
+# Cota do Mapbox: tamanho máximo do texto e teto de chamadas por dia (todos os visitantes somados; zera se o
+# processo reiniciar). 2000/dia = no máximo 60 mil por mês.
+_MAX_TEXTO = 200
+_MAX_POR_DIA = 2000
+_CHAMADAS_DIA: deque = deque()
+
 
 def endereco_para_latlon(endereco: str) -> dict:
     if not MAPBOX_TOKEN:
         raise GeocodeError("MAPBOX_TOKEN não configurado (esperado em .env na raiz do projeto).")
 
+    endereco = endereco[:_MAX_TEXTO]
     agora = time.monotonic()
     chave = " ".join(endereco.lower().split())
     achado = _RECENTES.get(chave)
@@ -122,6 +130,11 @@ def endereco_para_latlon(endereco: str) -> dict:
         "limit": 1,
         "language": "pt",
     }
+    while _CHAMADAS_DIA and agora - _CHAMADAS_DIA[0] > 86400:
+        _CHAMADAS_DIA.popleft()
+    if len(_CHAMADAS_DIA) >= _MAX_POR_DIA:
+        raise GeocodeError("A busca por endereço atingiu o limite de hoje. Use o índice cadastral.")
+    _CHAMADAS_DIA.append(agora)
     try:
         resp = requests.get(URL, params=params, timeout=10)
         resp.raise_for_status()

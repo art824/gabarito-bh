@@ -44,7 +44,8 @@ def lote_mais_proximo(con, x: float, y: float, limiar_m: float):
     não achar nada dentro do limiar."""
     if con is None:
         return None
-    row = con.execute(
+    cur = con.cursor()   # cursor por consulta: a conexão é compartilhada
+    row = cur.execute(
         """
         SELECT NULOTCTM, ID_QUADRA_CTM, AREA_M2, ID_LT, ST_AsWKB(geom) AS wkb,
                ST_Distance(geom, ST_Point(?, ?)) AS dist
@@ -55,6 +56,7 @@ def lote_mais_proximo(con, x: float, y: float, limiar_m: float):
         """,
         [x, y, x, y, limiar_m],
     ).fetchone()
+    cur.close()
     if row is None:
         return None
     nulotctm, id_quadra, area_m2, id_lt, geom_wkb, dist = row
@@ -113,7 +115,7 @@ def registros_indice_por_nulotctm(con, nulotctm: str):
     com esse NULOTCTM. Lista vazia se não achar ou banco não existir."""
     if con is None or not nulotctm:
         return []
-    cur = con.execute("SELECT * FROM indice WHERE NULOTCTM = ?", [nulotctm])
+    cur = con.cursor().execute("SELECT * FROM indice WHERE NULOTCTM = ?", [nulotctm])
     colunas = [d[0] for d in cur.description]
     return [dict(zip(colunas, linha)) for linha in cur.fetchall()]
 
@@ -123,7 +125,7 @@ def registro_por_indice_cadastral(con, indice_normalizado: str):
     (já normalizado: sem espaço, maiúsculo). None se não achar."""
     if con is None or not indice_normalizado:
         return None
-    cur = con.execute(
+    cur = con.cursor().execute(
         "SELECT * FROM indice WHERE upper(regexp_replace(INDICE_CADASTRAL, '[^0-9A-Za-z]', '', 'g')) = ? LIMIT 1",
         [indice_normalizado],
     )
@@ -137,7 +139,7 @@ def lote_por_nulotctm(con, nulotctm: str):
     Mesmo formato de retorno que lote_mais_proximo, sem 'distancia_m'."""
     if con is None or not nulotctm:
         return None
-    row = con.execute(
+    row = con.cursor().execute(
         "SELECT NULOTCTM, ID_QUADRA_CTM, AREA_M2, ID_LT, ST_AsWKB(geom) AS wkb "
         "FROM lotes WHERE NULOTCTM = ? LIMIT 1",
         [nulotctm],

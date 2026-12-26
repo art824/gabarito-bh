@@ -19,6 +19,7 @@ Limitações conhecidas (v0 do motor — NÃO usar comercialmente ainda):
     - "Via do lote" = via mais próxima do ponto; para lotes de esquina, conferir manualmente.
 """
 import sys, json, argparse
+import re
 from pathlib import Path
 
 if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
@@ -359,6 +360,46 @@ def fracao_fundo_vale(camada, poly, ponto):
     return (unary_union(partes).area / lote.area if partes else 0.0), ponto_dentro
 
 
+def tp_por_area(linhas, area_m2):
+    """[(tp, mensagem)] sobrepostas no ponto -> a que vale para o lote. A PBH traz duas feições (ex.: 20 e 10)
+    e diz na mensagem qual vale até N m². Sem área do lote, fica a mais exigente."""
+    vals = [(v, m) for v, m in linhas if v == v]
+    if not vals:
+        return None, None
+    msg = next((m for _, m in vals if isinstance(m, str) and m.strip()), None)
+    # "... ou 10% para terrenos com área menor ou igual a 360m²": o mapa pode trazer só a feição de 20%
+    achado = re.search(r"(\d+)\s*% para terrenos com área menor ou igual a\s*([\d.]+)\s*m", msg or "")
+    if area_m2 and achado and area_m2 <= float(achado.group(2).replace(".", "")):
+        return float(achado.group(1)), msg
+    return max(v for v, _ in vals), msg
+
+
+def aplicar_pampulha(ficha: dict, ades, setores, sigla, centralidade) -> None:
+    """Anexo XII, t.10, exceções da Pampulha que dependem do setor. Setor não identificado = sem número."""
+    ca = ficha.get("coef_aproveitamento")
+    if not ca:
+        return
+    if "ADE Bacia da Pampulha" in ades:
+        do_bacia = [s for s in setores if "Bacia da Pampulha" in s]
+        setor = 1 if any("Setor 1" in s for s in do_bacia) else 2 if any("Setor 2" in s for s in do_bacia) else 3 if do_bacia else None
+        if setor is None:
+            # o próprio mapa de setores da Prefeitura não cobre ~70% da bacia: o número fica, com a ressalva junto
+            ficha["coef_aproveitamento"] = dict(ca, obs="ADE Bacia da Pampulha: não há setor mapeado para este lote. Se ele for do setor 1 ou 2, o CA básico cai para 0,3 ou 0,6 e não há CA máximo nem de centralidade. Confirme na Prefeitura.")
+        elif setor in (1, 2):
+            especial = centralidade or sigla.upper().startswith(("AGEUC", "AEIS")) or (setor == 2 and sigla.upper().startswith("AGEE"))
+            teto = 1.0 if especial else (0.3 if setor == 1 else 0.6)
+            bas = ca.get("ca_bas")
+            ficha["coef_aproveitamento"] = dict(ca, ca_max=None, ca_cent=None,
+                ca_bas=min(bas, teto) if isinstance(bas, (int, float)) else bas,
+                obs=f"ADE Bacia da Pampulha, setor {setor}: CA básico {str(teto).replace('.', ',')}; não há CA máximo nem de centralidade.")
+    if "ADE Pampulha" in ades:
+        atual = dict(ficha["coef_aproveitamento"], ca_cent=None)
+        if any("Setor Lagoa da Pampulha" in s for s in setores):
+            atual["qt_m2_un"] = None
+            atual["obs"] = " ".join(filter(None, [atual.get("obs"), "Setor Lagoa da Pampulha: a quota é a área do terreno (uma unidade por lote)."]))
+        ficha["coef_aproveitamento"] = atual
+
+
 def aplicar_fundo_vale(ficha: dict, fracao: float) -> str | None:
     """Ajusta CA e TP/TO quando o lote inteiro está na conexão; parcial só avisa. Devolve o texto da exceção."""
     if fracao < FUNDO_VALE_MINIMO:
@@ -400,6 +441,18 @@ def consultar(lat: float, lon: float, zon, ade, via, extras=None) -> dict:
 
     # 1. Zoneamento (ponto em polígono)
     hit = zon[zon.contains(ponto)]
+    if hit.empty and extras and extras.get("lote_ctm") is not None:
+        # lote na divisa do município: o ponto cai fora do zoneamento, mas parte do terreno está dentro
+        achado = localizar_lote(ponto, extras["lote_ctm"])
+        if achado is not None and achado["poly"].distance(ponto) < 0.5:
+            partes = zon[zon.intersects(achado["poly"])]
+            if not partes.empty:
+                areas = partes.geometry.apply(lambda g: make_valid(g).intersection(achado["poly"]).area)
+                if areas.max() > 0.01 * achado["poly"].area:
+                    hit = partes.loc[[areas.idxmax()]]
+                    ponto = make_valid(hit.geometry.iloc[0]).intersection(achado["poly"]).representative_point()
+                    r["alertas"].append(f"Só parte deste lote ({round(100 * areas.sum() / achado['poly'].area)}%) está dentro do zoneamento de Belo Horizonte "
+                                        "(divisa do município). Os parâmetros valem para essa parte; confirme o resto na Prefeitura.")
     if hit.empty:
         r["alertas"].append("Ponto fora de qualquer polígono de zoneamento — endereço fora de BH ou em área não mapeada.")
         r["zoneamento"] = None
@@ -417,9 +470,11 @@ def consultar(lat: float, lon: float, zon, ade, via, extras=None) -> dict:
     # camada existe; antes disso, tudo virava alerta genérico "não identificado"
     setores_ade = extras.get("ade_setores") if extras else None
     r["ade_setor_nome"] = None
+    setores_no_ponto = []
     if setores_ade is not None and not setores_ade.empty:
         setor_hit = setores_ade[setores_ade.contains(ponto)]
         if not setor_hit.empty:
+            setores_no_ponto = [str(n) for n in setor_hit["NOME_SETOR_ADE"]]
             r["ade_setor_nome"] = setor_hit.iloc[0]["NOME_SETOR_ADE"]
 
     for nome in r["ades"]:
@@ -439,6 +494,10 @@ def consultar(lat: float, lon: float, zon, ade, via, extras=None) -> dict:
     if bo is not None and not bo.empty:
         hit_bo = bo[bo.contains(ponto)]
         r["bairro_oficial"] = hit_bo.iloc[0]["NOME"] if not hit_bo.empty else None
+        # "Seção Urbana/Suburbana": o NOME curto se repete; o habite-se (aba Mercado) usa o nome completo
+        tp = str(hit_bo.iloc[0].get("TIPO") or "") if not hit_bo.empty else ""
+        if tp.startswith("Seção "):
+            r["bairro_oficial_secao"] = f"{r['bairro_oficial']} {tp}"
     else:
         r["bairro_oficial"] = None
     bp = extras.get("bairro_popular") if extras else None
@@ -517,6 +576,7 @@ def consultar(lat: float, lon: float, zon, ade, via, extras=None) -> dict:
     # quando não há lote confiável.
     alvo = poly_lote if poly_lote is not None else ponto
     r["protecao_cultural"] = []
+    r["interesse_cultural"] = []
     r["app"] = []
     if extras:
         for chave, esfera in (("prot_iphan", "Federal (IPHAN)"),
@@ -526,6 +586,9 @@ def consultar(lat: float, lon: float, zon, ade, via, extras=None) -> dict:
             if camada is None or camada.empty:
                 continue
             for _, linha in camada[camada.intersects(alvo)].iterrows():
+                if linha.get("DESC_TIPO_") == "Área de Interesse Cultural":
+                    r["interesse_cultural"].append(linha.get("NOME_AREA_"))
+                    continue
                 r["protecao_cultural"].append({
                     "esfera": esfera,
                     "tipo": linha.get("DESC_TIPO_"),
@@ -612,15 +675,16 @@ def consultar(lat: float, lon: float, zon, ade, via, extras=None) -> dict:
     if extras:
         tp_hit = extras["tp"][extras["tp"].contains(ponto)]
         if not tp_hit.empty:
-            tp_val = float(tp_hit.iloc[0]["TAXA_PERME"])
-            if tp_val != tp_val:
-                # NaN: a camada cobre o ponto mas não traz o valor (visto em ZEIS-1). Antes
+            tp_val, msg = tp_por_area([(float(v), m) for v, m in zip(tp_hit["TAXA_PERME"], tp_hit["MENSAGEM_P"])],
+                                      (r.get("lote_real") or {}).get("area_m2"))
+            if tp_val is None:
+                # sem valor: a camada cobre o ponto mas não traz o valor (visto em ZEIS-1). Antes
                 # isso virava "nan%" na ficha; agora vira "Não verificado" com aviso.
                 r["alertas"].append("Taxa de permeabilidade: a camada oficial cobre este ponto mas não informa o valor. TP/TO não verificadas; confirme na Informação Básica da Prefeitura.")
             else:
                 ficha["taxa_permeabilidade_min"] = f"{tp_val:g}%"
-                ficha["taxa_ocupacao_max"] = TP_PARA_TO.get(tp_val, "conferir tabela 11")
-                msg = tp_hit.iloc[0].get("MENSAGEM_P")
+                # a TO segue a categoria do mapa (20% -> 80%); o 10% dos lotes pequenos muda só a permeabilidade
+                ficha["taxa_ocupacao_max"] = TP_PARA_TO.get(float(tp_hit["TAXA_PERME"].max()), "conferir tabela 11")
                 if isinstance(msg, str) and msg.strip():
                     ficha["tp_observacao"] = msg
                 if "ADE Cidade Jardim" in r["ades"]:
@@ -628,6 +692,7 @@ def consultar(lat: float, lon: float, zon, ade, via, extras=None) -> dict:
         else:
             r["alertas"].append("Ponto fora da camada de taxa de permeabilidade — TO/TP não determinadas.")
 
+        aplicar_pampulha(ficha, r["ades"], setores_no_ponto, sigla, (r.get("lote_real") or {}).get("centralidade_local"))
         fracao, _ = fracao_fundo_vale(extras["fundo_vale"], poly_lote, ponto)
         regra_fv = aplicar_fundo_vale(ficha, fracao)
         if regra_fv:

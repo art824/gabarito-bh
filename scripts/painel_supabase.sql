@@ -1,5 +1,5 @@
 -- Central do Gabarito: tabela de eventos anônimos (rodar uma vez no SQL Editor do Supabase).
--- O site grava com a chave PÚBLICA, que só pode inserir linhas com horário de agora.
+-- O site grava com a chave SECRETA (variável SUPABASE_KEY no Render). A chave pública NÃO grava nem lê.
 -- Só o dono, logado na Central, lê. Troque <EMAIL_DO_DONO> antes de rodar (não versionar o e-mail).
 create table if not exists public.eventos (
   id bigint generated always as identity primary key,
@@ -25,12 +25,9 @@ alter table public.eventos enable row level security;
 
 grant usage on schema public to anon, authenticated;
 revoke all on public.eventos from anon, authenticated;
-grant insert on public.eventos to anon;
 grant select on public.eventos to authenticated;
 
 drop policy if exists "site grava" on public.eventos;
-create policy "site grava" on public.eventos for insert to anon
-  with check (ts between now() - interval '10 minutes' and now() + interval '10 minutes');
 
 drop policy if exists "dono le" on public.eventos;
 create policy "dono le" on public.eventos for select to authenticated

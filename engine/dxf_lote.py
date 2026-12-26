@@ -132,7 +132,6 @@ def gerar_dxf(desenho: dict, poly_original, meta: dict | None = None, camadas=No
     # site, então ele precisa dizer sozinho de onde veio e o que não é
     so_contorno = bool(desenho.get("so_contorno"))
     linhas = [
-        "GABARITO - gabaritoarq.com.br",
         f"Lote: {meta.get('indice') or meta.get('endereco') or '-'}",
         f"Area do lote (CTM): {desenho.get('area_total')} m2",
     ]
@@ -153,15 +152,17 @@ def gerar_dxf(desenho: dict, poly_original, meta: dict | None = None, camadas=No
         "ESTUDO PRELIMINAR - nao substitui responsavel tecnico",
         "nem consulta oficial a Prefeitura de Belo Horizonte.",
     ]
+    # caixa do lote: a legenda e a marca ficam abaixo dele, fora da geometria
+    if georreferenciado:
+        minx, miny, maxx, _ = poly_original.bounds
+    else:
+        xs = [p[0] for p in (desenho.get("contorno") or [[0, 0]])]
+        ys = [p[1] for p in (desenho.get("contorno") or [[0, 0]])]
+        minx, miny, maxx = min(xs), min(ys), max(xs)
+    y = miny - 4.0
     try:
         if "INFO" not in quer:
             raise StopIteration  # sem a camada INFO, não escreve a legenda
-        minx, miny, _, _ = poly_original.bounds if georreferenciado else (0, 0, 0, 0)
-        if not georreferenciado:
-            xs = [p[0] for p in (desenho.get("contorno") or [[0, 0]])]
-            ys = [p[1] for p in (desenho.get("contorno") or [[0, 0]])]
-            minx, miny = min(xs), min(ys)
-        y = miny - 4.0
         for linha in linhas:
             msp.add_text(
                 linha,
@@ -172,6 +173,17 @@ def gerar_dxf(desenho: dict, poly_original, meta: dict | None = None, camadas=No
         pass
     except Exception:
         pass  # o desenho importa; a legenda é acessório
+
+    # marca e crédito (CC BY): camada própria, gravada SEMPRE, mesmo com "Textos" desmarcado
+    doc.layers.add("GABARITO", color=8)
+    altura_marca = min(1.0, max(0.35, (maxx - minx) / 60))
+    for linha in ("GABARITO - gabaritoarq.com.br",
+                  "Dados: Prefeitura de BH/Prodabel (CC BY 4.0)"):
+        msp.add_text(linha, dxfattribs={"layer": "GABARITO", "height": altura_marca}
+                     ).set_placement((minx, y))
+        y -= altura_marca * 1.6
+    doc.header.custom_vars.append("Origem", "Gabarito - gabaritoarq.com.br")
+    doc.header.custom_vars.append("Fontes", "Prefeitura de BH/Prodabel (CC BY 4.0)")
 
     buf = BytesIO()
     doc.write(buf, fmt="bin")

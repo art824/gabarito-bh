@@ -4,7 +4,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "engine"))
 from altimetria_lote import combinar_limites, interpretar   # noqa: E402
-from consulta import aplicar_fundo_vale, fracao_fundo_vale   # noqa: E402
+from consulta import aplicar_fundo_vale, aplicar_pampulha, fracao_fundo_vale, tp_por_area   # noqa: E402
 from consulta import regras_especiais as r                   # noqa: E402
 from geocode import conferir, separar_digitado   # noqa: E402
 
@@ -19,6 +19,26 @@ assert r("OP-3", c, "ADE Avenida do Contorno - Setor ADE Residencial Central")["
 assert r("OP-3", c, None)["amd_teto"] == 5
 assert r("OP-3", c, "ADE Avenida do Contorno - Setor ADE Savassi")["amd_teto"] is None
 assert r("OM-2", ["ADE Barragem Santa Lucia"], None, 1200)["af_piso"] == 5
+
+
+# auditoria de 25/12, itens G4 e G5
+msg = "20% para terrenos com área maior que 360m² ou 10% para terrenos com área menor ou igual a 360m²"
+assert tp_por_area([(20.0, msg), (10.0, msg)], 130)[0] == 10 and tp_por_area([(20.0, msg), (10.0, msg)], 1000)[0] == 20
+assert tp_por_area([(20.0, msg)], 130)[0] == 10
+assert tp_por_area([(20.0, msg), (10.0, msg)], None)[0] == 20 and tp_por_area([(float("nan"), None)], 100)[0] is None
+
+
+def pamp(ades, setores, sigla="OP-1", centro=False):
+    f = {"coef_aproveitamento": {"ca_min": 0.3, "ca_bas": 1.0, "ca_max": 2.0, "ca_cent": 3.0, "qt_m2_un": 40}}
+    aplicar_pampulha(f, ades, setores, sigla, centro)
+    return f["coef_aproveitamento"]
+
+
+b = ["ADE Bacia da Pampulha"]
+assert pamp(b, ["ADE Bacia da Pampulha - Setor 1 - x"])["ca_bas"] == 0.3 and pamp(b, ["ADE Bacia da Pampulha - Setor 1 - x"])["ca_max"] is None
+assert pamp(b, ["ADE Bacia da Pampulha - Setor 2 - x"])["ca_bas"] == 0.6 and pamp(b, ["ADE Bacia da Pampulha - Setor 2 - x"], "AEIS_2")["ca_bas"] == 1.0
+assert pamp(b, ["ADE Bacia da Pampulha - Setor 3 - x"])["ca_max"] == 2.0 and pamp(b, [])["ca_bas"] == 1.0 and "setor" in pamp(b, [])["obs"]
+assert pamp(["ADE Pampulha"], ["ADE Pampulha - Setor Lagoa da Pampulha"])["qt_m2_un"] is None
 
 
 def m(rua, numero, tipo="address", cidade="Belo Horizonte"):
