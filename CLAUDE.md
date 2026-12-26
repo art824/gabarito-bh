@@ -1,5 +1,7 @@
 # CLAUDE.md — Gabarito (gabaritoarq.com.br)
 
+> **Agente na nuvem (Duet): leia `GUIA_DUET.md` primeiro. Nunca dê push na `master` (ela publica o site).**
+
 Ferramenta grátis: o usuário digita um endereço (ou índice cadastral) de Belo Horizonte e recebe a
 ficha urbanística do lote pela Lei 11.181/19 (Plano Diretor): zoneamento, ADEs, via, coeficientes
 (CA), quota, afastamentos, TO/TP, proteção cultural, altura do CINDACTA, construção existente,
