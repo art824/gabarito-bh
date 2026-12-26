@@ -42,6 +42,8 @@ Teste por coordenada: `/consulta?lat=-19.855009&lon=-43.965626`.
   (permeabilidade em lote pequeno, Área de Interesse Cultural, lote na divisa, Pampulha).
 - O redesenho não foi testado em celular de verdade. O primeiro commit do redesenho junta várias rodadas de trabalho.
 - Há arquivos experimentais (`webapp/static/lab-*.js`).
+- Faltam na branch dois vídeos da home, que não subiram por falha de rede: `webapp/static/home-estudos.mp4` e
+  `webapp/static/home-volume.mp4`. Não recrie nem remova as referências; o dono envia depois.
 - Pendência conhecida: a base de dados é de julho/2026.
 - Telas 375 px, claro e escuro, precisam ser conferidas antes de dar algo como pronto.
 
