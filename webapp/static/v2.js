@@ -63,7 +63,7 @@
     var a = aba(), antes = html.classList.contains("lado"), agora = deLado(a), estudoAgora = a === "estudar";
     /* Estudos <-> Baixar, os dois ao lado: o estudo de sol se desfaz por cima (cópia do último quadro) ou entra por fade */
     var entreLados = estudoAntes !== null && estudoAntes !== estudoAgora && agora && antes && !trocando;
-    if (entreLados && !estudoAgora) fantasma(copiarSol, "none", 420);
+    if (entreLados && !estudoAgora) fantasma(copiarSol, "none", 420, 39);
     if (agora && !antes) window.scrollTo(0, 0);
     html.classList.toggle("lado", agora);
     html.classList.toggle("no-estudo", estudoAgora);
@@ -123,12 +123,14 @@
     c.style.cssText = "position:fixed;margin:0;left:" + r.left + "px;top:" + r.top + "px;width:" + r.width + "px;height:" + r.height + "px";
     g.appendChild(c);
   }
-  function fantasma(montar, para, ms) {
+  /* z: a cópia do estudo de sol fica logo depois do mapa (por cima dele e por baixo da ficha), não por cima de tudo */
+  function fantasma(montar, para, ms, z) {
     var g = document.createElement("div");
     g.className = "troca-fantasma"; g.setAttribute("aria-hidden", "true"); g.inert = true;
     montar(g);
     if (!g.children.length) return;
-    document.body.appendChild(g);
+    if (z === undefined) document.body.appendChild(g);
+    else { g.style.zIndex = z; mapa.parentNode.insertBefore(g, mapa.nextSibling); }
     var a = g.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: para }], { duration: ms || 380, easing: "cubic-bezier(.4,0,.8,.4)", fill: "forwards" });
     var tirar = function () { if (g.parentNode) g.remove(); };
     a.onfinish = tirar; setTimeout(tirar, (ms || 380) + 400);
@@ -169,22 +171,9 @@
   function entrarFicha(de, atraso, ms) {
     try { ficha.animate([{ opacity: 0, transform: de }, { opacity: 1, transform: "none" }], { duration: ms || 560, delay: atraso || 0, easing: "cubic-bezier(.2,.7,.2,1)", fill: "backwards" }); } catch (e) {}
   }
-  window.gabTroca = function (nova, fazer) {
-    if (fazendo) return false;
-    if (trocando) { pendente = [nova, fazer]; return true; }
-    var de = aba(), vai = deLado(nova);
-    if (deLado(de) === vai) return false;
-    trocando = true; window.gabTrocando = true;
+  function trocar(nova, fazer, vai, m, saiDaLei, voltaPraLei, sai) {
     var r0 = caixa(mapa.getBoundingClientRect()), topoV = navBaixo();
     if (vai && r0.top + r0.height < topoV + 40) r0 = { left: r0.left, top: topoV, width: r0.width, height: 0 };   // rolou a ficha para baixo: o mapa desce do topo
-    var m = mapaGL(), saiDaLei = vai && de === "lei" && nova === "estudar" && m, voltaPraLei = !vai && de === "estudar" && nova === "lei" && m;
-    if (saiDaLei) window.gabPoseLei = pose(m);
-    /* o que sai: a ficha (e a busca, indo para o lado), copiada onde estava */
-    fantasma(function (g) {
-      if (!vai) copiarSol(g);
-      copiar(g, ficha, true);
-      if (vai) document.querySelectorAll(".consulta-topo > .modos, .consulta-topo > .caixa-busca").forEach(function (b) { copiar(g, b, false); });
-    }, vai ? "translate(0, 26px)" : "translate(-34px, 0)", vai ? 360 : 340);
     /* a troca em si, de uma vez, por baixo */
     fazendo = true; fazer(); fazendo = false;
     aplicar();
@@ -209,11 +198,35 @@
         var q = window.gabPoseLei;
         m.easeTo({ center: q.center, zoom: q.zoom, pitch: q.pitch, padding: q.padding, duration: VOO, easing: suave, essential: true });
       }
-      entrarFicha(vai ? "translate(-36px, 0)" : "translate(0, 36px)", vai ? 260 : 220, 600);
+      if (sai) try { sai.cancel(); } catch (e) {}
+      entrarFicha(vai ? "translate(-36px, 0)" : "translate(0, 36px)", vai ? 260 : 120, 600);
       if (!vai) document.querySelectorAll(".consulta-topo > .modos, .consulta-topo > .caixa-busca").forEach(function (b) {
-        try { b.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420, delay: 320, easing: "ease", fill: "backwards" }); } catch (e) {}
+        try { b.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420, delay: 220, easing: "ease", fill: "backwards" }); } catch (e) {}
       });
     });
+  }
+  window.gabTroca = function (nova, fazer) {
+    if (fazendo) return false;
+    if (trocando) { pendente = [nova, fazer]; return true; }
+    var de = aba(), vai = deLado(nova);
+    if (deLado(de) === vai) return false;
+    trocando = true; window.gabTrocando = true;
+    var m = mapaGL(), saiDaLei = vai && de === "lei" && nova === "estudar" && m, voltaPraLei = !vai && de === "estudar" && nova === "lei" && m;
+    if (saiDaLei) window.gabPoseLei = pose(m);
+    if (vai) {
+      /* indo para o lado: a ficha de baixo e a busca viram uma cópia que se desfaz descendo, enquanto tudo já muda por baixo */
+      fantasma(function (g) {
+        copiar(g, ficha, true);
+        document.querySelectorAll(".consulta-topo > .modos, .consulta-topo > .caixa-busca").forEach(function (b) { copiar(g, b, false); });
+      }, "translate(0, 26px)", 360);
+      return trocar(nova, fazer, vai, m, saiDaLei, voltaPraLei), true;
+    }
+    /* voltando: a cópia perderia o desenho da coluna (ele depende da vista lateral), então o próprio cartão sai para a esquerda
+       e o estudo de sol se desfaz por cima do mapa; só então a página muda e o mapa voa de volta */
+    fantasma(copiarSol, "none", 620, 0);
+    var sai = null;
+    try { sai = ficha.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translate(-30px, 0)" }], { duration: 230, easing: "cubic-bezier(.4,0,.8,.4)", fill: "forwards" }); } catch (e) {}
+    setTimeout(function () { trocar(nova, fazer, vai, m, saiDaLei, voltaPraLei, sai); }, sai ? 230 : 0);
     return true;
   };
   new MutationObserver(aplicar).observe(ficha, { attributes: true, attributeFilter: ["data-aba"] });
