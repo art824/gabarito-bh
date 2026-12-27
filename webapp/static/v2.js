@@ -144,6 +144,7 @@
       [["left", b.left], ["top", b.top], ["width", b.width], ["height", b.height]].forEach(function (x) { mapa.style.setProperty(x[0], x[1] + "px", "important"); });
     }
     mapa.classList.add("voando", "sol-oculto");
+    window.gabVoo = r1;   // quem calcula câmera durante o voo (mercado.js) usa o tamanho de destino
     mapa.style.setProperty("position", "fixed", "important");
     ["right", "bottom"].forEach(function (k) { mapa.style.setProperty(k, "auto", "important"); });
     ["margin-top", "margin-bottom", "margin-left", "margin-right"].forEach(function (k) { mapa.style.setProperty(k, "0", "important"); });
@@ -159,7 +160,7 @@
       feito = true;
       mapa.style.setProperty("transition", "none", "important");
       guardado.forEach(function (g) { if (g[1]) mapa.style.setProperty(g[0], g[1], g[2]); else mapa.style.removeProperty(g[0]); });
-      mapa.classList.remove("voando");
+      mapa.classList.remove("voando"); window.gabVoo = null;
       void mapa.offsetWidth;
       if (!guardado.some(function (g) { return g[0] === "transition" && g[1]; })) mapa.style.removeProperty("transition");
       window.dispatchEvent(new Event("resize"));
@@ -316,13 +317,16 @@ document.addEventListener("gabarito-cena", function () {
   }
   function secao(n, titulo, fonte, corpo) { return '<section class="fsec"><header class="fsec-cab"><span class="num">0' + n + "</span><h3>" + titulo + '</h3><span class="fonte mono">' + fonte + "</span></header>" + corpo + "</section>"; }
   function reais(v) { return "R$ " + n0(v); }
+  /* 27/12 (pedido do Arthur): a ficha do Mercado segue o modelo da ficha da lei: carimbo, linha de aviso, seções numeradas com
+     células e, dentro delas, subtítulos com as barras numa caixa da mesma linha da ficha. */
+  function sub(titulo, corpo, nota) { return '<div class="subcard-titulo"><h4>' + titulo + "</h4>" + (nota ? '<span class="fonte mono">' + nota + "</span>" : "") + '</div><div class="mkf-caixa">' + corpo + "</div>"; }
   function preco(M, t, nome, n) {
     var d = M.dados.tipos[t], b = d.bairro && d.bairro.r_m2, c = d.cidade.r_m2, per = mes(d.periodo[0]) + " a " + mes(d.periodo[1]), h = '<div class="celulas">';
     if (b && b.n) {
       var dif = Math.round((b.mediana / c.mediana - 1) * 100);
-      h += cel("Mediana no bairro", reais(b.mediana) + " <i>/m²</i>", b.poucos_casos ? "Só " + n0(b.n) + " compras: pouco para concluir." : n0(b.n) + " compras, " + per, "cel-3");
-      h += cel("Metade ficou entre", b.p25 ? reais(b.p25) + " e " + reais(b.p75) : "Não verificado", "", "cel-3");
-      h += cel("Belo Horizonte", reais(c.mediana) + " <i>/m²</i>", dif ? "o bairro está " + Math.abs(dif) + "% " + (dif > 0 ? "acima" : "abaixo") : "o bairro está igual", "cel-3");
+      h += cel("Mediana no bairro", reais(b.mediana) + " <i>/m²</i>", b.poucos_casos ? "Só " + n0(b.n) + " compras: pouco para concluir." : n0(b.n) + " compras, " + per, "cel-2");
+      h += cel("Metade ficou entre", b.p25 ? reais(b.p25) + " e " + reais(b.p75) : "Não verificado", "", "cel-2");
+      h += cel("Belo Horizonte", reais(c.mediana) + " <i>/m²</i>", dif ? "o bairro está " + Math.abs(dif) + "% " + (dif > 0 ? "acima" : "abaixo") : "o bairro está igual", "cel-2");
     } else {
       h += cel("Mediana no bairro", "Não verificado", b && b.concentrado ? "Um só endereço ou rua pesa demais nas compras." : "Menos de " + d.min_n + " compras de " + per + ".", "cel-3");
       h += cel("Belo Horizonte", reais(c.mediana) + " <i>/m²</i>", "Não vale como número deste bairro.", "cel-3");
@@ -331,16 +335,16 @@ document.addEventListener("gabarito-cena", function () {
     var viz = [M.meu].concat(M.viz).map(function (k) { var m = M.dados.mapa[t][k]; return { nome: M.nomeDe(k), v: m && !m[2] ? m[0] : null, forte: k === M.meu }; })
       .sort(function (a, b) { return (b.v || 0) - (a.v || 0); });
     var comNumero = viz.filter(function (l) { return l.v; });
-    h += '<p class="mkf-sub">Bairro e vizinhos, R$ por m²</p>' + (comNumero.length ? barras(comNumero, reais) + (comNumero.length < viz.length ? '<p class="mkf-nota">' + (viz.length - comNumero.length) + " sem compras suficientes.</p>" : "") : '<p class="mkf-nota">Nenhum deles tem compras suficientes.</p>');
+    h += sub("Bairro e vizinhos", comNumero.length ? barras(comNumero, reais) + (comNumero.length < viz.length ? '<p class="mkf-nota">' + (viz.length - comNumero.length) + " sem compras suficientes.</p>" : "") : '<p class="mkf-nota">Nenhum deles tem compras suficientes.</p>', "R$ por m²");
     var anos = [], a; for (a = d.desde; a <= 2026; a++) { var q = d.bairro && d.bairro.por_ano[a]; anos.push({ nome: a + (a === 2026 ? "*" : ""), v: q && q.n ? q.mediana : null, forte: true }); }
-    if (anos.some(function (l) { return l.v; })) h += '<p class="mkf-sub">Ano a ano no bairro</p>' + barras(anos, reais);
+    if (anos.some(function (l) { return l.v; })) h += sub("Ano a ano no bairro", barras(anos, reais), "R$ por m²");
     return secao(n, nome, "ITBI · PBH", h);
   }
-  function obras(M) {
+  function obras(M, n) {
     var o = M.dados.obras;
     function lista(q) { var l = [], a; for (a = 2021; a <= 2026; a++) l.push({ nome: a + (a === 2026 ? "*" : ""), v: q && q[a] && q[a].n ? q[a].n : null, forte: true, obs: q && q[a] && q[a].n ? " · " + n0(q[a].unidades_residenciais || 0) + " unid." : "" }); return l; }
-    return secao(4, "Obras no bairro", "PBH", '<p class="mkf-sub">Projetos novos aprovados (aprovado não quer dizer construído)</p>' + barras(lista(o.projetos), n0) +
-      '<p class="mkf-sub">Habite-se: obras prontas</p>' + barras(lista(o.habitese), n0));
+    return secao(n, "Obras no bairro", "PBH", sub("Projetos novos aprovados", barras(lista(o.projetos), n0), "aprovado não quer dizer construído") +
+      sub("Habite-se: obras prontas", barras(lista(o.habitese), n0)));
   }
   function pintar() {
     var M = window.GabaritoMercado;
@@ -348,10 +352,16 @@ document.addEventListener("gabarito-cena", function () {
     feito = M.meu;
     var como = "";
     if (dlg) [].forEach.call(dlg.querySelectorAll("p"), function (p) { como += p.outerHTML; });
-    alvo.innerHTML = '<div class="mkf-topo"><h2>' + esc(M.nomeDe(M.meu)) + "</h2><p>Números do bairro, não deste lote. São valores usados para o imposto de compra (ITBI), não preço de venda.</p><div class=\"celulas mkf-resumo\">" +
-      [["terreno", "Terreno"], ["apartamento", "Apartamento"], ["casa", "Casa"]].map(function (t) { var b = M.dados.tipos[t[0]].bairro, r = b && b.r_m2; return cel(t[1], r && r.n ? reais(r.mediana) + " <i>/m²</i>" : "Não verificado", r && r.n ? n0(r.n) + " compras" : "poucas compras", "cel-2"); }).join("") + "</div></div>" +
-      preco(M, "terreno", "Terreno", 1) + preco(M, "apartamento", "Apartamento", 2) + preco(M, "casa", "Casa", 3) + obras(M) +
-      '<section class="fsec mkf-como"><h3>Como ler</h3>' + como + "<p>* 2026 incompleto. Sem correção da inflação.</p></section>";
+    var resumo = '<div class="celulas">' + [["terreno", "Terreno"], ["apartamento", "Apartamento"], ["casa", "Casa"]].map(function (t) {
+      var b = M.dados.tipos[t[0]].bairro, r = b && b.r_m2;
+      return cel(t[1], r && r.n ? reais(r.mediana) + " <i>/m²</i>" : "Não verificado", r && r.n ? n0(r.n) + " compras" : "poucas compras", "cel-2");
+    }).join("") + "</div>";
+    alvo.innerHTML = '<div class="carimbo"><div><span class="k">Documento</span><span class="titulo">Mercado do bairro</span></div>' +
+      '<div><span class="k">Bairro</span><span class="v">' + esc(M.nomeDe(M.meu)) + "</span></div></div>" +
+      '<div class="geocodificado"><span>Números do <b>bairro</b>, não deste lote. São os valores usados para o imposto de compra (ITBI), não preço de venda.</span></div>' +
+      secao(1, "Resumo do bairro", "ITBI · PBH", resumo) +
+      preco(M, "terreno", "Terreno", 2) + preco(M, "apartamento", "Apartamento", 3) + preco(M, "casa", "Casa", 4) + obras(M, 5) +
+      secao(6, "Como ler estes números", "ITBI · PBH", '<div class="celulas"><div class="cel cel-full mkf-texto">' + como + "<p>* 2026 incompleto. Sem correção da inflação.</p></div></div>");
   }
   document.addEventListener("gab:mercado-dados", pintar);
   pintar();
@@ -407,9 +417,9 @@ document.addEventListener("gabarito-cena", function () {
   var ITBI = "Guias de ITBI quitadas, Portal de Dados Abertos da Prefeitura (CC BY), até novembro/2026, agrupadas por bairro pelo Gabarito. É a base de cálculo do imposto, não preço de venda nem avaliação. Com poucas compras, fica sem número.";
   var VENTO = "Medições do aeroporto da Pampulha (SBBH), 2016 a 2025, arquivo da Iowa State University. O desenho do ar é ilustração nossa, não simulação: relevo e canal das ruas não entram.";
   var regras = [
-    [".aba-mercado .mkf-topo h2", ITBI],
-    [".aba-mercado .mkf section:nth-of-type(-n+3) h3", ITBI + " Apartamento e casa usam a área construída do cadastro."],
-    [".aba-mercado .mkf section:nth-of-type(4) h3", "Projetos aprovados (até novembro/2026) e habite-se (até outubro/2026), Dados Abertos da Prefeitura (CC BY), somados por bairro pelo Gabarito. Aprovado não quer dizer construído."],
+    [".aba-mercado .mkf section:nth-of-type(1) h3", ITBI],
+    [".aba-mercado .mkf section:nth-of-type(n+2):nth-of-type(-n+4) h3", ITBI + " Apartamento e casa usam a área construída do cadastro."],
+    [".aba-mercado .mkf section:nth-of-type(5) h3", "Projetos aprovados (até novembro/2026) e habite-se (até outubro/2026), Dados Abertos da Prefeitura (CC BY), somados por bairro pelo Gabarito. Aprovado não quer dizer construído."],
     [".aba-estudar .sol-painel legend", function (t) {
       if (/Carta/.test(t)) return "Projeção estereográfica calculada pelo Gabarito para a latitude deste lote, em hora solar. A sombra vem dos contornos e alturas aproximados dos vizinhos (ver Prédios ao redor); relevo, árvores e o seu próprio prédio além da fachada escolhida não entram. A fachada é suposta na divisa, sem recuo. Não é laudo de insolação.";
       if (/Prédios/.test(t)) return PREDIOS + " Terreno: curvas de nível da Prefeitura.";

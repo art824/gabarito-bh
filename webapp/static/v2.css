@@ -221,3 +221,17 @@ html.lado #mapa-lote > button, html.lado #mapa-lote > a, .no-estudo #mapa-lote >
 /* o que NÃO é da Aeronáutica: em vermelho, embaixo do número dela */
 .cel.cel-outro, .cel.cel-outro b { color: #A8301C; }
 :root[data-tema="escuro"] .cel.cel-outro, :root[data-tema="escuro"] .cel.cel-outro b { color: #FF8F7A; }
+
+/* 27/12: ficha do Mercado no modelo da ficha da lei (carimbo, aviso, seções numeradas, células). As abinhas Terreno/Apartamento/
+   Casa/Obras saíram: a ficha rola, e o mapa fica com a cor do tipo que tem mais compras no bairro. */
+.ficha .aba-mercado > .mk { display: none; }
+.mkf { padding-bottom: 6px; }
+.mkf .fsec:first-of-type { margin-top: 26px; }
+.mkf-caixa { border: 1.5px solid var(--tinta); background: var(--papel-vivo); padding: 10px 15px 12px; }
+.subcard-titulo + .mkf-caixa { margin-top: 8px; }
+.mkf-caixa .mkf-nota { margin: 8px 0 0; }
+.mkf-texto { padding: 15px 18px; }
+.mkf-texto p { margin: 0 0 8px; font-size: 13px; line-height: 1.55; color: var(--tinta-2); }
+.mkf-texto p:last-child { margin-bottom: 0; }
+.mkf-texto p b { color: var(--tinta); }
+:root[data-tema="escuro"] .mkf-caixa { border-color: var(--borda-suave); }

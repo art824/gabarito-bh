@@ -362,13 +362,14 @@
   function enquadrar(ms) {
     var m = gl(); if (!m || !geo || !aberto) return;
     /* a caixa ainda está crescendo: cada redimensionamento pararia o movimento no meio. Primeiro cresce, depois a câmera anda */
+    /* 27/12: a câmera anda junto com a caixa (o MapLibre não para um movimento por causa de um redimensionamento); a conta usa o
+       tamanho FINAL da caixa: a altura que o palco pediu e, se ela está voando entre a ficha de baixo e a do lado, a largura de destino */
     clearTimeout(enquadrar.t);
-    if (ms && mapaEl.classList.contains("palco-anima")) { enquadrar.t = setTimeout(function () { enquadrar(ms); }, 120); return; }
     var ks = modoCamera === "cidade" ? geo.map(function (o) { return o.k; }) : [meu].concat(viz, [sel]);
     var cx = [Infinity, Infinity, -Infinity, -Infinity];
     ks.forEach(function (k) { var o = porChave[k]; if (!o) return; cx = [Math.min(cx[0], o.caixa[0]), Math.min(cx[1], o.caixa[1]), Math.max(cx[2], o.caixa[2]), Math.max(cx[3], o.caixa[3])]; });
     if (!isFinite(cx[0])) return;
-    var W = mapaEl.clientWidth, H = altoMapa || mapaEl.clientHeight, pe = parseFloat(mapaEl.style.getPropertyValue("--faixa-b")) || 0;
+    var W = (window.gabVoo && window.gabVoo.width) || mapaEl.clientWidth, H = altoMapa || mapaEl.clientHeight, pe = parseFloat(mapaEl.style.getPropertyValue("--faixa-b")) || 0;
     var cima = W < 700 ? (legenda ? legenda.offsetHeight + 14 : 70) : 26, baixo = pe + (W < 700 ? 22 : 16);
     if (W >= 700) cima = Math.max(cima, (parseFloat(mapaEl.style.getPropertyValue("--faixa-t")) || 0) + 8);
     var dx = (cx[2] - cx[0]) / 360, dy = mercY(cx[1]) - mercY(cx[3]);
@@ -382,23 +383,50 @@
       m.jumpTo({ center: c, padding: { top: 0, bottom: 0, left: 0, right: 0 } });
     }
     m.setMinZoom(9);
-    m.easeTo({ center: [(cx[0] + cx[2]) / 2, latDe(ym)], zoom: z, pitch: 0, bearing: 0, duration: ({ matches: false }).matches ? 0 : ms, essential: true });
+    m.easeTo({ center: [(cx[0] + cx[2]) / 2, latDe(ym)], zoom: z, pitch: 0, bearing: 0, duration: ({ matches: false }).matches ? 0 : ms, easing: suave, essential: true });
+  }
+  /* 27/12 (pedido do Arthur): entrar no Mercado é um zoom out de verdade, do lote até os bairros, e sair é o zoom in de volta.
+     Os bairros aparecem sozinhos com o zoom (a opacidade deles depende do zoom, ver COR); linhas, nomes e o ponto do lote entram e
+     saem por fade. A troca por foto (fotografar/revelar) continua só para mudar a cor ou o recorte com o mapa parado. */
+  var ENTRA_MS = 1500, SAI_MS = 1300, sumir = 0;
+  function suave(t) { return t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+  function realce(m, on, ms) {
+    var tr = { duration: ms, delay: 0 };
+    [["mk-borda", "line-opacity", .55], ["mk-meu", "line-opacity", 1], ["mk-sel", "line-opacity", 1], ["mk-nomes", "text-opacity", 1], ["mk-lote", "circle-opacity", 1], ["mk-lote", "circle-stroke-opacity", 1]].forEach(function (c) {
+      if (!m.getLayer(c[0])) return;
+      try { m.setPaintProperty(c[0], c[1] + "-transition", tr); m.setPaintProperty(c[0], c[1], on ? c[2] : 0); } catch (e) {}
+    });
   }
   function desenharMapa() {
     var m = gl();
     if (!m || !geo || !aberto) return;
-    var f = fotografar(m);
-    if (camadasEm !== m) criarCamadas(m); else atualizarMapa();
-    mostrar(true); desenharLegenda(); enquadrar(0);
-    revelar(m, f, 0.92, 550, 3500, function () { if (aberto && sobre) sobre.classList.add("visivel"); });   // legenda e botao chegam com o mapa dos bairros
+    clearTimeout(sumir);
+    var nova = camadasEm !== m;
+    if (nova) criarCamadas(m); else atualizarMapa();
+    if (nova || m.getLayoutProperty("mk-fill", "visibility") === "none") realce(m, false, 0);
+    mostrar(true); desenharLegenda();
+    /* o contorno do lote e dos vizinhos fica até a câmera se afastar (de longe eles viram mancha) */
+    ["vizinhos-linha", "lote-preenchimento", "lote-contorno"].forEach(function (id) { if (m.getLayer(id)) m.setLayoutProperty(id, "visibility", "visible"); });
+    setTimeout(function () { if (aberto) ["vizinhos-linha", "lote-preenchimento", "lote-contorno"].forEach(function (id) { if (m.getLayer(id)) m.setLayoutProperty(id, "visibility", "none"); }); }, ENTRA_MS * 0.45);
+    enquadrar(ENTRA_MS);
+    setTimeout(function () { if (aberto) realce(m, true, 600); }, ENTRA_MS * 0.35);
+    setTimeout(function () { if (aberto && sobre) sobre.classList.add("visivel"); }, ENTRA_MS * 0.6);   // legenda e botão chegam com o mapa dos bairros
   }
   /* sair: a mesma troca ao contrário, direto para a câmera de onde a pessoa veio */
   function deixarMapa(d) {
     var pose = d.pose, m = gl(); if (!m || camadasEm !== m || m.getLayoutProperty("mk-fill", "visibility") === "none") return;
-    var f = fotografar(m);
-    mostrar(false);
-    if (pose) { m.jumpTo({ center: pose.center, zoom: pose.zoom, pitch: pose.pitch, bearing: pose.bearing || 0, padding: pose.padding }); d.pronto = true; }
-    revelar(m, f, 1.08, 250, 900);
+    var v = vezCamera;
+    realce(m, false, 350);
+    /* o lote e os vizinhos voltam já (estão embaixo dos bairros, que somem sozinhos com o zoom); os bairros saem no fim */
+    ["vizinhos-linha", "lote-preenchimento", "lote-contorno"].forEach(function (id) { if (m.getLayer(id)) m.setLayoutProperty(id, "visibility", "visible"); });
+    if (pose) {
+      var p = m.getPadding();
+      if (p.top || p.bottom || p.left || p.right) { var el = m.getContainer(); m.jumpTo({ center: m.unproject([el.clientWidth / 2, el.clientHeight / 2]), padding: { top: 0, bottom: 0, left: 0, right: 0 } }); }
+      m.easeTo({ center: pose.center, zoom: pose.zoom, pitch: pose.pitch, bearing: pose.bearing || 0, padding: pose.padding, duration: SAI_MS, easing: suave, essential: true });
+      d.pronto = true;
+    }
+    clearTimeout(sumir);
+    sumir = setTimeout(function () { if (v === vezCamera && !aberto) mostrar(false); }, pose ? SAI_MS + 60 : 0);
   }
   function selecionar(k) {
     if (!porChave[k] && k !== meu) return;
