@@ -58,6 +58,9 @@ _estado = {"enfileirados": 0, "gravados": 0, "falhas": 0, "perdidos": 0, "ultimo
 
 
 def ativo() -> bool:
+    # GABARITO_PREVIEW=1 (serviço de preview): nunca grava visita nem recado na coleta do site do ar
+    if os.environ.get("GABARITO_PREVIEW") == "1":
+        return False
     return bool(SUPABASE_URL and SUPABASE_CHAVE and (os.environ.get("RENDER") or os.environ.get("PAINEL_LOCAL")))
 
 

@@ -84,10 +84,15 @@ _PIX_TXT = Path(__file__).parent / "static" / "doacao-pix.txt"
 _DOACAO_PIX = _PIX_TXT.read_text(encoding="utf-8").strip() if _PIX_TXT.exists() else ""
 
 
+# Serviço de preview (outro endereço, só para o dono ver mudanças antes da master): sem GA, sem coleta,
+# fora dos buscadores. Liga com a variável GABARITO_PREVIEW=1, que só existe no serviço de preview.
+_PREVIEW = os.environ.get("GABARITO_PREVIEW") == "1"
+
+
 @app.context_processor
 def _injetar_base_legal():
     return {"base_legal": BASE_LEGAL, "doacao_ativa": _DOACAO_ATIVA, "doacao_url": _DOACAO_URL,
-            "doacao_pix": _DOACAO_PIX}
+            "doacao_pix": _DOACAO_PIX, "preview": _PREVIEW}
 
 
 # ---------------------------------------------------------------------------
@@ -110,6 +115,8 @@ def _cabecalhos(resp):
     CSP completo ficou de fora de propósito: a página usa scripts inline e o
     Google Analytics, e uma política errada deixaria o site em branco. Vai só
     a parte parcial (sem controle de scripts), que não tem como quebrar nada."""
+    if _PREVIEW:
+        resp.headers["X-Robots-Tag"] = "noindex, nofollow"
     resp.headers.setdefault("X-Content-Type-Options", "nosniff")
     resp.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
     resp.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
@@ -1738,6 +1745,8 @@ def robots_txt():
 
     /busca/ (índice e contornos da busca reversa, docs/busca_reversa.md) fica fora pelo
     mesmo motivo: não oferecer o conjunto de dados a robôs. A página /onde não é bloqueada."""
+    if _PREVIEW:
+        return Response("User-agent: *\nDisallow: /\n", mimetype="text/plain")
     return Response(
         "User-agent: *\n"
         "Allow: /consulta$\n"

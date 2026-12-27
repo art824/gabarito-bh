@@ -6,14 +6,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block titulo %}Gabarito — parâmetros urbanísticos de BH{% endblock %}</title>
-{% if resultado %}<meta name="robots" content="noindex">{% endif %}
+{% if resultado or preview %}<meta name="robots" content="noindex">{% endif %}
 <!-- Google tag (gtag.js) -->
 <script>/* pushState/replaceState originais, guardados ANTES de o gtag.js envolvê-los: o que a página muda na barra não vira page_view */
   window.gabPush = history.pushState.bind(history); window.gabReplace = history.replaceState.bind(history);
   /* o "voltar" também não chega ao GA4 (viraria page_view com o lote): quem precisa dele usa window.gabVoltar */
   window.addEventListener('popstate', function (e) { e.stopImmediatePropagation(); if (window.gabVoltar) window.gabVoltar(e); if (window.gabVoltarExplorar) window.gabVoltarExplorar(e); }, true);</script>
 <script>/* teste local (localhost, 127.0.0.1, rede da casa): nada vai ao GA4 de produção */
-  window.gabLocal = /^(localhost|127\.|\[::1\]|0\.0\.0\.0|192\.168\.|10\.)|\.(localhost|test)$/.test(location.hostname);
+  window.gabLocal = /^(localhost|127\.|\[::1\]|0\.0\.0\.0|192\.168\.|10\.)|\.(localhost|test)$/.test(location.hostname);{% if preview %}
+  window.gabLocal = true; /* serviço de preview: nada vai ao GA4 */{% endif %}
   if (!window.gabLocal) { var _g = document.createElement('script'); _g.async = true; _g.src = 'https://www.googletagmanager.com/gtag/js?id=G-DKFJ0FHDN6'; document.head.appendChild(_g); }</script>
 <script>
   window.dataLayer = window.dataLayer || [];
