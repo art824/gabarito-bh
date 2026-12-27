@@ -163,10 +163,19 @@
       void mapa.offsetWidth;
       if (!guardado.some(function (g) { return g[0] === "transition" && g[1]; })) mapa.style.removeProperty("transition");
       window.dispatchEvent(new Event("resize"));
+      conferirTela(); setTimeout(conferirTela, 300); setTimeout(conferirTela, 1200);
       requestAnimationFrame(function () { mapa.classList.remove("sol-oculto"); });
       fim();
     }
     setTimeout(acabar, VOO + 40);
+  }
+  /* depois do voo a tela do mapa tem de ter o tamanho da caixa (o último quadro do voo pode ter ficado para trás) */
+  function conferirTela() {
+    var mm = window.GabaritoMapa;
+    if (!mm || mapa.classList.contains("voando") || mapa.classList.contains("tela-fixa")) return;
+    var cv = mm.getCanvas(), w = mapa.clientWidth, h = mapa.clientHeight;
+    if (/voo-diag/.test(location.search)) document.title = "caixa " + w + "x" + h + " tela " + cv.clientWidth + "x" + cv.clientHeight;
+    if (w && (Math.abs(cv.clientWidth - w) > 1 || Math.abs(cv.clientHeight - h) > 1)) { try { mm.resize(); mm.redraw(); } catch (e) {} }
   }
   function entrarFicha(de, atraso, ms) {
     try { ficha.animate([{ opacity: 0, transform: de }, { opacity: 1, transform: "none" }], { duration: ms || 560, delay: atraso || 0, easing: "cubic-bezier(.2,.7,.2,1)", fill: "backwards" }); } catch (e) {}
