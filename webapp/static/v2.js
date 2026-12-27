@@ -177,8 +177,10 @@
     if (/voo-diag/.test(location.search)) document.title = "caixa " + w + "x" + h + " tela " + cv.clientWidth + "x" + cv.clientHeight;
     if (w && (Math.abs(cv.clientWidth - w) > 1 || Math.abs(cv.clientHeight - h) > 1)) { try { mm.resize(); mm.redraw(); } catch (e) {} }
   }
+  /* a ficha nova fica opaca logo no começo e continua deslizando: assim ela cobre o mapa que ainda está grande, em vez de deixá-lo
+     aparecer por transparência */
   function entrarFicha(de, atraso, ms) {
-    try { ficha.animate([{ opacity: 0, transform: de }, { opacity: 1, transform: "none" }], { duration: ms || 560, delay: atraso || 0, easing: "cubic-bezier(.2,.7,.2,1)", fill: "backwards" }); } catch (e) {}
+    try { ficha.animate([{ opacity: 0, transform: de, easing: "ease-out" }, { opacity: 1, offset: .3 }, { opacity: 1, transform: "none" }], { duration: ms || 560, delay: atraso || 0, easing: "cubic-bezier(.2,.7,.2,1)", fill: "backwards" }); } catch (e) {}
   }
   function trocar(nova, fazer, vai, m, saiDaLei, voltaPraLei, sai) {
     var r0 = caixa(mapa.getBoundingClientRect()), topoV = navBaixo();
@@ -208,7 +210,7 @@
         m.easeTo({ center: q.center, zoom: q.zoom, pitch: q.pitch, padding: q.padding, duration: VOO, easing: suave, essential: true });
       }
       if (sai) try { sai.cancel(); } catch (e) {}
-      entrarFicha(vai ? "translate(-36px, 0)" : "translate(0, 36px)", vai ? 260 : 120, 600);
+      entrarFicha(vai ? "translate(-36px, 0)" : "translate(0, 110px)", vai ? 260 : 60, vai ? 600 : 780);
       if (!vai) document.querySelectorAll(".consulta-topo > .modos, .consulta-topo > .caixa-busca").forEach(function (b) {
         try { b.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420, delay: 220, easing: "ease", fill: "backwards" }); } catch (e) {}
       });
