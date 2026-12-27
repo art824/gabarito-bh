@@ -30,7 +30,7 @@
   var ficha = document.querySelector(".ficha"), mapa = document.getElementById("mapa-lote"), html = document.documentElement;
   if (!ficha || !mapa || !ficha.querySelector(".abas")) return;
   var largo = window.matchMedia("(min-width: 900px)");
-  var solCaixa = null, solFeito = false, trocando = false, fazendo = false;
+  var solCaixa = null, solFeito = false, trocando = false, fazendo = false, estudoAntes = null;
   function deLado(a) { return largo.matches && (a === "estudar" || a === "levar"); }
   function aba() { return ficha.getAttribute("data-aba") || "lei"; }
 
@@ -60,29 +60,160 @@
   }
 
   function aplicar() {
-    var a = aba(), antes = html.classList.contains("lado"), agora = deLado(a);
+    var a = aba(), antes = html.classList.contains("lado"), agora = deLado(a), estudoAgora = a === "estudar";
+    /* Estudos <-> Baixar, os dois ao lado: o estudo de sol se desfaz por cima (cópia do último quadro) ou entra por fade */
+    var entreLados = estudoAntes !== null && estudoAntes !== estudoAgora && agora && antes && !trocando;
+    if (entreLados && !estudoAgora) fantasma(copiarSol, "none", 420);
     if (agora && !antes) window.scrollTo(0, 0);
     html.classList.toggle("lado", agora);
-    html.classList.toggle("no-estudo", a === "estudar");
+    html.classList.toggle("no-estudo", estudoAgora);
     montarSol();
-    if (antes !== agora) setTimeout(function () { window.dispatchEvent(new Event("resize")); }, 60);
+    if (antes !== agora && !trocando) setTimeout(function () { window.dispatchEvent(new Event("resize")); }, 60);
+    if (entreLados && estudoAgora) { mapa.classList.add("sol-oculto"); requestAnimationFrame(function () { requestAnimationFrame(function () { mapa.classList.remove("sol-oculto"); }); }); }
+    estudoAntes = estudoAgora;
   }
-  /* entre a ficha embaixo e a vista lateral: a tela inteira se apaga, o desenho é refeito por baixo e volta. Nada estica nem pula. */
+  /* entre a ficha embaixo e a vista lateral (27/12): nada se apaga. A caixa do mapa voa do lugar antigo para o novo (o MapLibre se
+     redesenha a cada quadro, mapa.js "voando"), a câmera anda junto, a ficha antiga se desfaz por cima e a nova entra deslizando. */
+  var VOO = 820, CURVA = "cubic-bezier(.62,0,.22,1)", PROPS = ["position", "left", "top", "right", "bottom", "width", "height", "margin-top", "margin-bottom", "margin-left", "margin-right", "transition", "transform"];
+  var pendente = null;
+  function suave(t) { return t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+  function navBaixo() { var n = document.querySelector("nav"); return n ? n.getBoundingClientRect().bottom : 0; }
+  function caixa(r) { return { left: r.left, top: r.top, width: r.width, height: r.height }; }
+  /* cópia do que está na tela, presa onde estava, para sumir por cima enquanto o novo entra (o original já mudou por baixo) */
+  function copiar(g, alvo, comFilhos) {
+    var r = alvo.getBoundingClientRect();
+    if (!r.height || !r.width || r.bottom < 0 || r.top > window.innerHeight) return;
+    var cs = getComputedStyle(alvo);
+    if (cs.display === "none" || cs.visibility === "hidden") return;
+    var n;
+    if (!comFilhos) {
+      n = alvo.cloneNode(true);
+      n.style.display = cs.display;
+    } else {
+      n = document.createElement("div");
+      ["backgroundColor", "borderTop", "borderRight", "borderBottom", "borderLeft", "boxShadow"].forEach(function (k) { n.style[k] = cs[k]; });
+      n.style.overflow = "hidden";
+      var ri = { l: r.left + alvo.clientLeft, t: r.top + alvo.clientTop };
+      [].map.call(alvo.children, function (c) { return [c, c.getBoundingClientRect(), getComputedStyle(c)]; }).forEach(function (par) {
+        var c = par[0], q = par[1], ccs = par[2];
+        if (/^(DIALOG|SCRIPT|TEMPLATE)$/.test(c.tagName) || c.classList.contains("aba-sai") || !q.height || q.bottom < 0 || q.top > window.innerHeight || ccs.display === "none") return;
+        var k = c.cloneNode(true);
+        /* desenhos em canvas (planta, gráficos) saem em branco no clone: copia o quadro */
+        var de = c.querySelectorAll("canvas"), para = k.querySelectorAll("canvas");
+        for (var i = 0; i < de.length && i < 6; i++) try { if (de[i].width && de[i].height) para[i].getContext("2d").drawImage(de[i], 0, 0); } catch (e) {}
+        k.style.display = ccs.display; k.style.position = "absolute"; k.style.margin = "0"; k.style.boxSizing = "border-box";
+        k.style.left = (q.left - ri.l) + "px"; k.style.top = (q.top - ri.t) + "px"; k.style.width = q.width + "px"; k.style.height = q.height + "px";
+        n.appendChild(k);
+      });
+    }
+    [n].concat([].slice.call(n.querySelectorAll("[id]"))).forEach(function (x) { x.removeAttribute("id"); });
+    n.style.position = "fixed"; n.style.margin = "0"; n.style.boxSizing = "border-box"; n.style.transform = "none"; n.style.translate = "none"; n.style.animation = "none"; n.style.opacity = "1";
+    n.style.left = r.left + "px"; n.style.top = r.top + "px"; n.style.width = r.width + "px"; n.style.height = r.height + "px";
+    g.appendChild(n);
+  }
+  /* o desenho do sol guarda o quadro (preserveDrawingBuffer): a cópia dele se desfaz por cima do mapa que já voa */
+  function copiarSol(g) {
+    var t = mapa.querySelector(".sol-lado .sol-tela");
+    if (!t || !html.classList.contains("no-estudo")) return;
+    var r = t.getBoundingClientRect();
+    if (!r.width || !r.height || !t.width) return;
+    var c = document.createElement("canvas");
+    c.width = t.width; c.height = t.height;
+    try { c.getContext("2d").drawImage(t, 0, 0); } catch (e) { return; }
+    c.style.cssText = "position:fixed;margin:0;left:" + r.left + "px;top:" + r.top + "px;width:" + r.width + "px;height:" + r.height + "px";
+    g.appendChild(c);
+  }
+  function fantasma(montar, para, ms) {
+    var g = document.createElement("div");
+    g.className = "troca-fantasma"; g.setAttribute("aria-hidden", "true"); g.inert = true;
+    montar(g);
+    if (!g.children.length) return;
+    document.body.appendChild(g);
+    var a = g.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: para }], { duration: ms || 380, easing: "cubic-bezier(.4,0,.8,.4)", fill: "forwards" });
+    var tirar = function () { if (g.parentNode) g.remove(); };
+    a.onfinish = tirar; setTimeout(tirar, (ms || 380) + 400);
+  }
+  function mapaGL() { return window.GabaritoMapa || (window.GabaritoCena && window.GabaritoCena.map) || null; }
+  function pose(m) { var c = m.getCenter(), p = m.getPadding(); return { center: [c.lng, c.lat], zoom: m.getZoom(), pitch: m.getPitch(), bearing: m.getBearing(), padding: { top: p.top, bottom: p.bottom, left: p.left, right: p.right }, minZoom: m.getMinZoom() }; }
+  /* a caixa do mapa de r0 até onde ela fica (r1), redimensionando de verdade; no fim volta a obedecer ao CSS sem mudar de tamanho */
+  function voar(r0, r1, fim) {
+    var guardado = PROPS.map(function (k) { return [k, mapa.style.getPropertyValue(k), mapa.style.getPropertyPriority(k)]; });
+    function por(b) {
+      [["left", b.left], ["top", b.top], ["width", b.width], ["height", b.height]].forEach(function (x) { mapa.style.setProperty(x[0], x[1] + "px", "important"); });
+    }
+    mapa.classList.add("voando", "sol-oculto");
+    mapa.style.setProperty("position", "fixed", "important");
+    ["right", "bottom"].forEach(function (k) { mapa.style.setProperty(k, "auto", "important"); });
+    ["margin-top", "margin-bottom", "margin-left", "margin-right"].forEach(function (k) { mapa.style.setProperty(k, "0", "important"); });
+    mapa.style.setProperty("transform", "none", "important");
+    mapa.style.setProperty("transition", "none", "important");
+    por(r0);
+    void mapa.offsetWidth;
+    mapa.style.setProperty("transition", ["left", "top", "width", "height"].map(function (k) { return k + " " + VOO + "ms " + CURVA; }).join(", ") + ", opacity .45s ease", "important");
+    por(r1);
+    var feito = false;
+    function acabar() {
+      if (feito) return;
+      feito = true;
+      mapa.style.setProperty("transition", "none", "important");
+      guardado.forEach(function (g) { if (g[1]) mapa.style.setProperty(g[0], g[1], g[2]); else mapa.style.removeProperty(g[0]); });
+      mapa.classList.remove("voando");
+      void mapa.offsetWidth;
+      if (!guardado.some(function (g) { return g[0] === "transition" && g[1]; })) mapa.style.removeProperty("transition");
+      window.dispatchEvent(new Event("resize"));
+      requestAnimationFrame(function () { mapa.classList.remove("sol-oculto"); });
+      fim();
+    }
+    setTimeout(acabar, VOO + 40);
+  }
+  function entrarFicha(de, atraso, ms) {
+    try { ficha.animate([{ opacity: 0, transform: de }, { opacity: 1, transform: "none" }], { duration: ms || 560, delay: atraso || 0, easing: "cubic-bezier(.2,.7,.2,1)", fill: "backwards" }); } catch (e) {}
+  }
   window.gabTroca = function (nova, fazer) {
     if (fazendo) return false;
-    if (trocando) return true;
-    if (deLado(aba()) === deLado(nova)) return false;
-    trocando = true; html.classList.add("apagando");
-    setTimeout(function () {
-      var volta = !deLado(nova);
-      /* voltando para a ficha embaixo, a caixa do mapa tem de estar no lugar ANTES de o Mercado medir onde desenhar */
-      if (volta) { html.classList.remove("lado", "no-estudo"); window.scrollTo(0, 0); window.dispatchEvent(new Event("resize")); }
-      setTimeout(function () {
-        fazendo = true; fazer(); fazendo = false; aplicar(); window.scrollTo(0, 0);
-        setTimeout(function () { window.dispatchEvent(new Event("resize")); }, 80);
-        setTimeout(function () { html.classList.remove("apagando"); trocando = false; }, volta ? 900 : 650);
-      }, volta ? 250 : 0);
-    }, 260);
+    if (trocando) { pendente = [nova, fazer]; return true; }
+    var de = aba(), vai = deLado(nova);
+    if (deLado(de) === vai) return false;
+    trocando = true; window.gabTrocando = true;
+    var r0 = caixa(mapa.getBoundingClientRect()), topoV = navBaixo();
+    if (vai && r0.top + r0.height < topoV + 40) r0 = { left: r0.left, top: topoV, width: r0.width, height: 0 };   // rolou a ficha para baixo: o mapa desce do topo
+    var m = mapaGL(), saiDaLei = vai && de === "lei" && nova === "estudar" && m, voltaPraLei = !vai && de === "estudar" && nova === "lei" && m;
+    if (saiDaLei) window.gabPoseLei = pose(m);
+    /* o que sai: a ficha (e a busca, indo para o lado), copiada onde estava */
+    fantasma(function (g) {
+      if (!vai) copiarSol(g);
+      copiar(g, ficha, true);
+      if (vai) document.querySelectorAll(".consulta-topo > .modos, .consulta-topo > .caixa-busca").forEach(function (b) { copiar(g, b, false); });
+    }, vai ? "translate(0, 26px)" : "translate(-34px, 0)", vai ? 360 : 340);
+    /* a troca em si, de uma vez, por baixo */
+    fazendo = true; fazer(); fazendo = false;
+    aplicar();
+    window.scrollTo(0, 0);
+    if (!vai) window.dispatchEvent(new Event("resize"));   // a caixa do mapa no lugar da "A lei" antes de medir onde ela vai parar
+    /* depois de quem observa a aba (palco, Mercado) ter reagido: mede o destino e voa */
+    Promise.resolve().then(function () {
+      mapa.classList.add("sem-transicao"); void mapa.offsetWidth;
+      var r1 = caixa(mapa.getBoundingClientRect());
+      mapa.classList.remove("sem-transicao");
+      voar(r0, r1, function () {
+        trocando = false; window.gabTrocando = false;
+        if (!vai) setTimeout(function () { window.gabPoseLei = null; }, 400);
+        var p = pendente; pendente = null;
+        if (p && p[0] !== aba()) p[1]();
+      });
+      if (saiDaLei) {
+        /* Estudos: a câmera se aproxima e põe o lote no meio da parte do mapa que a ficha não cobre; o estudo de sol entra por cima */
+        var f = ficha.getBoundingClientRect(), esq = Math.max(24, Math.round(f.right - r1.left) + 28);
+        m.easeTo({ center: window.gabPoseLei.center, zoom: Math.min(19, window.gabPoseLei.zoom + 0.6), padding: { top: 32, bottom: 32, left: esq, right: 32 }, duration: VOO, easing: suave, essential: true });
+      } else if (voltaPraLei && window.gabPoseLei) {
+        var q = window.gabPoseLei;
+        m.easeTo({ center: q.center, zoom: q.zoom, pitch: q.pitch, padding: q.padding, duration: VOO, easing: suave, essential: true });
+      }
+      entrarFicha(vai ? "translate(-36px, 0)" : "translate(0, 36px)", vai ? 260 : 220, 600);
+      if (!vai) document.querySelectorAll(".consulta-topo > .modos, .consulta-topo > .caixa-busca").forEach(function (b) {
+        try { b.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420, delay: 320, easing: "ease", fill: "backwards" }); } catch (e) {}
+      });
+    });
     return true;
   };
   new MutationObserver(aplicar).observe(ficha, { attributes: true, attributeFilter: ["data-aba"] });

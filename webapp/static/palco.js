@@ -285,6 +285,7 @@
     }
     dizer("");
     var alto = medir(), m = mapaGL();
+    if (m && !pose && window.gabPoseLei) pose = JSON.parse(JSON.stringify(window.gabPoseLei));   // veio de Estudos: a câmera já saiu da pose da lei (v2.js)
     if (m && !pose) {                                  // de onde a câmera sai, para voltar ao mesmo lugar
       var c = m.getCenter(), p = m.getPadding();
       pose = { center: [c.lng, c.lat], zoom: m.getZoom(), bearing: m.getBearing(), pitch: Math.max(m.getPitch(), mapa.classList.contains("mapa-3d") ? (window.innerWidth <= 780 ? 50 : 55) : 0),

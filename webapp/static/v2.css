@@ -123,9 +123,18 @@ html.lado #mapa-lote > button, html.lado #mapa-lote > a, .no-estudo #mapa-lote >
 /* troca entre as duas formas da ficha */
 .ficha, .consulta-topo > .modos, .consulta-topo > .caixa-busca { transition: opacity .45s ease, translate .55s cubic-bezier(.2,.7,.2,1); }
 #mapa-lote { transition: opacity .45s ease; }
-html.apagando .ficha { opacity: 0 !important; translate: 0 14px; transition-duration: .24s; }
-html.apagando #mapa-lote { opacity: 0 !important; transition-duration: .24s; }
-html.apagando.lado .ficha { translate: -18px 0; }
+/* 27/12: a troca não apaga mais a tela. O mapa voa de um lugar ao outro (v2.js, gabTroca); estas regras só servem ao voo */
+.mapa-lote.sem-transicao { transition: none !important; }
+/* a película que desmancha o mapa no papel muda de forma com a vista: some no voo e volta devagar */
+.mapa-lote::after { transition: opacity .5s ease; }
+.mapa-lote.voando::after { opacity: 0 !important; transition: none; }
+/* os botões do mapa e do estudo esperam o voo acabar */
+.mapa-lote.voando > button, .mapa-lote.voando > a, .mapa-lote.voando .maplibregl-control-container, .mapa-lote.voando .mapa-endereco { opacity: 0 !important; }
+/* o estudo de sol (e o vento) entram por cima do mapa que já chegou */
+.mapa-lote .sol-lado .sol-palco > *, .mapa-lote .vento-lado { transition: opacity .55s ease; }
+.mapa-lote.sol-oculto .sol-lado .sol-palco > *, .mapa-lote.sol-oculto .vento-lado { opacity: 0 !important; transition: none; }
+.troca-fantasma { position: fixed; inset: 0; z-index: 41; pointer-events: none; overflow: hidden; }
+.troca-fantasma > * { pointer-events: none !important; }
 
 /* Estudos: por baixo não sobra nada do desenho antigo */
 .no-estudo #mapa-lote > .e3d, .no-estudo #mapa-lote > .palco, .no-estudo #mapa-lote > .palco-aviso { display: none !important; }

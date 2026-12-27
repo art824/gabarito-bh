@@ -247,7 +247,7 @@
     // o mapa sobe por trás da caixa de busca e para seco embaixo da barra do topo (sem desvanecer em cima):
     // estica o bloco para cima até a barra, sem mexer onde o pé dele fica
     // no meio da passagem para as abas Estudar/Levar (palco.js) a altura está animando: valem as últimas medidas
-    if (el.classList.contains("palco-anima")) return medidas;
+    if (el.classList.contains("palco-anima") || el.classList.contains("voando")) return medidas;   // voando: troca entre a ficha de baixo e a do lado (v2.js)
     el.style.marginTop = ""; el.style.height = ""; el.style.removeProperty("--extra-t");
     if (el.classList.contains("cheio") || el.classList.contains("chegada")) return { t: 0, b: 0 };
     var noPalco = el.classList.contains("com-palco");
@@ -517,7 +517,7 @@
   /* depois de enquadrar: o zoom não afasta além da visão padrão até a vizinhança larga chegar; só então libera 2 níveis a mais */
   function posEnquadramento(map, dados, zd) {
     window.addEventListener("resize", function () {
-      if (el.classList.contains("cheio") || el.classList.contains("palco-vai")) return;   // nas abas Estudar/Levar a câmera é do estudo
+      if (el.classList.contains("cheio") || el.classList.contains("palco-vai") || el.classList.contains("voando") || html.classList.contains("lado")) return;   // ao lado, a câmera é da vista lateral   // nas abas Estudar/Levar a câmera é do estudo
       var f = faixa(), p = map.getPadding();
       if (p.top !== f.t || p.bottom !== f.b) map.setPadding({ top: f.t, bottom: f.b, left: 0, right: 0 });   // a barra do celular dispara "resize" à toa
     });
@@ -607,6 +607,9 @@
     };
     // se a caixa mudar de altura durante a passagem das abas sem a tela fixa, o mapa se redesenha no mesmo quadro (senão pisca em branco)
     if ("ResizeObserver" in window) new ResizeObserver(function () {
+      /* a caixa voa entre a ficha de baixo e a do lado (v2.js): redesenha no mesmo quadro, também com a tela fixa do estudo
+         (aí a largura acompanha e a altura fica a maior, como o sol.js pediu) */
+      if (el.classList.contains("voando")) { try { map.resize(); map.redraw(); } catch (e) {} return; }
       if (el.classList.contains("palco-anima")) { ajustar(); try { map.redraw(); } catch (e) {} } else requestAnimationFrame(ajustar);
     }).observe(el);
     else window.addEventListener("resize", ajustar);

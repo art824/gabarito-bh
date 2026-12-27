@@ -102,8 +102,10 @@
     if (gesto && aba === ficha.getAttribute("data-aba")) return;
     /* entre a ficha de baixo e a vista lateral (v2.js), o navegador desliza uma na outra; a troca em si é a mesma */
     if (gesto && window.gabTroca && window.gabTroca(aba, function () { abrir(aba, gesto); })) return;
-    var antesH = gesto ? ficha.offsetHeight : 0;
-    if (gesto) cruzar();
+    /* na troca entre a ficha de baixo e a do lado, quem desfaz o antigo e traz o novo é o v2.js: aqui só a troca */
+    var junto = gesto && window.gabTrocando;
+    var antesH = gesto && !junto ? ficha.offsetHeight : 0;
+    if (gesto && !junto) cruzar();
     ficha.setAttribute("data-aba", aba);
     botoes.forEach(function (b) {
       var on = b.getAttribute("data-aba") === aba;
@@ -114,7 +116,7 @@
     try { (window.gabReplace || history.replaceState.bind(history))(history.state, "", location.pathname + location.search + (aba === "lei" ? "" : "#" + aba)); } catch (e) {}
     // quem trocou de aba lá embaixo volta ao começo da aba, não ao meio dela
     var topo = ficha.getBoundingClientRect().top + window.pageYOffset - (nav ? nav.offsetHeight : 0);
-    if (window.pageYOffset > topo) window.scrollTo({ top: topo, behavior: "smooth" });
+    if (!junto && window.pageYOffset > topo) window.scrollTo({ top: topo, behavior: "smooth" });
     // a planta se mede pelo tamanho na tela (só existe na "A lei", e depois de a passagem acabar: medir no meio custava um quadro longo)
     clearTimeout(relogioMedida);
     if (aba === "lei") relogioMedida = setTimeout(function () { window.dispatchEvent(new Event("resize")); }, 1300);
