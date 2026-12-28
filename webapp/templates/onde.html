@@ -13,7 +13,7 @@
 <div class="v6-mapa" id="v6-mapa">
     <script>/* veio da ficha: a foto do mapa dela fica no fundo até o mapa daqui abrir no mesmo ponto (script.js guarda; onde-voo.js recua a câmera) */
     try{var g=JSON.parse(sessionStorage.getItem("gab-camera")||"null");sessionStorage.removeItem("gab-camera");if(g&&Date.now()-g.t<30000){window.__vinda=g;if(/^data:image\/jpeg;base64,/.test(g.q||"")){var m=document.getElementById("v6-mapa");m.style.backgroundImage="url("+g.q+")";m.style.backgroundSize="cover";m.style.backgroundPosition="center";m.classList.add("com-foto")}}}catch(e){}</script>
-    <div class="voo" id="voo" data-js="{{ asset('onde-voo.js') }}" data-mljs="{{ asset('vendor/maplibre-gl.js') }}" data-mlcss="{{ asset('vendor/maplibre-gl.css') }}" hidden>
+    <div class="voo" id="voo" data-js="{{ asset('onde-voo.js') }}" data-mljs="/static/vendor/maplibre-gl.js?v=4.7.1" data-mlcss="/static/vendor/maplibre-gl.css?v=4.7.1" hidden>
       <div class="voo-mapa" id="voo-mapa" role="application" aria-label="Mapa 3D de BH: toque numa regional para voar até ela e num lote aceso para ver o que a lei permite"></div>
       <div class="voo-topo">
         <button type="button" class="voo-voltar" id="voo-voltar" hidden>← Voltar à cidade</button>

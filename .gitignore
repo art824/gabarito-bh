@@ -10,3 +10,6 @@ dados_producao*.zip
 
 
 ferramentas/cache/
+
+# cópias leves dos CSS (sem comentários), geradas pelo servidor
+webapp/static/_leve/

@@ -2,7 +2,7 @@
 {% block titulo %}Gabarito: zoneamento de lote em BH e DXF (SIURBE, BHMAP){% endblock %}
 {% block descricao %}Zoneamento, coeficientes e afastamentos de um lote de BH por endereço. Baixe o lote em DXF para CAD; o entorno em 3D vem em breve. Grátis e sem cadastro.{% endblock %}
 
-{% block cabeca %}<link rel="stylesheet" href="{{ asset('onde.css') }}"><link rel="stylesheet" href="{{ asset('abas.css') }}"><link rel="stylesheet" href="{{ asset('inicio.css') }}"><script src="{{ asset('abas.js') }}" defer></script>{% endblock %}
+{% block cabeca %}<link rel="stylesheet" href="{{ asset('onde.css') }}"><link rel="stylesheet" href="{{ asset('abas.css') }}"><link rel="stylesheet" href="{{ asset('inicio.css') }}"><link rel="stylesheet" href="{{ asset('inicio2.css') }}"><script src="{{ asset('abas.js') }}" defer></script>{% endblock %}
 {% block conteudo %}
 
 <div class="carregando-overlay" id="carregando-overlay" hidden aria-hidden="true">
@@ -162,7 +162,7 @@
         </div>
       </div>
       <figure class="card3d-fig">
-        <video class="laco" muted loop playsinline preload="none" poster="{{ asset('home-volume.jpg') }}" data-src="{{ asset('home-volume.mp4') }}" aria-label="Prédios de um trecho de Belo Horizonte em 3D, girando, com o lote em destaque"></video>
+        <video class="laco" muted loop playsinline preload="none" data-poster="{{ asset('home-volume.jpg') }}" data-src="{{ asset('home-volume.mp4') }}" aria-label="Prédios de um trecho de Belo Horizonte em 3D, girando, com o lote em destaque"></video>
         <figcaption class="mono">Modelo real de um lote de BH, raio de 300 m. Prédios: Overture Maps e OpenStreetMap; altura e curvas de nível: Prefeitura de BH (2015).</figcaption>
       </figure>
     </div>
@@ -178,7 +178,7 @@
       <ul class="est2-lista"><li><b>Sol</b> na ficha, aba Estudos</li><li><b>Vento</b> em 3D, na mesma aba</li></ul>
       <div class="cta-meio"><a class="botao" href="/consulta" data-ga="cta_consultar" data-ga-onde="home_estudos">Estudar um lote →</a></div>
     </div>
-    <figure class="quadro"><video class="laco" muted loop playsinline preload="none" poster="{{ asset('home-estudos.jpg') }}" data-src="{{ asset('home-estudos.mp4') }}" aria-label="O sol e o vento passando por um lote e seus vizinhos, em 3D"></video><figcaption class="mono">Ilustração sobre prédios reais de um lote de BH.</figcaption></figure>
+    <figure class="quadro"><video class="laco" muted loop playsinline preload="none" data-poster="{{ asset('home-estudos.jpg') }}" data-src="{{ asset('home-estudos.mp4') }}" aria-label="O sol e o vento passando por um lote e seus vizinhos, em 3D"></video><figcaption class="mono">Ilustração sobre prédios reais de um lote de BH.</figcaption></figure>
   </div>
 </section>
 
@@ -199,7 +199,7 @@
         <a href="/onde#rs=sim&amp;c=" data-ga="cta_buscar" data-ga-onde="home_pronta_risco">Risco mapeado</a>
       </div>
     </div>
-    <a class="exp2-mapa" href="/onde" data-ga="cta_buscar" data-ga-onde="home_explorar"><figure class="quadro"><video class="laco" muted loop playsinline preload="none" poster="{{ asset('home-explorar.jpg') }}" data-src="{{ asset('home-explorar.mp4') }}" aria-label="A página Explorar a cidade aproximando de um bairro em 3D"></video><figcaption class="mono">Gravado na própria página de explorar.</figcaption></figure></a>
+    <a class="exp2-mapa" href="/onde" data-ga="cta_buscar" data-ga-onde="home_explorar"><figure class="quadro"><video class="laco" muted loop playsinline preload="none" data-poster="{{ asset('home-explorar.jpg') }}" data-src="{{ asset('home-explorar.mp4') }}" aria-label="A página Explorar a cidade aproximando de um bairro em 3D"></video><figcaption class="mono">Gravado na própria página de explorar.</figcaption></figure></a>
   </div>
 </section>
 
@@ -288,6 +288,6 @@
 </div>
 {% endif %}
 
-<link rel="stylesheet" href="{{ asset('inicio2.css') }}"><script src="{{ asset('inicio2.js') }}" defer></script>
+<script src="{{ asset('inicio2.js') }}" defer></script>
 <script src="{{ asset('chegada.js') }}" defer></script>
 {% endblock %}

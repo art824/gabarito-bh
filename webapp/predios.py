@@ -14,6 +14,14 @@ PASTA_PADRAO = Path(__file__).resolve().parent.parent / "data" / "predios"
 TIPO = "application/x-protobuf"
 
 
+def descompactando(arq):
+    """Descompacta aos poucos (64 KB por vez) para quem não aceita gzip: nada de arquivo inteiro na memória."""
+    def pedacos():
+        with gzip.open(arq, "rb") as f:
+            yield from iter(lambda: f.read(65536), b"")
+    return pedacos()
+
+
 def _registrar_quadrados(app, rota, pasta):
     """Serve meta.json e os quadrados E_N.bin (guardados em .bin.gz) de uma pasta, com cache longo."""
     nome_ep = rota.strip("/")
@@ -29,7 +37,7 @@ def _registrar_quadrados(app, rota, pasta):
             resp = send_from_directory(pasta, nome, mimetype="application/octet-stream")
             resp.headers["Content-Encoding"] = "gzip"
         elif (pasta / nome).is_file():
-            resp = Response(gzip.decompress((pasta / nome).read_bytes()), mimetype="application/octet-stream")
+            resp = Response(descompactando(pasta / nome), mimetype="application/octet-stream")
         else:
             return "", 404
         resp.headers["Vary"] = "Accept-Encoding"
@@ -69,7 +77,7 @@ def registrar_predios(app, pasta=None):
                 resp = send_from_directory(pasta, nome + ".gz", mimetype=TIPO)
                 resp.headers["Content-Encoding"] = "gzip"
             else:
-                resp = Response(gzip.decompress((pasta / (nome + ".gz")).read_bytes()), mimetype=TIPO)
+                resp = Response(descompactando(pasta / (nome + ".gz")), mimetype=TIPO)
             resp.headers["Vary"] = "Accept-Encoding"
         else:
             resp = send_from_directory(pasta, nome, mimetype=TIPO)

@@ -7,6 +7,7 @@ Uso:
     python webapp/app.py
     abrir http://localhost:5000
 """
+import hashlib
 import json
 import os
 import re
@@ -233,10 +234,81 @@ def _asset_versioning():
     refresh manual pra ver correções)."""
     def versionado(filename):
         from flask import url_for
-        caminho = Path(app.static_folder) / filename
-        v = int(caminho.stat().st_mtime) if caminho.exists() else 0
-        return url_for("static", filename=filename) + f"?v={v}"
+        # ?v= é um pedaço do hash do CONTEÚDO, não a data do arquivo: o Render clona o repositório a cada
+        # publicação (todas as datas mudam) e a data fazia todo visitante baixar tudo de novo sem nada ter mudado.
+        # Calculado uma vez por arquivo (dicionário de alguns KB); em modo de teste local relê sempre.
+        par = None if app.debug else _VERSOES.get(filename)
+        if par is None:
+            par = (filename, "0")
+            caminho = Path(app.static_folder) / filename
+            try:
+                dados = caminho.read_bytes()
+                if filename.endswith(".css") and not app.debug:
+                    leve = _css_sem_comentarios(filename, dados)
+                    if leve:
+                        filename_leve, dados = leve
+                        par = (filename_leve, "0")
+                par = (par[0], hashlib.sha1(dados).hexdigest()[:10])
+            except OSError:
+                pass
+            _VERSOES[filename] = par
+        return url_for("static", filename=par[0]) + f"?v={par[1]}"
     return {"asset": versionado}
+
+
+_VERSOES: dict = {}   # arquivo -> (arquivo servido, versão); alguns KB
+
+
+def _tirar_comentarios_css(texto):
+    """Tira /* ... */ do CSS sem tocar no que está entre aspas (lê caractere a caractere)."""
+    saida, i, n, aspa = [], 0, len(texto), None
+    while i < n:
+        c = texto[i]
+        if aspa:
+            saida.append(c)
+            if c == "\\" and i + 1 < n:
+                saida.append(texto[i + 1]); i += 2; continue
+            if c == aspa:
+                aspa = None
+            i += 1
+        elif c in "\"'":
+            aspa = c; saida.append(c); i += 1
+        elif c == "/" and texto.startswith("/*", i):
+            fim = texto.find("*/", i + 2)
+            if fim < 0:
+                raise ValueError("comentário sem fim")
+            i = fim + 2
+        else:
+            saida.append(c); i += 1
+    return re.sub(r"\n[ \t]*(?:\n[ \t]*)+", "\n", "".join(saida))
+
+
+def _css_sem_comentarios(filename, dados):
+    """Cópia do CSS sem os comentários, em static/_leve/ (gerada uma vez, no disco; o original segue igual).
+    O style.css tem ~24 KB só de comentário: sem eles cai de ~35 para ~23 KB com gzip e o celular lê menos.
+    Qualquer falha devolve None e a página usa o original."""
+    try:
+        leve = _tirar_comentarios_css(dados.decode("utf-8")).encode("utf-8")
+        destino = Path(app.static_folder) / "_leve" / filename
+        destino.parent.mkdir(parents=True, exist_ok=True)
+        if not destino.is_file() or destino.read_bytes() != leve:
+            tmp = destino.with_name(destino.name + f".{os.getpid()}.tmp")
+            tmp.write_bytes(leve)
+            os.replace(tmp, destino)
+        return "_leve/" + filename, leve
+    except Exception:
+        return None
+        leve = re.sub(r"/\*.*?\*/", "", texto, flags=re.S)
+        leve = re.sub(r"\n[ \t]*\n+", "\n", leve).encode("utf-8")
+        destino = Path(app.static_folder) / "_leve" / filename
+        destino.parent.mkdir(parents=True, exist_ok=True)
+        if not destino.is_file() or destino.read_bytes() != leve:
+            tmp = destino.with_name(destino.name + f".{os.getpid()}.tmp")
+            tmp.write_bytes(leve)
+            os.replace(tmp, destino)
+        return "_leve/" + filename, leve
+    except Exception:
+        return None
 
 
 print("Carregando camadas geoespaciais (pode levar alguns segundos)...")

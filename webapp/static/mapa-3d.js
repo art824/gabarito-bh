@@ -525,7 +525,9 @@
         return Promise.race([pre.listas, new Promise(function (ok) { setTimeout(function () { ok(null); }, 2500); })]).then(function (r) { prontas = r; ligar(); });
       }).catch(function () { desmontar("falha"); });
     function ligar() {
-      exportador();                        // o download do entorno já fica disponível, liguem ou não os prédios na tela
+      // o download do entorno já fica disponível, liguem ou não os prédios na tela. Espera o navegador folgar (até 4 s):
+      // os 70 KB do script não disputam a CPU com a câmera inclinando para o 3D. O botão diz "Carregando o 3D…" até lá
+      if (window.requestIdleCallback) requestIdleCallback(exportador, { timeout: 4000 }); else setTimeout(exportador, 1200);
       if (map.getZoom() < ZOOM_MINIMO) {
         if (!op.chegada || morto) return evento("longe");
         // a câmera ainda está descendo (aparelho ou rede lentos): os prédios esperam ela chegar perto, em vez de desistir

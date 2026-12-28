@@ -1479,14 +1479,20 @@
       if (txt !== textoInfo) { textoInfo = txt; $("[data-info]").textContent = txt; $("[data-info]").hidden = !txt; }
       var botao = $("[data-atual]"), a = String(atual());
       if (botao.getAttribute("aria-pressed") !== a) botao.setAttribute("aria-pressed", a);
-      $("[data-agulha]").setAttribute("transform", "rotate(" + (-giro).toFixed(1) + ")");
-      var astro = $("[data-astro]"), an = (s.az - giro) * RAD;
-      astro.setAttribute("cx", (16 * Math.sin(an)).toFixed(1)); astro.setAttribute("cy", (-16 * Math.cos(an)).toFixed(1));
-      astro.style.display = est.modo === "estudar" && s.alt > 0 ? "" : "none";
+      // a cada movimento do mapa: só grava no DOM o que mudou (agulha, sol e escala costumam ficar iguais de um quadro ao outro)
+      var an = (s.az - giro) * RAD, an2 = "rotate(" + (-giro).toFixed(1) + ")", cx = (16 * Math.sin(an)).toFixed(1), cy = (-16 * Math.cos(an)).toFixed(1);
+      var vis = est.modo === "estudar" && s.alt > 0 ? "" : "none";
       var mpp = CIRC * Math.cos(lat * RAD) / (512 * Math.pow(2, map.getZoom()));
-      var metros = [2, 5, 10, 20, 50, 100, 200].filter(function (v) { return v / mpp <= 90; }).pop() || 2, esc = $("[data-escala]");
-      esc.firstChild.style.width = Math.round(metros / mpp) + "px"; esc.lastChild.textContent = metros + " m";
+      var metros = [2, 5, 10, 20, 50, 100, 200].filter(function (v) { return v / mpp <= 90; }).pop() || 2, larg = Math.round(metros / mpp) + "px";
+      var o = sobreposto;
+      if (o.ag !== an2) { o.ag = an2; $("[data-agulha]").setAttribute("transform", an2); }
+      if (o.cx !== cx || o.cy !== cy || o.vis !== vis) {
+        var astro = $("[data-astro]"); o.cx = cx; o.cy = cy; o.vis = vis;
+        astro.setAttribute("cx", cx); astro.setAttribute("cy", cy); astro.style.display = vis;
+      }
+      if (o.larg !== larg || o.m !== metros) { var esc = $("[data-escala]"); o.larg = larg; o.m = metros; esc.firstChild.style.width = larg; esc.lastChild.textContent = metros + " m"; }
     }
+    var sobreposto = {};
     var aoMover = function () { if (!voo) sobrepor(); };          // durante a passagem os textos esperam a câmera parar
     map.on("move", aoMover);
     function legendaPlanta() {

@@ -18,6 +18,15 @@ PASTA_PADRAO = Path(__file__).resolve().parent.parent / "data" / "busca"
 TIPO = "application/octet-stream"
 
 
+def descompactando(arq):
+    """Conteúdo de um .gz descompactado aos poucos (64 KB por vez), para quem não aceita gzip (robô, curl):
+    descompactar inteiro na memória chegava a ~66 MB de pico no indice.bin, num servidor que já roda perto de 512 MB."""
+    def pedacos():
+        with gzip.open(arq, "rb") as f:
+            yield from iter(lambda: f.read(65536), b"")
+    return pedacos()
+
+
 def _gz(pasta, nome):
     """Entrega pasta/nome (guardado como nome.gz): compactado se o navegador aceita, senão descompactado aqui."""
     arq = pasta / nome
@@ -27,7 +36,7 @@ def _gz(pasta, nome):
         resp = send_from_directory(pasta, nome, mimetype=TIPO)
         resp.headers["Content-Encoding"] = "gzip"
     else:
-        resp = Response(gzip.decompress(arq.read_bytes()), mimetype=TIPO)
+        resp = Response(descompactando(arq), mimetype=TIPO)
     resp.headers["Vary"] = "Accept-Encoding"
     resp.headers["Cache-Control"] = ("public, max-age=31536000, immutable" if request.args.get("v")
                                      else "public, max-age=3600")

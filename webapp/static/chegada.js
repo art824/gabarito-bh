@@ -308,7 +308,16 @@
   if (form) {
     form.addEventListener("focusin", preparar);
     form.addEventListener("input", preparar);
-    setTimeout(preparar, 150);
+    // antes: montava o mapa 150 ms após abrir (803 KB + WebGL bem na hora da primeira rolagem).
+    // agora: ao chegar perto do campo (mouse ou dedo) ou, sem isso, quando o navegador folgar depois de carregar
+    form.addEventListener("pointerover", preparar, { once: true, passive: true });
+    form.addEventListener("touchstart", preparar, { once: true, passive: true });
+    var ocioso = function () {
+      if (window.requestIdleCallback) requestIdleCallback(preparar, { timeout: 3000 });
+      else setTimeout(preparar, 300);
+    };
+    if (document.readyState === "complete") setTimeout(ocioso, 1500);
+    else window.addEventListener("load", function () { setTimeout(ocioso, 1500); }, { once: true });
   }
 
   window.GabaritoChegada = { comecar: comecar, zoom: function () { return mapa ? mapa.getZoom() : null; } };

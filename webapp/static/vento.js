@@ -589,6 +589,7 @@
         return { p: [f.mx + f.sx / m * 2, f.my + f.sy / m * 2, H + 1], nx: f.sx / m, ny: f.sy / m, txt: f.rumo + (res ? " " + pc(res[n].chega) : "") };
       });
       $("rotulos").innerHTML = rotulos.map(function (r) { return "<span>" + r.txt + "</span>"; }).join("");
+      ultChave = "";   // rótulos novos: reposiciona no próximo quadro
     }
     var rotulos = [], nasceu = 0;
     function cenaVento() {
@@ -637,7 +638,7 @@
       var querCorte = (e.corte == null ? cam.el > 75 : e.corte) ? 1 : 0;
       forcaCorte += (querCorte - forcaCorte) * (1 - Math.exp(-dt / 140));
       if (Math.abs(querCorte - forcaCorte) > 0.01) movendo = true; else forcaCorte = querCorte;
-      M.querySelector("[data-corte]").setAttribute("aria-pressed", !!querCorte);
+      if (querCorte !== ultCorte) { ultCorte = querCorte; M.querySelector("[data-corte]").setAttribute("aria-pressed", !!querCorte); }
       if (!parado.matches) fases = (fases + dt / 2100 * (e.vel || 1)) % 1;
 
       var W = M.clientWidth, Ht = M.clientHeight, dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -665,6 +666,13 @@
         gl.bindVertexArray(G.f.a); G.trechos.forEach(function (tr) { gl.drawArrays(gl.TRIANGLE_STRIP, tr[0], tr[1]); });
       }
       gl.depthMask(true); gl.bindVertexArray(null);
+      // rótulos e agulha só mudam com a câmera ou o tamanho: com a câmera parada (o vento segue correndo) não se mexe no DOM
+      var chave = cam.az + "," + cam.el + "," + cam.zoom + "," + W + "," + Ht + "," + rotulos.length;
+      if (chave !== ultChave) { ultChave = chave; posicionar(m, dir, W, Ht); }
+      if (movendo || (G.f && !parado.matches)) pedirQuadro(); else antes = 0;
+    }
+    var ultChave = "", ultCorte = null;
+    function posicionar(m, dir, W, Ht) {
       var spans = $("rotulos").children;
       rotulos.forEach(function (r, i) {
         var p = r.p, x = m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12], y = m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13], sp = spans[i];
@@ -674,7 +682,6 @@
         sp.style.transform = "translate(" + ((x + 1) * W / 2) + "px," + ((1 - y) * Ht / 2) + "px) translate(-50%,-100%)";
       });
       $("agulha").setAttribute("transform", "rotate(" + (-cam.az) + ")");
-      if (movendo || (G.f && !parado.matches)) pedirQuadro(); else antes = 0;
     }
 
     /* ---- eventos ---- */

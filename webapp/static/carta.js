@@ -34,29 +34,39 @@
     maior.forEach(function (m, k) { if (m) l.push({ nome: "Fachada " + nomes[k] + " (" + Math.round(m.L) + " m)", p: m.p, n: m.n }); });
     return l;
   }
-  /* altura do obstáculo mais alto visto de o, no azimute az */
-  function tapa(o, z, az, predios) {
-    var dx = Math.sin(az), dy = Math.cos(az), max = 0;
+  /* Índice das paredes por rumo (1 grau por gaveta), feito uma vez por ponto e altura: cada raio do sol só testa as
+     paredes que podem estar na frente dele, em vez de todas. O resultado é o mesmo (a gaveta guarda toda parede cujo
+     arco visto do ponto passa por ela, com folga de uma gaveta de cada lado); só fica várias vezes mais rápido. */
+  function indice(o, z, predios) {
+    var G = [], k;
+    for (k = 0; k < 360; k++) G.push([]);
+    function por(e, a, b) {   // gavetas de a até b (graus, b >= a)
+      for (var g = Math.floor(a) - 1; g <= Math.floor(b) + 1; g++) G[((g % 360) + 360) % 360].push(e);
+    }
     predios.forEach(function (b) {
       if (b.h <= z) return;
       for (var i = 0; i < b.anel.length; i++) {
-        var p = b.anel[i], q = b.anel[(i + 1) % b.anel.length], ex = q[0] - p[0], ey = q[1] - p[1], den = dx * ey - dy * ex;
-        if (Math.abs(den) < 1e-9) continue;
-        var t = ((p[0] - o[0]) * ey - (p[1] - o[1]) * ex) / den, u = ((p[0] - o[0]) * dy - (p[1] - o[1]) * dx) / den;
-        if (t > 0.05 && u >= 0 && u <= 1) max = Math.max(max, Math.atan((b.h - z) / t));
+        var p = b.anel[i], q = b.anel[(i + 1) % b.anel.length];
+        var e = { p: p, ex: q[0] - p[0], ey: q[1] - p[1], h: b.h };
+        var px = p[0] - o[0], py = p[1] - o[1], qx = q[0] - o[0], qy = q[1] - o[1];
+        if (Math.hypot(px, py) < 1e-6 || Math.hypot(qx, qy) < 1e-6) { por(e, 0, 359); continue; }
+        var a1 = Math.atan2(px, py) / RAD, d = Math.atan2(qx, qy) / RAD - a1;
+        d = ((d % 360) + 540) % 360 - 180;   // arco mais curto entre as duas pontas
+        if (d >= 0) por(e, a1, a1 + d); else por(e, a1 + d, a1);
       }
     });
-    return max;
+    return G;
   }
-  function horas(P, z, decl, predios) {
-    var n = 0, t;
-    for (t = 4; t <= 20; t += 1 / 12) {
-      var s = sol(decl, t);
-      if (s[1] <= 0) continue;
-      if (P.n && Math.sin(s[0]) * P.n[0] + Math.cos(s[0]) * P.n[1] <= 0) continue;
-      if (s[1] > tapa(P.p, z, s[0], predios)) n++;
+  /* altura do obstáculo mais alto visto de o, no azimute az */
+  function tapa(o, z, az, G) {
+    var dx = Math.sin(az), dy = Math.cos(az), max = 0, l = G[((Math.floor(az / RAD) % 360) + 360) % 360];
+    for (var i = 0; i < l.length; i++) {
+      var e = l[i], p = e.p, ex = e.ex, ey = e.ey, den = dx * ey - dy * ex;
+      if (Math.abs(den) < 1e-9) continue;
+      var t = ((p[0] - o[0]) * ey - (p[1] - o[1]) * ex) / den, u = ((p[0] - o[0]) * dy - (p[1] - o[1]) * dx) / den;
+      if (t > 0.05 && u >= 0 && u <= 1) max = Math.max(max, Math.atan((e.h - z) / t));
     }
-    return n / 12;
+    return max;
   }
   function mascara(P, z, predios) {
     var d = "";
@@ -105,19 +115,22 @@
   }
   /* os três dias que contam, cada um na sua cor: cheio onde o ponto recebe sol, tracejado onde está tapado */
   var COR = { "23.45": "inverno", "0": "meio", "-23.45": "verao" };
-  function trechos(P, z, predios) {
+  /* desenha os três dias e, no mesmo passo, conta as horas de sol direto de cada um (horas[decl]) */
+  function trechos(P, z, G, horas) {
     var h = "";
     MESES.forEach(function (m) {
-      var sim = "", nao = "", antes = null, ult = null, t;
+      var sim = "", nao = "", antes = null, ult = null, t, n = 0;
       for (t = 4; t <= 20; t += 1 / 12) {
         var s = sol(m[1], t);
         if (s[1] < 0) { antes = null; ult = null; continue; }
         var xy = proj(s[0], s[1]);
-        var luz = (!P.n || Math.sin(s[0]) * P.n[0] + Math.cos(s[0]) * P.n[1] > 0) && s[1] > tapa(P.p, z, s[0], predios);
+        var luz = (!P.n || Math.sin(s[0]) * P.n[0] + Math.cos(s[0]) * P.n[1] > 0) && s[1] > tapa(P.p, z, s[0], G);
+        if (luz) n++;
         var d = (antes === luz ? "L" : "M" + (ult || xy) + "L") + xy;
         if (luz) sim += d; else nao += d;
         antes = luz; ult = xy;
       }
+      horas[m[1]] = n / 12;
       h += '<path class="ct-tapado ct-' + COR[m[1]] + '" d="' + nao + '"/><path class="ct-luz ct-' + COR[m[1]] + '" d="' + sim + '"/>';
     });
     return h;
@@ -152,20 +165,26 @@
     function calcular() {
       var p = P[+sel.value], h = altura();
       caixa.querySelector("output").textContent = +z.value ? z.value + "º andar (" + h.toLocaleString("pt-BR") + " m)" : "térreo (1,5 m)";
+      var G = indice(p.p, h, Q.predios), hs = {};
       svg.querySelector(".ct-masc path").setAttribute("d", mascara(p, h, Q.predios));
-      svg.querySelector(".ct-dias").innerHTML = trechos(p, h, Q.predios);
+      svg.querySelector(".ct-dias").innerHTML = trechos(p, h, G, hs);
       svg.querySelector(".ct-atras").setAttribute("d", p.n ? atras(p.n) : "");
-      caixa.querySelector(".ct-horas").innerHTML = "<p>Sol direto neste ponto</p><dl>" + MESES.map(function (m) { return '<div class="ct-' + COR[m[1]] + '"><dt>' + m[0] + "</dt><dd>" + h1(horas(p, h, m[1], Q.predios)) + "</dd></div>"; }).join("") + "</dl>";
+      caixa.querySelector(".ct-horas").innerHTML = "<p>Sol direto neste ponto</p><dl>" + MESES.map(function (m) { return '<div class="ct-' + COR[m[1]] + '"><dt>' + m[0] + "</dt><dd>" + h1(hs[m[1]]) + "</dd></div>"; }).join("") + "</dl>";
     }
+    /* arrastar a altura dispara vários "input" por quadro: refaz a carta no máximo uma vez por quadro */
+    var pendente = 0;
+    function calcularNoQuadro() { if (!pendente) pendente = requestAnimationFrame(function () { pendente = 0; calcular(); }); }
     function agora() {
       var m = marcado(painel), c = svg.querySelector(".ct-sol");
       if (!m) return;
       var s = sol(m.decl, m.t), xy = proj(s[0], Math.max(0, s[1])).split(" ");
-      c.setAttribute("cx", xy[0]); c.setAttribute("cy", xy[1]); c.style.display = s[1] > 0 ? "" : "none";
+      if (c.getAttribute("cx") !== xy[0]) c.setAttribute("cx", xy[0]);
+      if (c.getAttribute("cy") !== xy[1]) c.setAttribute("cy", xy[1]);
+      c.style.display = s[1] > 0 ? "" : "none";
     }
-    sel.addEventListener("change", calcular); z.addEventListener("input", calcular);
+    sel.addEventListener("change", calcular); z.addEventListener("input", calcularNoQuadro);
     painel.addEventListener("input", agora); painel.addEventListener("click", function () { setTimeout(agora, 30); });
-    setInterval(function () { if (caixa.isConnected && caixa.offsetParent) agora(); }, 300);   /* "Passar o dia" move o controle sem evento */
+    setInterval(function () { if (!document.hidden && caixa.isConnected && caixa.offsetParent) agora(); }, 300);   /* "Passar o dia" move o controle sem evento */
     caixa.querySelector(".ct-baixar").addEventListener("click", function () { baixar(svg, sel.options[sel.selectedIndex].text + ", " + caixa.querySelector("output").textContent, caixa.querySelector("dl").textContent); });
     svg.addEventListener("click", function () { svg.classList.toggle("ct-grande"); });
     document.addEventListener("keydown", function (e) { if (e.key === "Escape") svg.classList.remove("ct-grande"); });

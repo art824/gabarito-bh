@@ -646,6 +646,7 @@ html .ficha .txt-cel { display: none; }
 }
 .ping.ativo .ping-onda { animation: onda 2.6s ease-out infinite; }
 .ping.ativo .onda-2 { animation-delay: 1.3s; }
+#mapa-vivo.fora-da-tela .ping-onda { animation-play-state: paused; }   /* fora da tela não redesenha a onda */
 @keyframes onda {
   0%   { r: 5;  opacity: .85; }
   100% { r: 28; opacity: 0; }
@@ -2447,6 +2448,7 @@ html.mapa-cheio, html.mapa-cheio body { overflow: hidden; }
 /* parte 1, na página inicial: a tela se cobre com o mapa de BH enquanto a ficha é calculada */
 .chegada-home { position: fixed; inset: 0; z-index: 2000; background: var(--papel); opacity: 0; pointer-events: none; transition: opacity .18s ease; }   /* já montada, escondida, desde que a página carrega */
 .chegada-home.aberta { opacity: 1; pointer-events: auto; }
+.chegada-home:not(.aberta) .carregando-spinner { animation-play-state: paused; }   /* escondida não gira à toa */
 .chegada-home .chegada-mapa { position: absolute; inset: 0; opacity: 0; transition: opacity .9s ease; }
 .chegada-home.com-mapa .chegada-mapa { opacity: 1; }
 .chegada-legenda {

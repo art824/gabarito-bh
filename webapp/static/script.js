@@ -3,6 +3,18 @@
   "use strict";
 
   var reduzMovimento = ({ matches: false }).matches;
+  /* animação ou troca de conteúdo só gasta CPU com o elemento na tela e a aba visível:
+     fora disso para, e volta igual quando reaparece (o que se vê não muda) */
+  function vigiaTela(el, margem) {
+    var dentro = true;
+    if (el && "IntersectionObserver" in window) {
+      new IntersectionObserver(function (es) {
+        dentro = es[es.length - 1].isIntersecting;
+        el.classList.toggle("fora-da-tela", !dentro);
+      }, { rootMargin: margem || "100px" }).observe(el);
+    }
+    return function () { return dentro && !document.hidden; };
+  }
 
   /* Sonda: o IntersectionObserver dispara neste ambiente?
      (Alguns renderers sem frames nunca chamam o callback.) */
@@ -206,8 +218,9 @@
         setTimeout(function () { miniFicha.classList.remove("trocando"); }, 450);
       }, 220);
     }
+    var mapaNaTela = vigiaTela(mapa);
     proximaConsulta();
-    setInterval(proximaConsulta, 3400);
+    setInterval(function () { if (mapaNaTela()) proximaConsulta(); }, 3400);
   }
 
   /* ---------- 2. Reveals no scroll ---------- */
@@ -521,10 +534,13 @@
       adiado = true;
       doacao.classList.add("doacao-saindo");
       setTimeout(function () { doacao.hidden = true; doacao.classList.remove("doacao-saindo"); }, 280);
+      if (!reabrir) reabrir = setInterval(function () {   // só roda enquanto há aviso adiado
+        if (adiado && doacao.hidden && !dispensado() && !document.querySelector(".no-palco")) {
+          adiado = false; abrirDoacao(); clearInterval(reabrir); reabrir = 0;
+        }
+      }, 2000);
     });
-    setInterval(function () {
-      if (adiado && doacao.hidden && !dispensado() && !document.querySelector(".no-palco")) { adiado = false; abrirDoacao(); }
-    }, 2000);
+    var reabrir = 0;
     var relogio = (naPaginaApoio || semSozinho) ? 0 : setInterval(function () {
       if (dispensado()) { clearInterval(relogio); return; }
       if (document.visibilityState !== "visible" || !doacao.hidden) return;
@@ -1231,7 +1247,8 @@
       fcTitulo.textContent = item.t;
       fcTexto.textContent = item.d;
     }
-    function proximo() { irPara((fcIdx + 1) % fcDados.length, false); }
+    var fcNaTela = vigiaTela(fcEl);
+    function proximo() { if (fcNaTela()) irPara((fcIdx + 1) % fcDados.length, false); }
     function reiniciarCiclo() {
       if (fcTimer) clearInterval(fcTimer);
       /* o ciclo roda mesmo com "reduzir movimento" (é troca de conteúdo,
@@ -1272,7 +1289,9 @@
     campo.addEventListener("focus", function () { pausado = true; campo.placeholder = "Digite um endereço em BH"; });
     campo.addEventListener("blur", function () { if (!campo.value) pausado = false; });
 
+    var campoNaTela = vigiaTela(campo, "50px");
     function tique() {
+      if (!campoNaTela()) { setTimeout(tique, 400); return; }   // fora da tela: espera sem mexer no campo
       if (!pausado && !campo.value) {
         var atual = exemplos[iEx];
         if (!apagando) {
