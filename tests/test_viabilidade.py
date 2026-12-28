@@ -61,6 +61,8 @@ confere(r["n_volume"] == 4 and r["fim"] == "afastamentos" and r["area_volume"] =
         "andares param no primeiro H sem área (4 andares de 3 m, 360 m²)")
 confere(r["basico"]["andares"] == 2 and r["basico"]["limitante"] == "CA" and r["basico"]["area"] == 200.0,
         "CA básico alcançado no 2º andar")
+confere(r["reto"] == {"andares": 3, "area": 300.0, "area_andar": 100.0},
+        "sem escalonar: 3 andares iguais de 100 m² (o 4º, de 60 m², puxaria todos para 240)")
 confere(r["maximo"]["limitante"] == "volume" and r["maximo"]["area"] == 360.0 and r["maximo"]["sobra_ca"] == 40.0,
         "CA máximo maior que o volume: limita o volume e sobra potencial")
 r = resumir(TAB, 3.0, 7.5, 200.0, 1.0, 2.0)
@@ -119,6 +121,8 @@ r = resumir(vol["tabela"], 3.0, 46.0, d["area_lote"], d["ca_bas"], d["ca_teto"])
 confere(r["maximo"]["limitante"] == "CA" and r["maximo"]["andares"] == 10 and perto(r["maximo"]["area"], 2987.35, 0.05),
         "Savassi, teto 46 m, pé-direito 3 m: 2.987 m² em 10 andares, limitado pelo CA")
 confere(r["n_volume"] == 15 and r["fim"] == "teto", "Savassi: 15 andares cabem até o teto de 46 m")
+confere(r["reto"]["area"] < r["maximo"]["area"] and r["reto"]["andares"] * r["reto"]["area_andar"] >= r["reto"]["area"] - 0.1,
+        f"Savassi: sem escalonar cabe menos ({r['reto']['area']} m² em {r['reto']['andares']} andares iguais)")
 r28 = resumir(vol["tabela"], 2.8, 46.0, d["area_lote"], d["ca_bas"], d["ca_teto"])
 confere(r28["n_volume"] == 16, "Savassi: com 2,8 m cabem 16 andares (16 x 2,8 = 44,8 m)")
 
@@ -200,7 +204,7 @@ else:
                           "py": resumir(d["volume"]["tabela"], pe, teto, d["area_lote"], d["ca_bas"], d["ca_teto"])})
     js = ("const V=require(process.argv[1]);let n=0,m=[];const C=JSON.parse(require('fs').readFileSync(0,'utf8'));"
           "for(const c of C){const r=V.resumir(c.tab,c.pe,c.teto,c.area,c.bas,c.max);"
-          "const k=['n_volume','area_volume','fim','terreo_area','basico','maximo','andares'];"
+          "const k=['n_volume','area_volume','fim','terreo_area','basico','maximo','andares','reto'];"
           "for(const x of k){const a=JSON.stringify(r[x]),b=JSON.stringify(c.py[x]);if(a!==b)m.push(x+': '+a+' x '+b)}n++}"
           "console.log(JSON.stringify({n,m:m.slice(0,5)}))")
     # o resultado do Python passa pelo JSON.parse do Node antes de comparar: 597.0 e 597 viram o mesmo número

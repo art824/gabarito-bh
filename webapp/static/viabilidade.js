@@ -42,10 +42,18 @@
       }
       return { ca: ca, potencial: pot, area: volume, andares: nVol, limitante: "volume", cabe_todo: false, sobra_ca: r1(pot - volume) };
     }
+    /* o mesmo lote sem escalonar: N andares iguais, com o afastamento do último; o melhor N, até o potencial mais alto */
+    var tetoCa = caTeto != null ? caTeto : caBas, potR = tetoCa == null || area == null ? null : Math.round(area * tetoCa * 100) / 100;
+    var reto = null, melhor = 0;
+    andares.forEach(function (a) {
+      var v = a.n * a.area;
+      if (potR != null) v = Math.min(v, potR);
+      if (v > melhor + 0.05) { melhor = v; reto = { andares: a.n, area: r1(v), area_andar: a.area }; }
+    });
     return {
       pe_direito: pe, andares: andares, n_volume: nVol, area_volume: volume, altura_volume: Math.round(nVol * pe * 100) / 100, fim: fim,
       terreo_area: nVol ? andares[0].area : 0, terreo_limitante: nVol ? andares[0].limitante : null,
-      basico: confronto(caBas), maximo: confronto(caTeto)
+      basico: confronto(caBas), maximo: confronto(caTeto), reto: reto
     };
   }
   /* o teto de altura do lote: o menor dos limites conhecidos e, à parte, o que não foi verificado (nunca "sem limite") */
@@ -258,7 +266,7 @@
     h = r ? desenho(r, D, teto) : "";
     /* 4. o porquê */
     var c = "";
-    c += cel("Área do lote", area != null ? m2(area) : NV, area != null ? "Cadastro Técnico (CTM)" : "lote não identificado");
+    c += cel("Área do lote", area != null ? m2(area) : NV, area == null ? "lote não identificado" : D.area_fonte === "desenho" ? "medida no contorno do CTM (o cadastro não traz a área)" : "Cadastro Técnico (CTM)");
     if (vol) {
       var lt = r.terreo_limitante === "TO" ? "limitada pela TO de " + g(D.to_pct) + "% (" + n0(vol.to_m2) + " m²); os afastamentos deixariam mais"
         : r.terreo_limitante === "TP" ? "limitada pela permeabilidade mínima (TP de " + g(D.tp_pct) + "%)"
@@ -273,6 +281,11 @@
       c += cel("Andares que cabem", r.n_volume ? and(r.n_volume) : "nenhum", r.n_volume ? "até " + g(r.altura_volume) + " m, " + fimTxt + (T.quem.length ? "; falta verificar " + T.quem.join(" e ") : "") : "");
       var p1 = r.maximo || r.basico, txt = function (x) { return x.cabe_todo ? and(x.andares) : "não cabe"; };
       c += cel("Andares para usar o CA", p1 ? txt(p1) : NV, p1 ? (r.maximo ? (r.maximo.cabe_todo ? "com outorga" : "o CA com outorga passa do volume") + (r.basico ? "; no básico, " + (r.basico.cabe_todo ? and(r.basico.andares) : "também não cabe") : "") : "no CA básico") : "sem a área do lote ou sem CA numérico");
+      if (r.reto && princ && r.n_volume > 1) {
+        var igual = r.reto.area + 0.5 >= princ.area;
+        c += cel("Sem escalonar", m2(r.reto.area), and(r.reto.andares) + " iguais de " + n0(r.reto.area_andar) + " m², com o afastamento do último" +
+          (igual ? ": chega ao mesmo total." : ". A conta acima escalona: cada andar usa o afastamento da sua altura (t.4, nota 2)."));
+      }
     } else {
       c += cel("Andares que cabem", NV, "sem o desenho dos afastamentos");
       c += cel("Andares para usar o CA", NV, "");

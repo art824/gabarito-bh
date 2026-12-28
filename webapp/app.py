@@ -1401,6 +1401,8 @@ def _montar_viabilidade(lat: float, lon: float) -> dict:
     tp_m2 = area_d * estudo["tp_pct"] / 100 if estudo.get("tp_pct") is not None else None
     vol = areas_por_h(poly_d, testadas, af_por_rua, estudo.get("af_exc"), estudo["fator_b"],
                       to_m2, tp_m2, lat_piso=estudo.get("lat_piso"))
+    if out["area_lote"] is None:   # cadastro sem a área: a do contorno desenhado, como faz a planta do lote
+        out["area_lote"], out["area_fonte"] = round(area_d, 2), "desenho"
     out["volume"] = {
         **vol,
         "area_desenho": round(area_d, 1),

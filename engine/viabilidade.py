@@ -298,6 +298,18 @@ def resumir(tabela, pe_direito: float, teto_m, area_lote, ca_bas, ca_teto) -> di
         return {"ca": ca, "potencial": potencial, "area": volume, "andares": n_vol,
                 "limitante": "volume", "cabe_todo": False, "sobra_ca": _r(potencial - volume, 1)}
 
+    # o mesmo lote sem escalonar: N andares iguais, todos com o afastamento do último (o que cabe no N-ésimo);
+    # o melhor N, limitado pelo potencial do CA mais alto que houver
+    teto_ca = ca_teto if ca_teto is not None else ca_bas
+    pot = None if (teto_ca is None or area_lote is None) else _r(area_lote * teto_ca, 2)
+    reto, melhor = None, 0.0
+    for a in andares:
+        v = a["n"] * a["area"]
+        if pot is not None:
+            v = min(v, pot)
+        if v > melhor + 0.05:
+            melhor, reto = v, {"andares": a["n"], "area": _r(v, 1), "area_andar": a["area"]}
+
     terreo = andares[0] if andares else None
     return {
         "pe_direito": pe_direito,
@@ -310,4 +322,5 @@ def resumir(tabela, pe_direito: float, teto_m, area_lote, ca_bas, ca_teto) -> di
         "terreo_limitante": terreo["limitante"] if terreo else None,
         "basico": confronto(ca_bas),
         "maximo": confronto(ca_teto),
+        "reto": reto,
     }

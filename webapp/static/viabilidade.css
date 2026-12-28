@@ -82,9 +82,11 @@
 
 /* células: duas por linha na coluna lateral (6 colunas da ficha) e no celular (2 colunas) */
 .viab-painel .cel-meia { grid-column: span 3; }
+.viab-painel .celulas > .cel-meia:last-child:nth-child(odd) { grid-column: 1 / -1; }   /* sem meia célula vazia no fim */
 @media (max-width: 760px) {
   .ficha .viab-sec { margin: 12px 4px 20px; }
   .viab-painel .cel-meia { grid-column: span 1; }
+  .viab-painel .celulas > .cel-meia:last-child:nth-child(odd) { grid-column: 1 / -1; }
 }
 @media (max-width: 560px) {
   .viab-painel .viab-grande b { font-size: 38px; }
