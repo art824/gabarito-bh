@@ -200,7 +200,7 @@
     var raiz = raizEl = document.createElement("div");
     raiz.className = emb ? "sol-embutido" : "sol-fundo"; raiz.setAttribute("aria-label", "Estudo de sol e sombra");
     if (!emb) { raiz.setAttribute("role", "dialog"); raiz.setAttribute("aria-modal", "true"); }
-    function faixa(k, rot, min, max, passo, val) { return '<label class="sol-faixa"><span>' + rot + ' <output data-o="' + k + '"></output></span><input type="range" data-k="' + k + '" min="' + min + '" max="' + max + '" step="' + passo + '" value="' + val + '"></label>'; }
+    function faixa(k, rot, min, max, passo, val) { return '<label class="sol-faixa est-faixa"><span>' + rot + ' <output data-o="' + k + '"></output></span><input type="range" data-k="' + k + '" min="' + min + '" max="' + max + '" step="' + passo + '" value="' + val + '"></label>'; }
     function chave(k, rot, on) { return '<label class="exportar-chave"><input type="checkbox" data-c="' + k + '"' + (on ? " checked" : "") + '><span>' + rot + '</span></label>'; }
     raiz.innerHTML =
       '<div class="sol-topo"><strong>Sol e sombra</strong><span class="mono sol-end"></span><button type="button" class="exportar-fechar" data-fechar aria-label="Fechar">×</button></div>' +
@@ -213,15 +213,23 @@
       '<div class="sol-vistas"><button type="button" data-vista="iso">Perspectiva</button><button type="button" data-vista="topo">De cima</button><button type="button" data-vista="sol">Vista do sol</button></div>' +
       '<div class="sol-legenda mono" data-legenda hidden></div></div>' +
       '<div class="sol-painel">' +
+      /* aba Estudos: o mesmo cabeçalho da Viabilidade e do Vento (v2.css, "os três estudos com a mesma montagem") */
+      (emb ? '<header class="fsec-cab est-cab"><h3>Sol e sombra</h3><span class="fonte mono">sol calculado · prédios de 2015</span></header>' : "") +
       '<fieldset><legend>Hora</legend>' + faixa("min", "Hora do dia", 300, 1140, 5, est.min) + '<button type="button" class="sol-btn" data-tocar>▶ Passar o dia</button></fieldset>' +
-      '<fieldset><legend>Dia</legend><div class="exportar-seg sol-datas"><button type="button" data-d="hoje" class="on">Hoje</button><button type="button" data-d="6-21">21 jun</button><button type="button" data-d="3-21">21 mar</button><button type="button" data-d="12-21">21 dez</button></div>' +
+      '<fieldset><legend>Dia</legend><div class="exportar-seg est-seg sol-datas"><button type="button" data-d="hoje" class="on">Hoje</button><button type="button" data-d="6-21">21 jun</button><button type="button" data-d="3-21">21 mar</button><button type="button" data-d="12-21">21 dez</button></div>' +
       '<input type="date" data-data class="sol-data" aria-label="Escolher outra data"><label class="exportar-chave"><input type="checkbox" data-arco checked><span>Caminho do sol no céu</span></label></fieldset>' +
       '<fieldset><legend>Prédios ao redor</legend>' + faixa("opaco", "Opacidade", 0, 100, 5, 100) + chave("sombraViz", "Sombra dos vizinhos", true) + chave("doLote", "Construção que existe no lote", true) + chave("terreno", "Relevo do terreno", true) +
-      '<div class="exportar-seg sol-raio"><button type="button" data-r="150">150 m</button><button type="button" data-r="300" class="on">300 m</button><button type="button" data-r="500">500 m</button></div></fieldset>' +
+      '<div class="exportar-seg est-seg sol-raio"><button type="button" data-r="150">150 m</button><button type="button" data-r="300" class="on">300 m</button><button type="button" data-r="500">500 m</button></div></fieldset>' +
       '<fieldset><legend>Altura no lote</legend>' + (emb && ctx.envelope ? '<button type="button" class="sol-btn" data-lei-vol>Usar o volume que a lei permite</button>' : "") + faixa("volume", "Altura", 0, 90, 3, 0) +'<p class="sol-nota" data-nota-vol></p></fieldset>' +
       '<fieldset><legend>Horas de sol no chão</legend><button type="button" class="sol-btn" data-horas>Calcular para este dia</button><p class="sol-nota" data-horas-res></p></fieldset>' +
       '<fieldset><legend>Baixar imagens</legend><button type="button" class="sol-btn sol-forte" data-baixar="1">Esta vista (PNG)</button><button type="button" class="sol-btn" data-baixar="dia">Prancha do dia: 9h, 12h, 15h</button><button type="button" class="sol-btn" data-baixar="ano">Prancha do ano: jun, mar, dez</button><button type="button" class="sol-btn" data-video hidden>Vídeo do dia (6h às 18h)</button></fieldset>' +
-      '<p class="sol-nota">Sombras dos prédios (altura da Prefeitura, 2015; sem dado = 2 andares) e do terreno. Árvores, telhados, muros e obras depois de 2015 não entram. Prédios fora do raio não fazem sombra aqui. Não substitui estudo de insolação assinado.</p>' +
+      (emb ? '<p class="est-aviso">Estudo preliminar de sol e sombra. Não substitui estudo de insolação assinado.</p>' +
+        '<details class="fsec-fontes"><summary><span class="fsec-fontes-btn">De onde vêm estes dados?</span></summary><div class="fontes-corpo"><ul>' +
+        '<li><b>Sol</b>: posição calculada pelo Gabarito para Belo Horizonte, na data e na hora escolhidas.</li>' +
+        '<li><b>Prédios</b>: sombras com a altura da Prefeitura (2015); sem dado, 2 andares.</li>' +
+        '<li><b>Terreno</b>: curvas de nível da Prefeitura.</li>' +
+        '<li><b>Não entram</b>: árvores, telhados, muros, obras depois de 2015 e prédios fora do raio escolhido.</li></ul></div></details>'
+      : '<p class="sol-nota">Sombras dos prédios (altura da Prefeitura, 2015; sem dado = 2 andares) e do terreno. Árvores, telhados, muros e obras depois de 2015 não entram. Prédios fora do raio não fazem sombra aqui. Não substitui estudo de insolação assinado.</p>') +
       '</div></div>';
     var fora = null;   // embutido: os controles moram na ficha, fora da raiz do desenho
     if (emb) { emb.palco.appendChild(raiz); fora = raiz.querySelector(".sol-painel"); emb.painel.appendChild(fora); raiz.querySelector(".sol-topo").hidden = true; }

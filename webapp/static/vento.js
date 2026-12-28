@@ -333,8 +333,8 @@
   var pc = function (x) { return Math.round(x * 100) + "%"; };
   var ms = function (x) { return x.toFixed(1).replace(".", ",") + " m/s"; };
   var andar = function (a) { return a ? a + "º andar" : "térreo"; };
-  function seg(nome, itens, sel) { return '<div class="vt-seg" data-g="' + nome + '">' + itens.map(function (t, i) { return '<button type="button" data-v="' + i + '" aria-pressed="' + (i === sel) + '">' + t + "</button>"; }).join("") + "</div>"; }
-  function faixaH(k, rot, min, max, val, passo) { return '<label class="vt-faixa"><span>' + rot + ' <b data-o="' + k + '"></b></span><input type="range" data-r="' + k + '" min="' + min + '" max="' + max + '" step="' + (passo || 1) + '" value="' + val + '"></label>'; }
+  function seg(nome, itens, sel) { return '<div class="vt-seg est-seg" data-g="' + nome + '">' + itens.map(function (t, i) { return '<button type="button" data-v="' + i + '" aria-pressed="' + (i === sel) + '">' + t + "</button>"; }).join("") + "</div>"; }
+  function faixaH(k, rot, min, max, val, passo) { return '<label class="vt-faixa est-faixa"><span>' + rot + ' <b data-o="' + k + '"></b></span><input type="range" data-r="' + k + '" min="' + min + '" max="' + max + '" step="' + (passo || 1) + '" value="' + val + '"></label>'; }
   function setor(r, i) {
     var a = (i * 22.5 - 10) * RAD, b = (i * 22.5 + 10) * RAD, f = function (x) { return x.toFixed(1); };
     return "M60 60L" + f(60 + r * Math.sin(a)) + " " + f(60 - r * Math.cos(a)) + "A" + f(r) + " " + f(r) + " 0 0 1 " + f(60 + r * Math.sin(b)) + " " + f(60 - r * Math.cos(b)) + "Z";
@@ -357,6 +357,8 @@
     P.classList.add("vt-painel"); M.classList.add("vt-mapa");
     function campo(t, corpo) { return "<fieldset><legend>" + t + "</legend>" + corpo + "</fieldset>"; }
     P.innerHTML =
+      /* o mesmo cabeçalho e o mesmo fim (aviso + fontes) da Viabilidade e do Sol (v2.css, "os três estudos com a mesma montagem") */
+      '<header class="fsec-cab est-cab"><h3>Vento</h3><span class="fonte mono">Pampulha · ' + d.periodo + "</span></header>" +
       campo("Quando", seg("est", ESTS, 0) + '<select class="vt-sel" data-q aria-label="Recorte do dia ou do tempo">' + QUANDO.map(function (q, i) { return '<option value="' + i + '">' + q[0] + "</option>"; }).join("") + "</select>") +
       campo("Seu prédio", faixaH("pisos", "Andares", 1, 20, 6) + faixaH("recuo", "Recuo", 0, 6, 3, 0.5) + faixaH("andar", "Janela no", 0, 5, 1)) +
       campo("De onde vem", '<div class="vt-rosa"><svg viewBox="0 0 120 120" role="img" aria-label="Rosa dos ventos; toque num rumo para ver no modelo"></svg><p data-o="rosa"></p></div>') +
@@ -368,11 +370,15 @@
       "<li><b>NBR 15220-3 (2024)</b>: BH na zona 3B. <i>Fonte secundária.</i></li>" +
       "<li><b>Código de Edificações de BH</b> (Lei 9.725/09, Anexo III pela Lei 11.834/25), multifamiliar: vão de 1/6 do piso em estar e dormitório (1/5 por varanda). <i>Lido no LegisWeb.</i></li>" +
       "<li><b>NBR 15575-4</b>: 7% do piso só onde não há lei local. <i>Fonte secundária.</i></li></ul></details>" +
-      '<details><summary>Método e limites</summary>' + seg("ter", ["Bairro", "Centro denso"], 0) +
+      '<details><summary>Método e limites</summary><p class="vt-ter-tit">Rugosidade do entorno</p>' + seg("ter", ["Bairro", "Centro denso"], 0) +
       "<p>Modelo diagnóstico na linha do QUIC-URB: perfil em lei de potência, zonas de Röckle (1990) atrás de cada prédio, zona frontal de Bagal et al. (2004) e conservação de massa em blocos de cerca de 3 m (Sherman 1978). <b>Não é CFD e não foi comparado com túnel de vento nem medição.</b></p>" +
       "<p>Hipóteses nossas: altura da zona frontal; sem vórtice de telhado, rua ou esquina; sem relevo e árvores; só prédios até " + Math.round(R * 1.25) + " m. O volume no lote é de ensaio, não o permitido pela lei.</p>" +
       "<p>A porcentagem da fachada são as horas com vento a até 60° de frente, descontado quanto os vizinhos reduzem a velocidade do ar a 4 m dela. O ar que volta na recirculação conta como movimento, então perto de um prédio a porcentagem pode ser otimista.</p>" +
-      "<p>" + d.fonte + ". Estação " + d.estacao + ", " + d.periodo + ", " + d.horas.toLocaleString("pt-BR") + " horas (" + pc(d.cobertura) + " do período), UTC-3.</p><p data-o=\"confins\"></p></details>";
+      '<p data-o="confins"></p></details>' +
+      '<p class="est-aviso">Ilustração para estudo preliminar: não é CFD e não foi comparada com túnel de vento nem medição.</p>' +
+      '<details class="fsec-fontes"><summary><span class="fsec-fontes-btn">De onde vêm estes dados?</span></summary><div class="fontes-corpo"><ul>' +
+      "<li><b>Vento</b>: " + d.fonte + ". Estação " + d.estacao + ", " + d.periodo + ", " + d.horas.toLocaleString("pt-BR") + " horas (" + pc(d.cobertura) + " do período), UTC-3.</li>" +
+      "<li><b>Prédios</b>: contornos e alturas aproximados do entorno, os mesmos do estudo de sol.</li></ul></div></details>";
     M.innerHTML = '<canvas tabindex="0" aria-label="Modelo 3D do vento entre os prédios. Arraste para girar."></canvas><div class="vt-rot" data-o="rotulos" aria-hidden="true"></div>' +
       '<p class="vt-selo"><b data-o="leg"></b><span>Simulação simplificada, não é CFD</span><span data-o="prog" role="status"></span></p>' +
       '<div class="vt-bts"><button type="button" data-norte aria-label="Norte para cima" title="Norte para cima"><svg viewBox="-10 -10 20 20" aria-hidden="true"><g data-o="agulha"><path d="M0 -8L4 1H-4Z" fill="#B0402C"/><path d="M0 8L4 1H-4Z" fill="currentColor" opacity=".45"/></g></svg></button><button type="button" data-zoom="1.3" aria-label="Aproximar">+</button><button type="button" data-zoom="0.77" aria-label="Afastar">−</button></div>' +

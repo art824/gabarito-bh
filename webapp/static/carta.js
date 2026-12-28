@@ -154,7 +154,7 @@
     var P = pontos(Q.lote);
     var caixa = document.createElement("fieldset"); caixa.className = "ct";
     caixa.innerHTML = '<legend>Carta solar</legend><select class="ct-ponto" aria-label="De onde olhar o céu">' + P.map(function (p, i) { return '<option value="' + i + '">' + p.nome + "</option>"; }).join("") + "</select>" +
-      '<label class="sol-faixa"><span>Altura do olhar <output></output></span><input type="range" class="ct-z" min="0" max="12" value="0"></label>' +
+      '<label class="sol-faixa est-faixa"><span>Altura do olhar <output></output></span><input type="range" class="ct-z" min="0" max="12" value="0"></label>' +
       '<svg class="ct-svg" viewBox="-168 -168 336 336" role="img" aria-label="Carta solar: caminho do sol no céu ao longo do ano, com os prédios vizinhos como sombra">' + fixo() + '<g class="ct-masc"><path/></g><path class="ct-atras"/>' + curvas() + '<g class="ct-dias"></g><circle class="ct-sol" r="6"/></svg>' +
       '<p class="sol-nota ct-leg">Cor cheia: sol direto no ponto. Tracejado: sol tapado. Azul-acinzentado: os vizinhos no céu. Toque na carta para ampliar.</p>' +
       '<div class="ct-horas" aria-live="polite"></div>' +

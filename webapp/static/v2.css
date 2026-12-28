@@ -138,7 +138,7 @@ html.lado #mapa-lote { --faixa-t: 0px !important; --faixa-b: 0px !important; --b
 @media screen and (min-width: 900px) { html.lado .sol-lado { z-index: auto; animation: none; } html.lado .sol-vistas, html.lado .sol-sobre, html.lado .sol-mapa-bts, html.lado .sol-legenda, html.lado .sol-carregando { z-index: 30 !important; } html.lado .sol-legenda { bottom: 60px; right: 16px; } }
 
 /* ---------- vento ---------- */
-.estudo-painel.so-vento > .sol-painel, .estudo-painel.so-vento > .estudo-ir-baixar { display: none; }
+.estudo-painel.so-vento > .sol-painel { display: none; }
 .estudo-painel:not(.so-vento) > .vento-painel { display: none; }
 .vento-painel { padding: 8px 18px 20px; }
 .vento-lado { position: absolute; inset: 0; z-index: 22; background: var(--papel); display: none; }
@@ -276,7 +276,7 @@ html.lado #mapa-lote > button, html.lado #mapa-lote > a, .no-estudo #mapa-lote >
 /* 28/12: Viabilidade | Sol | Vento. A viabilidade (viabilidade.css, carregado com ela) não usa o mapa 3D: o sol e o vento ficam
    escondidos por baixo, se já tinham sido abertos */
 .estudo-tipos.estudo-tipos-3 { grid-template-columns: repeat(3, 1fr); }
-.estudo-painel.so-viab > :not(.estudo-tipos):not(.viab-painel):not(.viab-falhou), .estudo-painel.so-vento > .estudo-espera { display: none; }
+.estudo-painel.so-viab > :not(.estudo-tipos):not(.viab-painel):not(.viab-falhou):not(.estudo-ir-baixar), .estudo-painel.so-vento > .estudo-espera { display: none; }
 .estudo-painel:not(.so-viab) > .viab-painel, .estudo-painel:not(.so-viab) > .viab-falhou { display: none; }
 .mapa-lote.com-viab .sol-lado, .mapa-lote.com-viab .vento-lado { visibility: hidden; }
 @media (max-width: 560px) { .estudo-tipos.estudo-tipos-3 button { font-size: 15.5px; } }
@@ -286,3 +286,117 @@ html.lado #mapa-lote > button, html.lado #mapa-lote > a, .no-estudo #mapa-lote >
    resize do mapa); o seletor com a mesma margem da ficha (.fsec, 14 px) */
 @media (max-width: 899px) { .no-estudo #mapa-lote.estudo-cresce { transition: opacity .45s ease, height .4s cubic-bezier(.4,0,.2,1); } }
 @media (max-width: 760px) { .estudo-tipos { margin-left: 14px; margin-right: 14px; } }
+
+/* 28/12: os três estudos (Viabilidade, Sol, Vento) com a mesma montagem. Cada um é: cabeçalho (título + fonte), grupos com o
+   mesmo título pequeno e a mesma linha embaixo, controles iguais (faixa com rótulo à esquerda e valor à direita, escolha em
+   botões colados, chave, campo, botão), caixas que abrem iguais, e no fim o aviso e "De onde vêm estes dados?". Os nomes
+   antigos (sol-*, vt-*, viab-*) ficam; .est-faixa e .est-seg marcam o que é igual. Prefixo forte para vencer viabilidade.css
+   e vento.css, que chegam depois. */
+.ficha .aba-estudar .estudo-painel { --est-x: 18px; --est-borda: var(--tinta); display: flex; flex-direction: column; }
+:root[data-tema="escuro"] .ficha .aba-estudar .estudo-painel { --est-borda: var(--borda-controle); }
+@media (max-width: 760px) { .ficha .aba-estudar .estudo-painel { --est-x: 14px; } }
+.ficha .aba-estudar .estudo-painel > * { min-width: 0; }
+
+/* margens: o mesmo recuo dos lados nos três */
+.ficha .aba-estudar .estudo-painel .viab-sec { margin: 12px var(--est-x) 8px; }
+.ficha .aba-estudar .estudo-painel .sol-painel, .ficha .aba-estudar .estudo-painel .vento-painel { padding: 12px var(--est-x) 8px; overflow: visible; }
+.ficha .aba-estudar .estudo-painel .estudo-espera, .ficha .aba-estudar .estudo-painel .viab-espera, .ficha .aba-estudar .estudo-painel .vento-painel:not(.vt-painel) {
+  margin: 0; padding: 22px var(--est-x); font: 400 13.5px/1.45 var(--sans); letter-spacing: 0; text-transform: none; color: var(--tinta-2); }
+.ficha .aba-estudar .estudo-painel .viab-painel > .viab-espera { padding-left: var(--est-x); padding-right: var(--est-x); }
+
+/* cabeçalho: o da Viabilidade vale para os três */
+.ficha .aba-estudar .estudo-painel .fsec-cab h3 { font-size: 20px; white-space: nowrap; }
+.ficha .aba-estudar .estudo-painel .fsec-cab .fonte { text-align: right; }
+.ficha .aba-estudar .estudo-painel .est-cab { margin: 0 0 2px; }
+
+/* grupos */
+.ficha .aba-estudar .estudo-painel fieldset { border: 0; border-bottom: 1px solid var(--linha); margin: 0; padding: 14px 0; min-width: 0; }
+.ficha .aba-estudar .estudo-painel fieldset > legend, .ficha .aba-estudar .estudo-painel .viab-fora-tit {
+  float: left; width: 100%; margin: 0 0 10px; padding: 0; font: 600 11px/1.4 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--grafite); opacity: 1; }
+.ficha .aba-estudar .estudo-painel .viab-fora-tit { float: none; }
+.ficha .aba-estudar .estudo-painel fieldset > legend + * { clear: both; }
+.ficha .aba-estudar .estudo-painel fieldset > legend + :is(.est-faixa, .est-seg, .sol-btn, .vt-sel, .sol-data, select, .exportar-chave) { margin-top: 0; }
+
+/* faixa: rótulo à esquerda, valor à direita, a régua embaixo e a nota menor */
+.ficha .aba-estudar .estudo-painel .est-faixa { display: block; margin: 12px 0 0; font: 500 13px/1.4 var(--sans); color: var(--tinta-2); }
+.ficha .aba-estudar .estudo-painel .est-faixa > span, .ficha .aba-estudar .estudo-painel .est-faixa > label {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin: 0; font: inherit; letter-spacing: 0; text-transform: none; color: inherit; }
+.ficha .aba-estudar .estudo-painel .est-faixa output, .ficha .aba-estudar .estudo-painel .est-faixa b[data-o] {
+  flex: none; font: 700 13px/1.4 var(--sans); letter-spacing: 0; text-transform: none; color: var(--tinta); font-variant-numeric: tabular-nums; text-align: right; }
+.ficha .aba-estudar .estudo-painel .est-faixa small { display: block; margin: 2px 0 0; }
+.ficha .aba-estudar .estudo-painel .est-faixa small, .ficha .aba-estudar .estudo-painel .sol-nota, .ficha .aba-estudar .estudo-painel .vt-painel small,
+.ficha .aba-estudar .estudo-painel .viab-nota { font: 400 12px/1.45 var(--sans); color: var(--grafite); opacity: 1; }
+
+/* a régua: uma só, centrada na linha em Chrome, Safari e Firefox (a bolinha tem a altura da linha somada por igual em cima e embaixo) */
+.ficha .aba-estudar .estudo-painel input[type="range"] {
+  -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 30px; margin: 2px 0 0; padding: 0;
+  background: transparent; border: 0; border-radius: 0; box-shadow: none; accent-color: var(--terra); cursor: pointer; touch-action: pan-y; }
+.ficha .aba-estudar .estudo-painel input[type="range"][hidden] { display: none; }
+.ficha .aba-estudar .estudo-painel input[type="range"]::-webkit-slider-runnable-track { height: 2px; background: var(--tinta); border: 0; border-radius: 0; }
+.ficha .aba-estudar .estudo-painel input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; box-sizing: border-box; width: 18px; height: 18px; margin-top: -8px;
+  border-radius: 50%; background: var(--papel-vivo); border: 2px solid var(--tinta); box-shadow: none; cursor: grab; transition: background-color .15s; }
+.ficha .aba-estudar .estudo-painel input[type="range"]::-moz-range-track { height: 2px; background: var(--tinta); border: 0; border-radius: 0; }
+.ficha .aba-estudar .estudo-painel input[type="range"]::-moz-range-progress { height: 2px; background: var(--tinta); }
+.ficha .aba-estudar .estudo-painel input[type="range"]::-moz-range-thumb {
+  box-sizing: border-box; width: 18px; height: 18px; border-radius: 50%; background: var(--papel-vivo); border: 2px solid var(--tinta); box-shadow: none; cursor: grab; }
+.ficha .aba-estudar .estudo-painel input[type="range"]:active::-webkit-slider-thumb { background: var(--terra); cursor: grabbing; }
+.ficha .aba-estudar .estudo-painel input[type="range"]:active::-moz-range-thumb { background: var(--terra); cursor: grabbing; }
+.ficha .aba-estudar .estudo-painel input[type="range"]:focus { outline: none; }
+.ficha .aba-estudar .estudo-painel input[type="range"]:focus-visible { outline: 2px solid var(--terra); outline-offset: 2px; }
+.ficha .aba-estudar .estudo-painel input[type="range"]:disabled { opacity: .4; cursor: not-allowed; }
+.ficha .aba-estudar .estudo-painel input[type="range"]:disabled::-webkit-slider-thumb { cursor: not-allowed; }
+@media (pointer: coarse) {   /* no dedo, bolinha maior e faixa de toque mais alta; o centro segue a mesma conta: (2 - 24) / 2 */
+  .ficha .aba-estudar .estudo-painel input[type="range"] { height: 36px; }
+  .ficha .aba-estudar .estudo-painel input[type="range"]::-webkit-slider-thumb { width: 24px; height: 24px; margin-top: -11px; }
+  .ficha .aba-estudar .estudo-painel input[type="range"]::-moz-range-thumb { width: 24px; height: 24px; }
+}
+
+/* escolha entre opções: botões colados, o escolhido cheio (o seletor Viabilidade | Sol | Vento, em cima, é o único sublinhado) */
+.ficha .aba-estudar .estudo-painel .est-seg { display: flex; margin: 10px 0 0; padding: 0; }
+.ficha .aba-estudar .estudo-painel .est-seg button {
+  flex: 1 1 0; min-width: 0; min-height: 36px; margin: 0 0 0 -1.5px; padding: 6px 4px; position: relative;
+  border: 1.5px solid var(--est-borda); border-radius: 0; background: transparent; color: var(--tinta-2); box-shadow: none;
+  font: 600 13px/1.2 var(--sans); cursor: pointer; transition: background-color .2s, color .2s; }
+.ficha .aba-estudar .estudo-painel .est-seg button:first-child { margin-left: 0; }
+@media (hover: hover) { .ficha .aba-estudar .estudo-painel .est-seg button:hover { background: var(--terra-fundo); color: var(--tinta); } }
+.ficha .aba-estudar .estudo-painel .est-seg button.on, .ficha .aba-estudar .estudo-painel .est-seg button[aria-pressed="true"] {
+  z-index: 1; background: var(--tinta); border-color: var(--tinta); color: var(--papel); }
+.ficha .aba-estudar .estudo-painel .est-seg button:disabled { opacity: .45; cursor: not-allowed; }
+
+/* chave (liga e desliga), campo (lista e data) e botão */
+.ficha .aba-estudar .estudo-painel .exportar-chave { display: flex; align-items: center; gap: 9px; min-height: 32px; margin: 4px 0 0; padding: 2px 0; font: 500 13px/1.35 var(--sans); color: var(--tinta-2); }
+.ficha .aba-estudar .estudo-painel .exportar-chave input { flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--terra); }
+.ficha .aba-estudar .estudo-painel .vt-sel, .ficha .aba-estudar .estudo-painel .sol-data, .ficha .aba-estudar .estudo-painel .ct select {
+  display: block; width: 100%; box-sizing: border-box; min-height: 36px; margin: 10px 0 0; padding: 6px 8px;
+  font: 500 13px var(--sans); color: var(--tinta); background: var(--papel-vivo); border: 1.5px solid var(--est-borda); border-radius: 0; }
+:root[data-tema="escuro"] .ficha .aba-estudar .estudo-painel :is(.vt-sel, .sol-data, .ct select) { color-scheme: dark; }
+@media (pointer: coarse) { .ficha .aba-estudar .estudo-painel :is(.vt-sel, .ct select) { font-size: 16px; } }
+.ficha .aba-estudar .estudo-painel .sol-btn {
+  display: block; width: 100%; min-height: 40px; margin: 10px 0 0; padding: 8px 12px; border: 1.5px solid var(--est-borda); border-radius: 0;
+  background: transparent; color: var(--tinta); font: 600 13px/1.25 var(--sans); text-align: center; cursor: pointer; transition: background-color .2s, color .2s; }
+@media (hover: hover) { .ficha .aba-estudar .estudo-painel .sol-btn:hover { background: var(--terra-fundo); } }
+.ficha .aba-estudar .estudo-painel .sol-btn + .sol-btn { margin-top: 6px; }
+.ficha .aba-estudar .estudo-painel .sol-btn.sol-forte { background: var(--terra); border-color: var(--terra); color: #fff; }
+:root[data-tema="escuro"] .ficha .aba-estudar .estudo-painel .sol-btn.sol-forte { color: #121212; }
+.ficha .aba-estudar .estudo-painel .sol-btn:disabled { opacity: .45; cursor: not-allowed; }
+/* "Todos os downloads deste lote": no fim de qualquer um dos três */
+.ficha .aba-estudar .estudo-painel .estudo-ir-baixar { order: 10; width: auto; margin: 6px var(--est-x) 18px; }
+.ficha .aba-estudar .estudo-painel .baixar-fixo { order: 11; width: 100%; margin: 8px 0 0; padding: 14px; }
+
+/* caixas que abrem: todas como "Andar a andar" */
+.ficha .aba-estudar .estudo-painel .vt-painel details:not(.fsec-fontes) { margin: 14px 0 0; padding: 0; border: 1.5px solid var(--tinta); background: var(--papel-vivo); font-size: 12.5px; }
+.ficha .aba-estudar .estudo-painel .vt-painel details:not(.fsec-fontes) > summary { padding: 10px 14px; font: 600 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--tinta-2); opacity: 1; }
+.ficha .aba-estudar .estudo-painel .vt-painel details[open]:not(.fsec-fontes) > summary { border-bottom: 1px solid var(--linha); }
+.ficha .aba-estudar .estudo-painel .vt-painel details:not(.fsec-fontes) > :not(summary) { margin: 10px 14px 0; line-height: 1.5; color: var(--tinta-2); }
+.ficha .aba-estudar .estudo-painel .vt-painel details:not(.fsec-fontes) > ul { padding-left: 18px; }
+.ficha .aba-estudar .estudo-painel .vt-painel details:not(.fsec-fontes) > :last-child { margin-bottom: 12px; }
+:root[data-tema="escuro"] .ficha .aba-estudar .estudo-painel .vt-painel details:not(.fsec-fontes) { border-color: var(--borda-suave); }
+
+/* fim: aviso e fontes, nos três */
+.ficha .aba-estudar .estudo-painel .est-aviso, .ficha .aba-estudar .estudo-painel .viab-aviso {
+  margin: 14px 0 0; padding: 9px 12px; border: 1px solid var(--linha); font: 400 12px/1.5 var(--sans); color: var(--tinta-2); opacity: 1; }
+.ficha .aba-estudar .estudo-painel .fsec-fontes { margin: 12px 0 0; }
+.ficha .aba-estudar .estudo-painel .sol-painel > .fsec-fontes, .ficha .aba-estudar .estudo-painel .vt-painel > .fsec-fontes { padding-bottom: 4px; }
+.ficha .aba-estudar .estudo-painel .vt-painel details .vt-ter-tit { font: 600 11px/1.4 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--grafite); }
+.ficha .aba-estudar .estudo-painel .vt-painel details .vt-ter-tit + .est-seg { margin-top: 6px; }

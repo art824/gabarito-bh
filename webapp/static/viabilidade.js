@@ -460,7 +460,7 @@
     h += "</div>";
     var topo = h;
     /* 2. o pé-direito suposto */
-    var pd = '<div class="viab-pd"><label for="viab-pe"><span>Pé-direito suposto, de piso a piso</span><output>' + d1(pe) + ' m</output></label>' +
+    var pd = '<div class="viab-pd est-faixa"><label for="viab-pe"><span>Pé-direito suposto, de piso a piso</span><output>' + d1(pe) + ' m</output></label>' +
       '<input type="range" id="viab-pe" min="2.5" max="6" step="0.1" value="' + pe + '" aria-valuetext="' + d1(pe) + ' m"' + (vol ? "" : " disabled") + '>' +
       '<small>Não é regra da lei: ajuste ao seu projeto. É o mesmo em todos os andares; a altura de cada laje muda os afastamentos.</small></div>';
     /* 3. o desenho */

@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="robots" content="noindex"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Amostra temporária dos controles dos estudos</title>
+<link rel="stylesheet" href="fonts.css"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="abas.css"><link rel="stylesheet" href="estudo3d.css"><link rel="stylesheet" href="v2.css">
+<link rel="stylesheet" href="viabilidade.css"><link rel="stylesheet" href="vento.css">
+<style>
+ body { margin: 0; padding: 12px; } .grade { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
+ .grade > .ficha { width: 420px; max-width: 100%; margin: 0 !important; } .ficha .aba-estudar { display: block; }
+ .topo-amostra { display: flex; gap: 8px; margin-bottom: 10px; }
+</style></head>
+<body>
+<div class="topo-amostra"><button onclick="document.documentElement.setAttribute('data-tema', document.documentElement.getAttribute('data-tema')==='escuro'?'claro':'escuro')">Tema</button><span>Amostra temporária (some antes do fim): os três painéis com o CSS real.</span></div>
+<div class="grade">
+ <article class="ficha" data-aba="estudar"><div class="aba-painel aba-estudar"><div class="estudo-painel so-viab" id="h-viab">
+  <div class="estudo-tipos estudo-tipos-3"><button aria-pressed="true">Viabilidade</button><button aria-pressed="false">Sol</button><button aria-pressed="false">Vento</button></div>
+  <button type="button" class="sol-btn estudo-ir-baixar">Todos os downloads deste lote</button>
+ </div></div></article>
+
+ <article class="ficha" data-aba="estudar"><div class="aba-painel aba-estudar"><div class="estudo-painel" id="h-sol">
+  <div class="estudo-tipos estudo-tipos-3"><button aria-pressed="false">Viabilidade</button><button aria-pressed="true">Sol</button><button aria-pressed="false">Vento</button></div>
+  <div class="sol-painel">
+   <header class="fsec-cab est-cab"><h3>Sol e sombra</h3><span class="fonte mono">sol calculado · prédios de 2015</span></header>
+   <fieldset><legend>Hora</legend><label class="sol-faixa est-faixa"><span>Hora do dia <output>14h05</output></span><input type="range" min="300" max="1140" step="5" value="845"></label><button type="button" class="sol-btn">▶ Passar o dia</button></fieldset>
+   <fieldset><legend>Dia</legend><div class="exportar-seg est-seg sol-datas"><button type="button" class="on">Hoje</button><button type="button">21 jun</button><button type="button">21 mar</button><button type="button">21 dez</button></div>
+   <input type="date" class="sol-data" value="2026-12-28"><label class="exportar-chave"><input type="checkbox" checked><span>Caminho do sol no céu</span></label></fieldset>
+   <fieldset class="ct"><legend>Carta solar</legend><select class="ct-ponto"><option>Centro do lote</option></select><label class="sol-faixa est-faixa"><span>Altura do olhar <output>térreo (1,5 m)</output></span><input type="range" class="ct-z" min="0" max="12" value="0"></label><p class="sol-nota ct-leg">Cor cheia: sol direto no ponto. Tracejado: sol tapado.</p><button type="button" class="sol-btn ct-baixar">Baixar a carta (PNG)</button></fieldset>
+   <fieldset><legend>Prédios ao redor</legend><label class="sol-faixa est-faixa"><span>Opacidade <output>100%</output></span><input type="range" min="0" max="100" step="5" value="100"></label><label class="exportar-chave"><input type="checkbox" checked><span>Sombra dos vizinhos</span></label><label class="exportar-chave"><input type="checkbox" checked><span>Construção que existe no lote</span></label><label class="exportar-chave"><input type="checkbox" checked><span>Relevo do terreno</span></label>
+   <div class="exportar-seg est-seg sol-raio"><button type="button">150 m</button><button type="button" class="on">300 m</button><button type="button">500 m</button></div></fieldset>
+   <fieldset><legend>Altura no lote</legend><button type="button" class="sol-btn">Usar o volume que a lei permite</button><label class="sol-faixa est-faixa"><span>Altura <output>0 m</output></span><input type="range" min="0" max="90" step="3" value="0"></label><p class="sol-nota">Nota de exemplo.</p></fieldset>
+   <fieldset><legend>Baixar imagens</legend><button type="button" class="sol-btn sol-forte">Esta vista (PNG)</button><button type="button" class="sol-btn">Prancha do dia: 9h, 12h, 15h</button></fieldset>
+   <p class="est-aviso">Estudo preliminar de sol e sombra. Não substitui estudo de insolação assinado.</p>
+   <details class="fsec-fontes"><summary><span class="fsec-fontes-btn">De onde vêm estes dados?</span></summary><div class="fontes-corpo"><ul><li><b>Sol</b>: exemplo.</li></ul></div></details>
+  </div>
+  <button type="button" class="sol-btn estudo-ir-baixar">Todos os downloads deste lote</button>
+ </div></div></article>
+
+ <article class="ficha" data-aba="estudar"><div class="aba-painel aba-estudar"><div class="estudo-painel so-vento" id="h-vento">
+  <div class="estudo-tipos estudo-tipos-3"><button aria-pressed="false">Viabilidade</button><button aria-pressed="false">Sol</button><button aria-pressed="true">Vento</button></div>
+  <div class="vento-painel" id="p-vento"></div>
+  <button type="button" class="sol-btn estudo-ir-baixar">Todos os downloads deste lote</button>
+ </div><div id="m-vento" style="position:relative;height:200px"></div></div></article>
+</div>
+<script src="viabilidade.js"></script><script src="vento.js"></script>
+<script>
+ window.GabaritoViab.montar(document.getElementById("h-viab"), { lat: -19.855009, lon: -43.965626, estudo: { tetos: {}, iptu_area: null } });
+ fetch("vento_bh.json").then(function (r) { return r.json(); }).then(function (d) {
+   try { window.GabaritoVento.montar({ painel: document.getElementById("p-vento"), mapa: document.getElementById("m-vento") }, { dados: d, lote: [[0,0],[20,0],[20,40],[0,40]], predios: [{ anel: [[30,0],[45,0],[45,20],[30,20]], h: 20 }] }); }
+   catch (e) { document.getElementById("p-vento").insertAdjacentHTML("afterbegin", "<p>erro: " + e.message + "</p>"); }
+ });
+</script>
+</body></html>

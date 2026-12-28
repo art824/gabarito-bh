@@ -48,6 +48,11 @@
         b.addEventListener(ev, function () { if (window.gabCarregarSol && window.GabaritoCena) window.gabCarregarSol().catch(function () {}); });
       });
     });
+    /* o mesmo fim nos três estudos (antes só o Sol tinha): v2.css o põe por último (order), venha o estudo antes ou depois */
+    var fim = document.createElement("button");
+    fim.type = "button"; fim.className = "sol-btn estudo-ir-baixar"; fim.textContent = "Todos os downloads deste lote";
+    fim.addEventListener("click", function () { var b = ficha.querySelector('.abas [data-aba="levar"]'); b.click(); try { b.focus({ preventScroll: true }); } catch (e) {} });   // o botão some com a aba: o foco vai para a aba nova
+    host.appendChild(fim);
     escolher(escolhido);
     if (window.GabaritoCena) document.dispatchEvent(new CustomEvent("gab:estudo-cena"));   // o vento acende se o 3D já chegou
   }
@@ -151,16 +156,12 @@
       };
       ctx.envelope = window.GabaritoEnvelope;
       window.GabaritoSol.abrir(ctx);
-      var fim = document.createElement("button");
-      fim.type = "button"; fim.className = "sol-btn estudo-ir-baixar"; fim.textContent = "Todos os downloads deste lote";
-      fim.addEventListener("click", function () { var b = ficha.querySelector('.abas [data-aba="levar"]'); b.click(); try { b.focus({ preventScroll: true }); } catch (e) {} });   // o botão some com a aba: o foco vai para a aba nova
-      host.appendChild(fim);
     }
     if (window.GabaritoSol && window.GabaritoSol.abrir) return abrir();
     /* a falha só apaga o que é do sol: o seletor e a viabilidade ficam */
     var falhou = function () {
       solFeito = false; if (solCaixa && solCaixa.parentNode) solCaixa.remove();
-      [].forEach.call(host.querySelectorAll(":scope > :not(.estudo-tipos):not(.viab-painel):not(.viab-falhou):not(.vento-painel)"), function (n) { n.remove(); });
+      [].forEach.call(host.querySelectorAll(":scope > :not(.estudo-tipos):not(.viab-painel):not(.viab-falhou):not(.vento-painel):not(.estudo-ir-baixar)"), function (n) { n.remove(); });
       var p = document.createElement("p"); p.className = "estudo-espera"; p.textContent = "Não consegui carregar o estudo. Toque em Sol de novo."; host.appendChild(p);
     };
     if (window.gabCarregarSol) return void window.gabCarregarSol().then(abrir).catch(falhou);   // o mesmo carregamento do palco (passar o mouse na aba já começa): sol.js roda uma vez só
@@ -626,6 +627,7 @@ document.addEventListener("gabarito-cena", function () {
     [".aba-mercado .mkf section:nth-of-type(1) h3", ITBI],
     [".aba-mercado .mkf section:nth-of-type(n+2):nth-of-type(-n+4) h3", ITBI + " Apartamento e casa usam a área construída do cadastro."],
     [".aba-mercado .mkf section:nth-of-type(5) h3", "Projetos aprovados (até novembro/2026) e habite-se (até outubro/2026), Dados Abertos da Prefeitura (CC BY), somados por bairro pelo Gabarito. Aprovado não quer dizer construído."],
+    [".aba-estudar .sol-painel .est-cab h3", "Conta do Gabarito: posição do sol calculada para Belo Horizonte na data e na hora escolhidas, e as sombras dos prédios e do terreno. Árvores, telhados, muros e obras depois de 2015 não entram. Não é laudo de insolação."],
     [".aba-estudar .sol-painel legend", function (t) {
       if (/Carta/.test(t)) return "Projeção estereográfica calculada pelo Gabarito para a latitude deste lote, em hora solar. A sombra vem dos contornos e alturas aproximados dos vizinhos (ver Prédios ao redor); relevo, árvores e o seu próprio prédio além da fachada escolhida não entram. A fachada é suposta na divisa, sem recuo. Não é laudo de insolação.";
       if (/Prédios/.test(t)) return PREDIOS + " Terreno: curvas de nível da Prefeitura.";
