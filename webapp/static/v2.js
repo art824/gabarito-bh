@@ -33,86 +33,33 @@
   var semCena = 0, solCaixa = null, solFeito = false, trocando = false, fazendo = false, estudoAntes = null;
   function deLado(a) { return largo.matches && (a === "estudar" || a === "levar"); }
   function aba() { return ficha.getAttribute("data-aba") || "lei"; }
+  /* Estudos tem dois estudos: Viabilidade (padrão; números, sem 3D: viab.js) e Sol (3D). A última escolha fica guardada. */
+  var painelEst = ficha.querySelector(":scope > .aba-estudar");
+  function tipo() { return painelEst && painelEst.getAttribute("data-estudo") === "sol" ? "sol" : "viab"; }
+  function escolherEstudo(t, gesto) {
+    if (!painelEst) return;
+    var antes = tipo();
+    if (gesto && antes === "sol" && t !== "sol" && html.classList.contains("lado")) fantasma(copiarSol, "none", 420, 39);   // o sol se desfaz por cima do mapa
+    painelEst.setAttribute("data-estudo", t);
+    painelEst.querySelectorAll("[data-estudo-tipo]").forEach(function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-estudo-tipo") === t ? "true" : "false"); });
+    html.classList.toggle("estudo-viab", t !== "sol");
+    if (gesto) try { if (t === "sol") localStorage.setItem("gab-estudo", "sol"); else localStorage.removeItem("gab-estudo"); } catch (e) {}
+    /* no celular o mapa muda de altura (o sol precisa de mais tela): o desenho se remede no fim da passagem */
+    if (antes !== t && (t === "sol" || !largo.matches)) setTimeout(function () { window.dispatchEvent(new Event("resize")); }, largo.matches ? 60 : 560);
+    if (t === "sol" && !trocando) montarSol();
+  }
+  if (painelEst) {
+    painelEst.querySelectorAll("[data-estudo-tipo]").forEach(function (b) {
+      b.addEventListener("click", function (e) { escolherEstudo(b.getAttribute("data-estudo-tipo"), e.isTrusted); });
+    });
+    var guardado = null;
+    try { guardado = localStorage.getItem("gab-estudo"); } catch (e) {}
+    escolherEstudo(guardado === "sol" ? "sol" : "viab", false);
+  }
 
-  /* 28/12: Estudos abre na Viabilidade (m² e andares), que não depende de WebGL; o sol (e o vento, que usa a cena dele) só se
-     monta quando é escolhido. O seletor nasce na hora, sem esperar o 3D. */
-  var escolhido = "viab", viabFeito = false, painelEst = ficha.querySelector(":scope > .aba-estudar");
-  function hostEst() { return ficha.querySelector(":scope > .aba-estudar .estudo-painel"); }
-  function tipos(host) {
-    if (host.querySelector(":scope > .estudo-tipos")) return;
-    host.innerHTML = '<div class="estudo-tipos estudo-tipos-3" role="group" aria-label="Qual estudo"><button type="button" data-estudo="viab" aria-pressed="true">Viabilidade</button><button type="button" data-estudo="sol" aria-pressed="false">Sol</button><button type="button" data-estudo="vento" aria-pressed="false" disabled>Vento <small>em breve</small></button></div><p class="estudo-espera">Preparando o estudo de sol…</p>';
-    [].forEach.call(host.querySelectorAll(".estudo-tipos [data-estudo]"), function (b) {
-      b.addEventListener("click", function () { escolher(b.getAttribute("data-estudo")); });
-      /* o código do sol (~120 KB) vem quando o mouse chega no Sol ou no Vento, não ao abrir a aba */
-      if (b.getAttribute("data-estudo") !== "viab") ["pointerenter", "focus"].forEach(function (ev) {
-        b.addEventListener(ev, function () { if (window.gabCarregarSol && window.GabaritoCena) window.gabCarregarSol().catch(function () {}); });
-      });
-    });
-    escolher(escolhido);
-    if (window.GabaritoCena) document.dispatchEvent(new CustomEvent("gab:estudo-cena"));   // o vento acende se o 3D já chegou
-  }
-  function escolher(t) {
-    var host = hostEst();
-    escolhido = t;
-    if (!host || !host.querySelector(":scope > .estudo-tipos")) return;
-    [].forEach.call(host.querySelectorAll(".estudo-tipos [data-estudo]"), function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-estudo") === t ? "true" : "false"); });
-    host.classList.toggle("so-viab", t === "viab"); host.classList.toggle("so-vento", t === "vento");
-    mapa.classList.toggle("com-viab", t === "viab"); mapa.classList.toggle("com-vento", t === "vento");
-    if (t === "viab") montarViab(host);
-    else if (!trocando) montarSol();   // o vento precisa da cena do sol (prédios e lote): ela se monta por baixo, escondida
-    document.dispatchEvent(new CustomEvent("gab:estudo", { detail: t }));
-    window.dispatchEvent(new Event("resize"));   // no celular o mapa muda de altura com o estudo (v2.css)
-  }
-  window.gabEscolherEstudo = function (t) { var h = hostEst(); if (h && h.querySelector(":scope > .estudo-tipos")) escolher(t); else escolhido = t; };
-  /* "Viabilidade, na aba Estudos" (Potencial construtivo, na aba A lei) */
-  ficha.addEventListener("click", function (e) {
-    var b = e.target.closest("[data-ir-viab]"), a = ficha.querySelector('.abas [data-aba="estudar"]');
-    if (!b || !a) return;
-    window.gabEscolherEstudo("viab");
-    a.click(); try { a.focus({ preventScroll: true }); } catch (x) {}
-  });
-  /* viabilidade.js e o CSS dele vêm só quando a aba é tocada (ou o mouse passa nela); o pedido ao servidor sai no toque */
-  var viabCarga = null;
-  function carregarViab() {
-    if (window.GabaritoViab && window.GabaritoViab.montar) return Promise.resolve();
-    if (viabCarga || !painelEst) return viabCarga || Promise.reject(new Error("sem painel"));
-    var css = painelEst.getAttribute("data-viab-css");
-    if (css && !document.querySelector('link[data-viab]')) { var l = document.createElement("link"); l.rel = "stylesheet"; l.href = css; l.setAttribute("data-viab", ""); document.head.appendChild(l); }
-    viabCarga = new Promise(function (ok, erro) {
-      var s = document.createElement("script"); s.src = painelEst.getAttribute("data-viab-js");
-      s.onload = ok; s.onerror = function () { s.remove(); viabCarga = null; erro(new Error("viabilidade.js")); };
-      document.head.appendChild(s);
-    });
-    return viabCarga;
-  }
-  function adiantarViab(buscar) {
-    carregarViab().then(function () { if (buscar) window.GabaritoViab.buscar(+mapa.getAttribute("data-lat"), +mapa.getAttribute("data-lon")).catch(function () {}); }).catch(function () {});
-  }
-  var abaEstBotao = ficha.querySelector('.abas [data-aba="estudar"]');
-  if (abaEstBotao && painelEst) {
-    ["pointerenter", "focus"].forEach(function (ev) { abaEstBotao.addEventListener(ev, function () { adiantarViab(false); }); });
-    ["pointerdown", "click"].forEach(function (ev) { abaEstBotao.addEventListener(ev, function () { adiantarViab(true); }); });
-  }
-  function montarViab(host) {
-    if (viabFeito) return;
-    viabFeito = true;
-    var dados = {};
-    try { dados = JSON.parse(document.getElementById("dados-viab").textContent) || {}; } catch (e) {}
-    carregarViab().then(function () {
-      window.GabaritoViab.montar(host, { lat: +mapa.getAttribute("data-lat"), lon: +mapa.getAttribute("data-lon"), estudo: dados });
-    }).catch(function () {
-      viabFeito = false;
-      var p = document.createElement("p"); p.className = "viab-espera viab-falhou"; p.textContent = "Não consegui carregar o estudo de viabilidade. Toque em Viabilidade de novo.";
-      var velho = host.querySelector(":scope > .viab-falhou"); if (velho) velho.remove();
-      host.appendChild(p);
-    });
-  }
   function montarSol() {
-    if (aba() !== "estudar") return;
-    var host0 = hostEst();
-    if (host0) tipos(host0);
-    if (solFeito || escolhido === "viab") return;
-    var c = window.GabaritoCena, host = host0;
+    if (solFeito || aba() !== "estudar" || tipo() !== "sol") return;
+    var c = window.GabaritoCena, host = ficha.querySelector(":scope > .aba-estudar .estudo-painel");
     if (!c && mapa.classList.contains("mapa-falhou")) { var e0 = ficha.querySelector(":scope > .aba-estudar .estudo-espera"); if (e0) e0.textContent = "O estudo de sol precisa do mapa em 3D, que não carregou neste aparelho."; }
     if (!c && !semCena) semCena = setTimeout(function () {   // sem WebGL o 3D nunca chega: diz isso em vez de "Preparando…" para sempre
       if (window.GabaritoCena && !mapa.classList.contains("mapa-falhou")) return;
@@ -121,7 +68,7 @@
     }, 20000);
     if (!c || !host) return;
     solFeito = true;
-    var espera = host.querySelector(":scope > .estudo-espera"); if (espera) espera.remove();
+    host.textContent = "";   // o seletor de estudos mora na página, acima deste painel
     solCaixa = document.createElement("div"); solCaixa.className = "sol-lado"; mapa.appendChild(solCaixa);
     if (!document.querySelector('link[data-v2-sol]')) { /* estilos do estudo já estão em style.css */ }
     function abrir() {
@@ -141,16 +88,11 @@
       host.appendChild(fim);
     }
     if (window.GabaritoSol && window.GabaritoSol.abrir) return abrir();
-    /* a falha só apaga o que é do sol: o seletor e a viabilidade ficam */
-    var falhou = function () {
-      solFeito = false; if (solCaixa && solCaixa.parentNode) solCaixa.remove();
-      [].forEach.call(host.querySelectorAll(":scope > :not(.estudo-tipos):not(.viab-painel)"), function (n) { n.remove(); });
-      var p = document.createElement("p"); p.className = "estudo-espera"; p.textContent = "Não consegui carregar o estudo. Toque em Sol de novo."; host.appendChild(p);
-    };
+    var falhou = function () { solFeito = false; host.textContent = "Não consegui carregar o estudo. Toque em Estudos de novo."; };
     if (window.gabCarregarSol) return void window.gabCarregarSol().then(abrir).catch(falhou);   // o mesmo carregamento do palco (passar o mouse na aba já começa): sol.js roda uma vez só
     var s = document.createElement("script");
     s.src = (document.querySelector("[data-sol-js]") || { getAttribute: function () { return "/static/sol.js"; } }).getAttribute("data-sol-js");
-    s.onload = abrir; s.onerror = falhou;
+    s.onload = abrir; s.onerror = function () { solFeito = false; host.textContent = "Não consegui carregar o estudo. Toque em Estudos de novo."; };
     document.head.appendChild(s);
   }
 
@@ -210,7 +152,7 @@
   /* o desenho do sol guarda o quadro (preserveDrawingBuffer): a cópia dele se desfaz por cima do mapa que já voa */
   function copiarSol(g) {
     var t = mapa.querySelector(".sol-lado .sol-tela");
-    if (!t || !html.classList.contains("no-estudo") || mapa.classList.contains("com-viab") || mapa.classList.contains("com-vento")) return;   // o sol estava escondido: nada a desfazer
+    if (!t || !html.classList.contains("no-estudo")) return;
     var r = t.getBoundingClientRect();
     if (!r.width || !r.height || !t.width) return;
     var c = document.createElement("canvas");
@@ -437,7 +379,7 @@
     b.addEventListener("click", function () {
       var tipo = b.getAttribute("data-sombra");
       var abaEst = ficha.querySelector('.abas [data-aba="estudar"]'); abaEst.click(); try { abaEst.focus({ preventScroll: true }); } catch (e) {}
-      if (window.gabEscolherEstudo) window.gabEscolherEstudo("sol");   // o arquivo sai do estudo de sol (Estudos abre na Viabilidade)
+      var sol = ficha.querySelector('.estudo-tipos [data-estudo-tipo="sol"]'); if (sol && sol.getAttribute("aria-pressed") !== "true") sol.click();
       var nomes = { "1": "esta vista (PNG)", dia: "o dia: 9h, 12h e 15h", ano: "o ano: jun, mar, dez", video: "o vídeo do dia" };
       var tentativas = 0, t = setInterval(function () {
         var alvo = ficha.querySelector(tipo === "video" ? ".aba-estudar [data-video]" : '.aba-estudar [data-baixar="' + tipo + '"]');
@@ -553,30 +495,25 @@ document.addEventListener("gabarito-cena", function () {
   if (!ficha || !mapa) return;
   var aqui = document.currentScript.src, caixa = null, painel = null, estudo = null, carregando = false;
   function arq(n) { return aqui.replace(/v2\.js.*$/, n); }
-  function hostEst() { return ficha.querySelector(":scope > .aba-estudar .estudo-painel"); }
-  /* o vento usa o lote e os prédios da cena 3D: acende quando ela existe (antes acendia quando o sol, que abria sozinho, ficava pronto) */
   function ligar() {
-    var host = hostEst(), b = host && host.querySelector('.estudo-tipos [data-estudo="vento"]');
-    if (!b || !b.disabled || !(window.GabaritoCena || window.GabaritoBlocos)) return;
-    b.disabled = false; b.textContent = "Vento";
+    var host = ficha.querySelector(":scope > .aba-estudar .estudo-painel"), tipos = host && host.querySelector(".estudo-tipos");
+    if (!tipos || !window.GabaritoBlocos) return;
+    var b = tipos.querySelectorAll("button");
+    if (!b[1].disabled) return;
+    b[1].disabled = false; b[1].textContent = "Vento";
+    function escolher(vento) {
+      b[0].setAttribute("aria-pressed", !vento); b[1].setAttribute("aria-pressed", vento);
+      host.classList.toggle("so-vento", vento); mapa.classList.toggle("com-vento", vento);
+      if (vento) montar(host);
+      else window.dispatchEvent(new Event("resize"));
+    }
+    b[0].addEventListener("click", function () { escolher(false); });
+    b[1].addEventListener("click", function () { escolher(true); try { if (window.gtag) window.gtag("event", "vento_aberto"); } catch (e) {} });
   }
-  document.addEventListener("gab:estudo", function (e) {
-    if (e.detail !== "vento") return;
-    var host = hostEst();
-    if (!host) return;
-    try { if (window.gtag) window.gtag("event", "vento_aberto"); } catch (x) {}
-    montar(host);
-  });
   function montar(host) {
     if (estudo || carregando) return;
-    if (!window.GabaritoBlocos) {   // a cena do sol ainda se monta (escondida): o vento entra quando ela avisar
-      if (!painel) { painel = document.createElement("div"); painel.className = "vento-painel"; host.appendChild(painel); }
-      painel.textContent = "Montando o lote em 3D…";
-      return;
-    }
     carregando = true;
-    if (!painel) { painel = document.createElement("div"); painel.className = "vento-painel"; host.appendChild(painel); }
-    painel.textContent = "Lendo os dados de vento…";
+    painel = document.createElement("div"); painel.className = "vento-painel"; painel.textContent = "Lendo os dados de vento…"; host.appendChild(painel);
     caixa = document.createElement("div"); caixa.className = "vento-lado"; mapa.appendChild(caixa);
     var l = document.createElement("link"); l.rel = "stylesheet"; l.href = arq("vento.css"); document.head.appendChild(l);
     var s = document.createElement("script"); s.src = arq("vento.js");
@@ -586,15 +523,9 @@ document.addEventListener("gabarito-cena", function () {
       painel.textContent = "";
       var q = window.GabaritoBlocos;
       estudo = window.GabaritoVento.montar({ painel: painel, mapa: caixa }, { dados: r[0], lote: q.lote, predios: q.predios });
-    }).catch(function () { painel.textContent = "Não consegui carregar o estudo de vento."; caixa.remove(); carregando = false; });
+    }).catch(function () { painel.textContent = "Não consegui carregar o estudo de vento."; painel.remove(); caixa.remove(); carregando = false; });
   }
-  document.addEventListener("gab:blocos", function () {
-    ligar();
-    var host = hostEst(), b = host && host.querySelector('.estudo-tipos [data-estudo="vento"]');
-    if (b && b.getAttribute("aria-pressed") === "true") montar(host);   // escolheram o vento antes de a cena ficar pronta
-  });
-  document.addEventListener("gabarito-cena", ligar);
-  document.addEventListener("gab:estudo-cena", ligar);
+  document.addEventListener("gab:blocos", ligar);
 })();
 
 /* Transparência: um "i" ao lado de cada título das abas novas, dizendo de onde veio e o que não diz. */
@@ -619,7 +550,6 @@ document.addEventListener("gabarito-cena", function () {
       return "Posição do sol calculada para Belo Horizonte na data e hora escolhidas.";
     }],
     [".aba-estudar .vt-painel h3, .aba-estudar .vt-painel h4, .aba-estudar .vt-painel legend", VENTO],
-    [".aba-estudar .viab-sec h3", "Conta do Gabarito com os parâmetros da Lei 11.181/19 (Anexo XII: afastamentos nas tabelas 3 e 4, CA e quota na 10, TO e TP na 11) sobre o contorno do lote no Cadastro Técnico, e os tetos de altura desta ficha. O pé-direito é suposição sua. Estimativa preliminar: não substitui responsável técnico nem a consulta oficial à Prefeitura."],
     ['[data-painel="dxf"] h3', CTM + " Envelope, projeção e faixa permeável são contas do Gabarito. Construções: foto aérea de 2015 da Prefeitura."],
     ['[data-painel="entorno"] h3', PREDIOS + " Terreno: curvas de nível da Prefeitura. Ruas: OpenStreetMap."],
     ['[data-painel="sol"] h3', "Imagens do estudo de sol: modelo do Gabarito com prédios e terreno (ver o estudo). Não substituem estudo assinado."]

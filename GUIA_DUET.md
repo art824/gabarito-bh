@@ -26,7 +26,6 @@ O script instala as dependências, baixa `dados_producao.zip` (148 MB, release `
     python tests/test_regras_e_endereco.py
     python tests/test_busca_rotas.py
     python tests/frente_estimada.py
-    python tests/test_viabilidade.py         # estudo de viabilidade (aba Estudos): conta, rota e o JS igual ao Python
     python -m compileall -q engine webapp scripts tests
 
 ## Rodar o site
