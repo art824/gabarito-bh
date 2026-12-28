@@ -1036,7 +1036,7 @@
       if (v.giro !== null) j.bearing = v.giro0 + v.giro * s;
       map.jumpTo(j);
       /* termina quando a câmera E a caixa chegaram */
-      if (f >= 1 && voo === v && !map.getContainer().classList.contains("palco-anima")) { voo = null; soltarTela(); margem = null; sobrepor(); if (dentroDoMapa && map.getMinZoom() < 13.5) try { map.setMinZoom(Math.min(13.5, map.getZoom())); } catch (e) {} }
+      if (f >= 1 && voo === v && !map.getContainer().classList.contains("palco-anima")) { voo = null; soltarTela(); margem = null; sobrepor(); limite(); }
       else try { map.redraw(); } catch (e) {}
       return !!voo;
     }
@@ -1547,6 +1547,8 @@
       return { ano: est.ano, mes: est.mes, dia: est.dia, min: est.min, anel: temVolume() ? (lei.mancha || lei.anel) : null, h: alturaVolume() };
     };
 
+    /* o limite de zoom do estudo (13,5) volta assim que a câmera não está mais longe: entrar vindo do Mercado o baixa por um momento */
+    function limite() { if (dentroDoMapa && map.getMinZoom() < 13.5) try { map.setMinZoom(Math.min(13.5, map.getZoom())); } catch (e) {} }
     var api = {
       pronto: pronto,
       /* a câmera do mapa sai de onde está e vai até o enquadramento; a camada entra junto. alto = altura final da caixa */
@@ -1560,7 +1562,7 @@
         ajustarMapa(); para("k", 1, ms); mover(ms, alto); pedir();
       },
       /* para um movimento em andamento onde ele está: quem for mandar na câmera agora (o Mercado, a "A lei") não é atropelado */
-      largar: function () { if (morto) return; voo = null; soltarTela(); margem = null; },
+      largar: function () { if (morto) return; voo = null; soltarTela(); margem = null; limite(); },
       /* volta para a pose dada (a da "A lei"), sem mexer no rumo: a câmera só se afasta e deita de novo */
       sair: function (pose, ms) {
         if (morto) return;
@@ -1589,7 +1591,7 @@
       forma: function (f) { f = f === "quadrado" ? "quadrado" : "circulo"; if (f === est.forma) return; est.forma = f; if (est.modo === "entorno") { trocar(); mover(700); } pedir(); },
       pausar: function () { est.pausado = true; parar(); },
       retomar: function () { if (morto) return; est.pausado = false; pedir(); },
-      redimensionar: function (alto, ms) { if (morto || !dentroDoMapa) return; if (alto) altoMapa = alto; mover(ms === undefined ? 300 : ms); pedir(); },
+      redimensionar: function (alto, ms) { if (morto || !dentroDoMapa) return; limite(); if (alto) altoMapa = alto; mover(ms === undefined ? 300 : ms); pedir(); },
       destruir: function () {
         if (morto) return;
         devolver(); voo = null; soltarTela(); morto = true; clearTimeout(lei.timer); clearTimeout(sumirDica); if (fila) cancelAnimationFrame(fila);

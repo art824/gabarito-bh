@@ -463,7 +463,7 @@
   document.addEventListener("gab:mercado", function (e) {
     var d = e.detail;
     if (d.tipo === "sair") {
-      aberto = false; vezCamera++;
+      aberto = false; vezCamera++; clearTimeout(relogioRedim);   // um resize de pouco antes não reenquadra o Mercado na aba nova
       if (sobre) sobre.classList.remove("visivel");
       mapaEl.classList.remove("com-mercado");
       deixarMapa(d);
@@ -473,7 +473,7 @@
     /* celular: a barra de endereço que aparece e some dispara resize sem mudar nada aqui; refazer a câmera puxava o mapa de volta */
     if (d.tipo === "redimensionar" && d.alto === altoMapa && window.innerWidth === larguraVista) return;
     altoMapa = d.alto; larguraVista = window.innerWidth;
-    if (d.tipo === "redimensionar") { clearTimeout(relogioRedim); relogioRedim = setTimeout(function () { enquadrar(300); pintar(false); }, 320); return; }   // vários resize seguidos: uma conta só
+    if (d.tipo === "redimensionar") { clearTimeout(relogioRedim); relogioRedim = setTimeout(function () { if (!aberto) return; enquadrar(300); pintar(false); }, 320); return; }   // vários resize seguidos: uma conta só
     aberto = true; vezCamera++;
     montarSobre(d.palco);
     mapaEl.classList.add("com-mercado");

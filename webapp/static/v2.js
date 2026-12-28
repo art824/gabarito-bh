@@ -37,6 +37,7 @@
   function montarSol() {
     if (solFeito || aba() !== "estudar") return;
     var c = window.GabaritoCena, host = ficha.querySelector(":scope > .aba-estudar .estudo-painel");
+    if (!c && mapa.classList.contains("mapa-falhou")) { var e0 = ficha.querySelector(":scope > .aba-estudar .estudo-espera"); if (e0) e0.textContent = "O estudo de sol precisa do mapa em 3D, que não carregou neste aparelho."; }
     if (!c && !semCena) semCena = setTimeout(function () {   // sem WebGL o 3D nunca chega: diz isso em vez de "Preparando…" para sempre
       if (window.GabaritoCena && !mapa.classList.contains("mapa-falhou")) return;
       var e = ficha.querySelector(":scope > .aba-estudar .estudo-espera");
@@ -65,7 +66,7 @@
     }
     if (window.GabaritoSol && window.GabaritoSol.abrir) return abrir();
     var falhou = function () { solFeito = false; host.textContent = "Não consegui carregar o estudo. Toque em Estudos de novo."; };
-    if (window.gabCarregarSol) return void window.gabCarregarSol().then(abrir, falhou);   // o mesmo carregamento do palco (passar o mouse na aba já começa): sol.js roda uma vez só
+    if (window.gabCarregarSol) return void window.gabCarregarSol().then(abrir).catch(falhou);   // o mesmo carregamento do palco (passar o mouse na aba já começa): sol.js roda uma vez só
     var s = document.createElement("script");
     s.src = (document.querySelector("[data-sol-js]") || { getAttribute: function () { return "/static/sol.js"; } }).getAttribute("data-sol-js");
     s.onload = abrir; s.onerror = function () { solFeito = false; host.textContent = "Não consegui carregar o estudo. Toque em Estudos de novo."; };
@@ -189,6 +190,8 @@
     }
     acabarVoo = acabar;
     setTimeout(acabar, VOO + 40);
+    var vezVoo = contaTroca;   // a rede de segurança conta a partir do voo (a volta espera 230 ms antes, e um aparelho lento mais)
+    setTimeout(function () { if (trocando && contaTroca === vezVoo) soltarTroca(); }, VOO + 2000);
   }
   /* depois do voo a tela do mapa tem de ter o tamanho da caixa (o último quadro do voo pode ter ficado para trás) */
   function conferirTela() {
@@ -246,7 +249,7 @@
   }
   /* rede de segurança: se algo falhar no meio, a troca não fica presa (as abas voltariam a funcionar só recarregando) */
   function soltarTroca() {
-    trocando = false; window.gabTrocando = false; fazendo = false; window.gabVoo = null; pendente = null;
+    trocando = false; window.gabTrocando = false; fazendo = false; window.gabVoo = null; window.gabAltoDe = 0; pendente = null;
     var a = acabarVoo; acabarVoo = null;
     if (a) try { a(true); } catch (e) {}   // devolve os estilos que o voo pôs na caixa
     if (saiAtual) try { saiAtual.cancel(); } catch (e) {}   // a ficha que saía não fica invisível
