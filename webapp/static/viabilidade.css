@@ -19,6 +19,7 @@
 .viab-painel .viab-sem b { color: var(--tinta); }
 .viab-painel .viab-limita { margin: 9px 0 0; font-size: 13px; line-height: 1.5; color: var(--tinta-2); }
 .viab-painel .viab-limita b { color: var(--tinta); }
+.viab-painel .viab-regra { padding-top: 8px; border-top: 1px dashed var(--linha); }
 .viab-painel .viab-alerta { margin: 9px 0 0; padding: 7px 10px; border-left: 3px solid var(--terra); background: var(--terra-fundo); font-size: 12.5px; line-height: 1.45; color: var(--terra); }
 
 /* atenção neste lote: logo abaixo da resposta, no aviso da casa (.cel-aviso) */
@@ -93,7 +94,7 @@
 .viab-painel .cel-meia { grid-column: span 3; }
 .viab-painel .celulas > .cel-meia:last-child:nth-child(odd) { grid-column: 1 / -1; }   /* sem meia célula vazia no fim */
 @media (max-width: 760px) {
-  .ficha .viab-sec { margin: 12px 4px 20px; }
+  .ficha .viab-sec { margin: 12px 14px 20px; animation: aba-surge .3s ease .15s backwards; }   /* a margem da ficha (.fsec) e o fade das abas */
   .viab-painel .cel-meia { grid-column: span 1; }
   .viab-painel .celulas > .cel-meia:last-child:nth-child(odd) { grid-column: 1 / -1; }
 }

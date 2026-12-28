@@ -192,7 +192,7 @@ def _ponto_em_bh(lat, lon) -> bool:
 # memória é o acúmulo de fichas calculadas, não a simultaneidade (ver CLAUDE.md).
 _TETO_POR_MIN = {"/consulta": 60, "/consulta/estudo": 300, "/consulta/dxf": 30,
                  "/consulta/mapa": 120,
-                 "/consulta/viabilidade": 30,   # um pedido por ficha aberta em Estudos (o pé-direito é conta do navegador)
+                 "/consulta/viabilidade": 60,   # um pedido por ficha aberta em Estudos (o pé-direito é conta do navegador); igual à ficha
                  "/busca/indice.bin": 10}   # 5,8 MB por pedido: banda do Render
 
 
@@ -620,19 +620,24 @@ def _montar_potencial(res: dict) -> dict | None:
     coeficientes. Calculado no servidor (sem JS) — funciona igual no PDF."""
     if not res.get("zoneamento"):
         return None
-    ficha = res.get("ficha", {})
-    ca = ficha.get("coef_aproveitamento") or {}
-    ca_bas = _num(ca.get("ca_bas"))
-    if ca_bas is None or ca_bas <= 0:
-        return None
-    ca_max = _num(ca.get("ca_max"))
-    quota = _num(ca.get("qt_m2_un"))
-    quota_sem_limite = ca.get("qt_m2_un") == "sem_limite"
-
     lote_real = res.get("lote_real")
     area = None
     if lote_real:
         area = lote_real.get("area_m2")
+    # o mesmo teto de CA e as mesmas unidades da Viabilidade (aba Estudos): CAcent em centralidade, Agee até 720 m²
+    # sem superação, exceções de ADE (Buritis sem CAmax, QT = área do terreno), quota do OM-4 pela área, PVP, PA-1
+    p = parametros_ca(res, _valor(area))
+    ca_bas = p["ca_bas"]
+    if ca_bas is None or ca_bas <= 0:
+        return None
+    ca_max = p["ca_teto"]
+    quota = p["quota"]
+    quota_sem_limite = p["quota_sem_limite"]
+    area_max = p["pvp"]["area_max"] if isinstance(p["pvp"], dict) else None
+    notas = [a for a in p["avisos_ca"] if a.startswith(("PA-1", "Agee", "Ageuc", "ADE ", "Centralidade local"))]
+    if area_max:
+        notas.insert(0, "Projeto Viário Prioritário: só o CA básico, com área total edificada até 1.000 m² e altura até 8,0 m "
+                        "(Anexo XII, t.10, linha PVP).")
 
     # alturas do gráfico: a maior barra ocupa ALTURA_MAX; a outra é
     # proporcional ao coeficiente (mostra "quantas vezes maior")
@@ -641,17 +646,22 @@ def _montar_potencial(res: dict) -> dict | None:
     h_bas = max(PISO, ALTURA_MAX * ca_bas / ca_ref)
     h_max = max(PISO, ALTURA_MAX * ca_max / ca_ref) if ca_max else None
 
+    def m2(ca):
+        return round(min(area * ca, area_max) if area_max else area * ca) if (area and ca) else None
     return {
         "area": area,
         "ca_bas": ca_bas,
         "ca_max": ca_max,
+        "ca_max_nome": p["ca_teto_nome"],
         "quota": quota,
         "quota_sem_limite": quota_sem_limite,
-        "m2_bas": round(area * ca_bas) if area else None,
-        "m2_max": round(area * ca_max) if (area and ca_max) else None,
+        "m2_bas": m2(ca_bas),
+        "m2_max": m2(ca_max),
         # quota de TERRENO por unidade habitacional (Anexo XII, t.10): unidades = área do terreno ÷ QT
-        # (antes dividia o potencial básico, o que só coincide com CA básico 1,0)
-        "unidades": int(area // quota) if (area and quota and quota > 0) else None,
+        # (antes dividia o potencial básico, o que só coincide com CA básico 1,0); a da ADE unifamiliar é 1
+        "unidades": p["unidades"],
+        "unidades_txt": p["unidades_txt"],
+        "notas": notas,
         "vezes_maior": round(ca_max / ca_bas, 1) if (ca_max and ca_max > ca_bas) else None,
         "h_bas": round(h_bas, 1),
         "h_max": round(h_max, 1) if h_max else None,
@@ -1359,11 +1369,19 @@ def _atencao_viabilidade(res: dict) -> tuple[list, list]:
     atencao, nao = [], []
     if any(str(a).startswith("Lote atingido por Projeto Viário Prioritário") for a in res.get("alertas") or []):
         # Anexo XII, t.10, linha PVP (itens 2 a 6) e Lei 11.181/19, art. 114
-        atencao.append("Lote em área de Projeto Viário Prioritário (PVP): vale só o CA básico do zoneamento, sem CA máximo "
-                       "nem de centralidade, a área total edificada fica limitada a 1.000 m² e a altura a 8,0 m (Anexo XII, "
-                       "t.10; Zeis, Aeis-2 e equipamentos municipais têm critério próprio). A ocupação só é admitida se o "
-                       "imóvel não estiver declarado de utilidade pública para desapropriação (art. 114). A conta acima não "
-                       "aplica isso: confira na Prefeitura.")
+        z = ((res.get("zoneamento") or {}).get("sigla") or "").upper().replace("_", "-")
+        if z in ("ZEIS-1", "ZEIS-2", "AEIS-2"):
+            atencao.append("Lote em área de Projeto Viário Prioritário (PVP) sobre " + z.title() + ": os critérios de ocupação são "
+                           "definidos em conjunto pelos órgãos municipais de habitação e de mobilidade (Anexo XII, t.10, linha PVP, "
+                           "item 5). CA, área e andares ficam Não verificado. A ocupação só é admitida se o imóvel não estiver "
+                           "declarado de utilidade pública para desapropriação (art. 114).")
+        else:
+            atencao.append("Lote em área de Projeto Viário Prioritário (PVP): vale só o CA básico do zoneamento, sem CA máximo "
+                           "nem de centralidade, a área total edificada fica limitada a 1.000 m² e a altura a 8,0 m (Anexo XII, "
+                           "t.10, linha PVP). A conta acima já aplica isso; os 1.000 m² são de área total edificada, que inclui "
+                           "as áreas não computadas, então a área líquida possível é menor. Equipamento urbano ou comunitário "
+                           "municipal tem critério próprio (item 6). A ocupação só é admitida se o imóvel não estiver declarado "
+                           "de utilidade pública para desapropriação (art. 114): confira na Prefeitura.")
     if res.get("protecao_cultural"):
         esferas = " e ".join(dict.fromkeys(p.get("esfera") for p in res["protecao_cultural"] if p.get("esfera")))
         atencao.append("Lote em área de proteção cultural" + (f", esfera {esferas}" if esferas else "") + ": as diretrizes do "
@@ -1388,7 +1406,8 @@ def _atencao_viabilidade(res: dict) -> tuple[list, list]:
                 texto = str(regra)
             if texto.startswith("apenas edificação horizontal"):
                 texto = "admitida " + texto   # redação da t.12
-            atencao.append(f"{e.get('ade')}: {texto} (Anexo XII, t.12). A conta de andares não aplica isso.")
+            atencao.append(f"{e.get('ade')}: {texto} (Anexo XII, t.12). A lei não diz aqui quantos andares isso permite: "
+                           "andares e volume ficam Não verificado.")
         elif e.get("tema") == "TP/TO e CA" and not ficha.get("fundo_vale"):
             atencao.append(f"{e.get('ade')}: {_texto_regra(regra)}")   # conexão parcial; a inteira já muda CA e TP/TO
     if esp.get("af_aviso"):
@@ -1420,9 +1439,28 @@ def _montar_viabilidade(lat: float, lon: float) -> dict:
     }
     out["atencao"], out["nao_verifica"] = _atencao_viabilidade(res)
     sigla = (estudo["sigla"] or "").upper()
-    if sigla.startswith(("ZEIS", "AEIS")):
-        out["avisos_ca"].append("Zeis e Aeis têm afastamentos, altura na divisa e parâmetros próprios (Anexo XII, t.4, t.5 "
-                                "e t.10, plano específico da área). Aqui vale só a regra geral: Não verificado.")
+    ficha = res.get("ficha") or {}
+    ades = res.get("ades") or []
+    zeis, aeis = sigla.startswith("ZEIS"), sigla.startswith("AEIS")
+    if zeis or aeis:
+        out["avisos_ca"].append("Zeis e Aeis: a conta usa a regra própria de afastamentos para edificação de até 13 m e a regra "
+                                "geral acima disso (Anexo XII, t.3.1 e t.4). A altura na divisa (t.5) e o plano específico da "
+                                "área (PGE nas Zeis, PRU nas Aeis), que pode mudar os parâmetros, ficam Não verificado.")
+    # Anexo XII, t.11, nota 1: nestas situações a TO vale inclusive para subsolos
+    out["to_subsolo"] = bool(sigla.startswith("PA-") or ficha.get("fundo_vale")
+                             or any(e.get("ade") == "Conexão de fundo de vale" for e in ficha.get("excecoes_incidentes") or [])
+                             or any(a in ("ADE Bacia da Pampulha", "ADE Pampulha", "ADE Cidade Jardim") or "Interesse Ambiental" in a
+                                    for a in ades))
+    # Anexo XII, t.12: ADEs de "admitida apenas edificação horizontal" (Santa Lúcia e São Bento: exceto frente para a Raja Gabaglia)
+    horizontais = [e.get("ade") for e in ficha.get("excecoes_incidentes") or []
+                   if e.get("tema") == "Limite de altimetria"
+                   and str(e["regra"].get("regra") if isinstance(e.get("regra"), dict) else e.get("regra")).startswith("apenas edificação horizontal")]
+    out["horizontal"] = ", ".join(horizontais) or None
+    if out["pvp"] == "conjunto":
+        out["motivo_volume"] = ("Projeto Viário Prioritário sobre Zeis/Aeis-2: os critérios de ocupação são definidos em conjunto "
+                                "pelos órgãos municipais de habitação e de mobilidade (Anexo XII, t.10, linha PVP, item 5). "
+                                "Andares e área ficam Não verificado.")
+        return out
 
     ponto = gpd.GeoSeries([Point(lon, lat)], crs="EPSG:4326").to_crs(CRS_DADOS).iloc[0]
     achado = localizar_lote(ponto, EXTRAS.get("lote_ctm"))
@@ -1434,6 +1472,14 @@ def _montar_viabilidade(lat: float, lon: float) -> dict:
     if poly.geom_type == "MultiPolygon":
         poly = max(poly.geoms, key=lambda g: g.area)
     testadas = calcular_testadas(poly, VIA)["testadas"]
+    raja = [a for a in horizontais if a in ("ADE Santa Lucia", "ADE Sao Bento")
+            and any("RAJA GABAGLIA" in str(t.get("rua") or "").upper() for t in testadas)]
+    if raja:   # t.12: "a restrição de altimetria na ADE Santa Lúcia e na ADE São Bento não se aplica aos terrenos com frente para a Av. Raja Gabaglia"
+        horizontais = [a for a in horizontais if a not in raja]
+        out["horizontal"] = ", ".join(horizontais) or None
+        out["atencao"] = [a for a in out["atencao"] if not any(a.startswith(r + ":") for r in raja)]
+        out["atencao"].append(", ".join(raja) + ": o terreno tem frente para a Av. Raja Gabaglia, onde a restrição de edificação "
+                              "horizontal não se aplica (Anexo XII, t.12). Confira se a frente considerada é essa.")
     if not testadas:
         out["motivo_volume"] = ("Não identificamos a rua de frente deste lote, então os afastamentos e o número de "
                                 "andares não podem ser calculados (Não verificado). O potencial pelo CA continua valendo.")
@@ -1449,10 +1495,53 @@ def _montar_viabilidade(lat: float, lon: float) -> dict:
     area_d = poly_d.area
     to_m2 = area_d * estudo["to_pct"] / 100 if estudo.get("to_pct") is not None else None
     tp_m2 = area_d * estudo["tp_pct"] / 100 if estudo.get("tp_pct") is not None else None
-    vol = areas_por_h(poly_d, testadas, af_por_rua, estudo.get("af_exc"), estudo["fator_b"],
-                      to_m2, tp_m2, lat_piso=estudo.get("lat_piso"))
     if out["area_lote"] is None:   # cadastro sem a área: a do contorno desenhado, como faz a planta do lote
         out["area_lote"], out["area_fonte"] = round(area_d, 2), "desenho"
+    af_exc, lat_piso = estudo.get("af_exc"), estudo.get("lat_piso")
+    # regras que dependem da altura TOTAL da edificação (engine/viabilidade.py, resumir_regimes): a tabela principal vale
+    # para qualquer altura e a "alternativa" só para edificação de até ate_m metros
+    alternativa = None
+    barragem = "ADE Barragem Santa Lucia" in ades and not lat_piso   # lat_piso 3,0 já vem quando o terreno tem 1.000 m² ou mais
+    if zeis or aeis:
+        # t.3.1, nota 1: nas Zeis o AF é dispensado até 13 m; nota 2: nas Aeis, enquanto não houver PRU, o mesmo critério.
+        # t.4: Zeis até 13 m, laterais e fundos de 0,9 m (célula única para os dois); acima de 13 m, a regra geral até o
+        # decreto do PGE. Aeis: a t.4 não tem regra própria, ficam os laterais da regra geral.
+        # AF de ADE (af_exc) prevalece sobre a dispensa: lado seguro quando as duas regras se cruzam.
+        af_alt = af_exc if af_exc is not None else 0.0
+        tab = areas_por_h(poly_d, testadas, af_por_rua, af_alt, estudo["fator_b"], to_m2, tp_m2, lat_piso=lat_piso,
+                          h_max=13, lat_fixo=0.9 if zeis and not lat_piso else None)
+        alternativa = {**tab, "ate_m": 13.0, "curto": "Zeis" if zeis else "Aeis", "af_frentes": [af_alt] * len(testadas),
+                       "nome": ("regra da Zeis para edificação de até 13 m" if zeis else
+                                "regra das Aeis para edificação de até 13 m, enquanto não houver PRU"),
+                       "regra": ("afastamento frontal " + ("dispensado" if af_exc is None else f"de {af_exc:g} m (ADE)")
+                                 + (" e laterais e fundos de 0,9 m (Anexo XII, t.3.1, nota 1, e t.4)" if zeis and not lat_piso
+                                    else "; laterais e fundos pela regra geral (Anexo XII, t.3.1, notas 1 e 2, e t.4)"))}
+        regra_principal = ("regra geral, para edificação acima de 13 m (Anexo XII, t.3.1 e t.4: " +
+                           ("regra geral até o decreto do PGE)" if zeis else "regra geral acima de 13 m)"))
+    elif barragem:
+        # t.3.1 e t.4: na ADE Barragem Santa Lúcia, edificação com mais de 15 m de altura (ou terreno de 1.000 m² ou mais)
+        # tem AF de 5 m e laterais e fundos de 3 m (célula única para os dois). A conta supõe terreno plano.
+        if out["area_lote"] is not None and out["area_lote"] < 1000:
+            tab = areas_por_h(poly_d, testadas, af_por_rua, af_exc, estudo["fator_b"], to_m2, tp_m2, lat_piso=lat_piso, h_max=15)
+            alternativa = {**tab, "ate_m": 15.0, "curto": "regra geral",
+                           "af_frentes": [af_exc if af_exc is not None else af_por_rua.get(t["rua"]) for t in testadas],
+                           "nome": "regra geral, que vale para edificação de até 15 m nesta ADE",
+                           "regra": "afastamentos da regra geral (Anexo XII, t.3.1 e t.4)"}
+        af_exc = max(af_exc or 0, 5.0)
+        lat_piso = max(lat_piso or 0, 3.0)
+        regra_principal = ("regra da ADE Barragem Santa Lúcia para edificação acima de 15 m: afastamento frontal de 5 m e "
+                           "laterais e fundos de 3 m no mínimo (Anexo XII, t.3.1 e t.4)")
+        out["lat_aviso"] = ("ADE Barragem Santa Lúcia: acima de 15 m de altura a lei exige afastamento frontal de 5 m e laterais e "
+                            "fundos de 3 m (Anexo XII, t.3.1 e t.4). A conta compara as duas situações e mostra a que dá mais "
+                            "área; supõe terreno plano (a lei mede os 15 m em relação a todos os pontos do terreno natural).")
+        out["af_exc"], out["af_exc_ade"], out["lat_piso"] = af_exc, "ADE Barragem Santa Lúcia", lat_piso
+    vol = areas_por_h(poly_d, testadas, af_por_rua, af_exc, estudo["fator_b"], to_m2, tp_m2, lat_piso=lat_piso)
+    if alternativa:
+        # o aviso do AF da ficha ("dispensado até 13 m", "5 m se passar de 15 m") vira a linha da regra usada na resposta
+        out["atencao"] = [a for a in out["atencao"] if not a.startswith(("Afastamento frontal: Zeis/Aeis",
+                                                                         "Afastamento frontal: ADE Barragem"))]
+        if zeis:
+            out["lat_aviso"] = None
     out["volume"] = {
         **vol,
         "area_desenho": round(area_d, 1),
@@ -1460,9 +1549,11 @@ def _montar_viabilidade(lat: float, lon: float) -> dict:
         "tp_m2": round(tp_m2, 1) if tp_m2 is not None else None,
         "frentes": [{"rua": t["rua"], "classificacao": t.get("classificacao"),
                      "comprimento_m": t.get("comprimento_m"),
-                     "af": estudo.get("af_exc") if estudo.get("af_exc") is not None else af_por_rua.get(t["rua"]),
+                     "af": af_exc if af_exc is not None else af_por_rua.get(t["rua"]),
                      "estimada": bool(t.get("estimada"))} for t in testadas],
         "testada_m": max(t["comprimento_m"] for t in testadas),
+        "alternativa": alternativa,
+        "regra": regra_principal if alternativa else None,
     }
     return out
 

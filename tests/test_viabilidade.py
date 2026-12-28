@@ -217,6 +217,123 @@ confere(A._montar_potencial({"zoneamento": {"sigla": "OM-2"}, "lote_real": {"are
                                  "ficha": {"coef_aproveitamento": {"ca_bas": 0.5, "ca_max": 1.0, "qt_m2_un": 40}}})["unidades"] == 9,
         "A lei, potencial: 360 m² ÷ quota 40 = 9 unidades, com CA básico 1,0 ou 0,5 (antes, com 0,5, dava 4)")
 
+# ---------------------------------------------------------------- rodada 1 de melhora (28/12/2026)
+from viabilidade import resumir_regimes  # noqa: E402
+import requests  # noqa: E402
+import cindacta as CIN  # noqa: E402
+
+# 1. PVP (Anexo XII, t.10, linha PVP, itens 2 a 6): só o CA básico, área total até 1.000 m², altura até 8 m
+d = viab(-19.982025, -43.982040)
+confere(d["sigla"] == "AGEE" and d["pvp"] == {"alt_m": 8.0, "area_max": 1000.0} and d["ca_teto"] is None,
+        "PVP (Agee de 17 mil m²): sem CA máximo e com os tetos de 1.000 m² e 8 m")
+r, _reg = resumir_regimes(d["volume"], 3.0, 8.0, d["area_lote"], d["ca_bas"], d["ca_teto"], 1000.0)
+confere(r["basico"]["potencial"] == 1000.0 and r["n_volume"] == 2 and r["fim"] == "teto",
+        "PVP: potencial limitado a 1.000 m² e 2 andares de 3 m até 8 m")
+d = viab(-19.981058, -43.981637)
+confere(d["sigla"] == "OM-1" and d["ca_teto"] is None and d["pvp"]["alt_m"] == 8.0, "PVP (OM-1 de 169 m²): sem CA máximo (era 1,2)")
+confere(any("A conta acima já aplica isso" in a for a in d["atencao"]), "PVP: a atenção diz que a conta aplica a regra")
+fake_pvp = {"zoneamento": {"sigla": "ZEIS-2"}, "lote_real": {"area_m2": 200.0},
+            "alertas": ["Lote atingido por Projeto Viário Prioritário — pode haver previsão de desapropriação/alargamento; conferir na PBH."],
+            "ficha": {"coef_aproveitamento": {"ca_bas": 1.0, "qt_m2_un": "sem_limite"}}}
+pz = parametros_ca(fake_pvp, 200.0)
+confere(pz["pvp"] == "conjunto" and pz["ca_bas"] is None and "conjunto" in pz["ca_bas_txt"],
+        "PVP sobre Zeis-2 (item 5): critérios em conjunto, CA Não verificado")
+
+# 2. PA-1: CAbas 0,3 só em terreno privado (t.10, obs. 1); 0,05 no público
+ca_json = json.loads((RAIZ / "data" / "params" / "ca_quota.json").read_text(encoding="utf-8"))["regra_geral"]["PA-1"]
+confere(ca_json["ca_bas"].startswith("0,3 privado / 0,05 público"), "PA-1: texto do JSON = 0,3 privado / 0,05 público")
+d = viab(-19.835053, -43.952249)
+confere(d["sigla"] == "PA-1" and d["ca_bas"] == 0.3 and d["ca_teto"] is None and any("0,05" in a for a in d["avisos_ca"]),
+        "PA-1: CA básico 0,3 com aviso de 0,05 no terreno público, sem potencial adicional (CAmax 0,3 = básico)")
+confere(d["to_subsolo"] is True and d["unidades"] == 0, "PA-1: TO inclusive no subsolo (t.11, nota 1) e menos de 1 unidade (459 < 2.500 m²)")
+d_pa1 = d
+
+# 3. Zeis/Aeis até 13 m: AF dispensado (t.3.1, notas 1 e 2) e, na Zeis, laterais e fundos de 0,9 m (t.4)
+d = viab(-19.839379, -43.908996)
+alt = d["volume"]["alternativa"]
+confere(alt and alt["ate_m"] == 13.0 and alt["tabela"][0][1] == 0.9 and alt["af_frentes"] == [0.0]
+        and d["volume"]["tabela"][0][1] == 1.5, "Zeis-2: tabela da regra própria (0,9 m, sem AF) até 13 m e a da regra geral")
+r, reg = resumir_regimes(d["volume"], 3.0, None, d["area_lote"], d["ca_bas"], d["ca_teto"])
+r_geral = resumir(d["volume"]["tabela"], 3.0, None, d["area_lote"], d["ca_bas"], d["ca_teto"])
+confere(reg == "alternativa" and r["n_volume"] == 4 and r["fim"] == "teto" and r["basico"]["limitante"] == "CA"
+        and r_geral["area_volume"] < 3,
+        "Zeis-2 de 37 m²: a regra até 13 m vence (4 andares de 3 m, o CA cabe); pela regra geral o volume era 2,6 m²")
+d = viab(-19.835311, -43.984012)
+confere(d["volume"]["alternativa"]["af_frentes"] == [0.0] and d["volume"]["alternativa"]["tabela"][0][1] == 1.5,
+        "Aeis-1: AF dispensado até 13 m e laterais da regra geral (a t.4 não tem regra própria para Aeis)")
+d_aeis = d
+
+# 4. ADE de "admitida apenas edificação horizontal" (t.12): andares Não verificado
+d = viab(-19.959808, -43.916522)
+confere(d["horizontal"] == "ADE Mangabeiras", "Mangabeiras: marcada como só edificação horizontal")
+d_hz = d
+
+# 5. A lei x Viabilidade: o mesmo teto de CA e as mesmas unidades
+for nome, lat, lon in [("CR esquina", -19.931656, -43.969709), ("CR > 750 m²", -19.912762, -43.935811),
+                       ("Agee < 720 m²", -19.878773, -43.957704), ("Buritis", -19.968404, -43.968630),
+                       ("Santa Lúcia", -19.972585816801285, -43.950544188017425),
+                       ("Cidade Jardim", -19.940294794475204, -43.952736815401515), ("PA-1", -19.835053, -43.952249)]:
+    d = viab(lat, lon)
+    pc = A._montar_potencial(A.consultar(lat, lon, A.ZON, A.ADE, A.VIA, A.EXTRAS))
+    confere(pc is not None and pc["ca_max"] == d["ca_teto"] and pc["unidades"] == d["unidades"] and pc["ca_bas"] == d["ca_bas"],
+            f"A lei = Viabilidade em {nome}: CA {pc and pc['ca_bas']}/{pc and pc['ca_max']} x {d['ca_bas']}/{d['ca_teto']}, "
+            f"unidades {pc and pc['unidades']} x {d['unidades']}")
+hl = cli.get("/consulta?lat=-19.931656&lon=-43.969709").get_data(as_text=True)
+j = hl.find('id="potencial-construtivo"')
+confere("1.967" in hl[j:hl.find("</section>", j)], "A lei, CR: potencial máximo com o CAcent 5,0 (1.967 m²), como na Viabilidade")
+hl = cli.get("/consulta?lat=-19.835053&lon=-43.952249").get_data(as_text=True)
+j = hl.find('id="potencial-construtivo"')
+confere(j >= 0 and "menos de 1" in hl[j:hl.find("</section>", j)], "A lei, PA-1: potencial aparece e unidades = menos de 1")
+
+# 6. CINDACTA: resposta que não é FeatureCollection WFS = erro (Não verificado), nunca "sem restrição"
+class _Resp:
+    def __init__(self, txt, st=200):
+        self.text, self.status_code = txt, st
+    def raise_for_status(self):
+        if self.status_code >= 400:
+            raise requests.HTTPError(str(self.status_code))
+_get = CIN.requests.get
+FC = '<?xml version="1.0"?><wfs:FeatureCollection xmlns:wfs="http://www.opengis.net/wfs/2.0" numberMatched="{n}" numberReturned="{n}">{m}</wfs:FeatureCollection>'
+for nome, txt, esperado in [
+        ("página de bloqueio com status 200", "<meta charset='utf-8'><title>Acesso Bloqueado</title>", "erro"),
+        ("ExceptionReport", '<ows:ExceptionReport xmlns:ows="http://www.opengis.net/ows/1.1"><ows:Exception/></ows:ExceptionReport>', "erro"),
+        ("feição sem o campo da altura", FC.format(n=1, m="<wfs:member><X>1</X></wfs:member>"), "erro"),
+        ("FeatureCollection vazia", FC.format(n=0, m=""), None),
+        ("feição com 30 m", FC.format(n=1, m="<wfs:member><LOTE_CP>30</LOTE_CP></wfs:member>"), 30.0)]:
+    CIN.requests.get = lambda *a, _t=txt, **k: _Resp(_t)
+    try:
+        got = CIN.consultar_altimetria_aero(611000.0, 7797000.0, 0.3)
+        got = got["atual_m"] if got else None
+    except CIN.CindactaError:
+        got = "erro"
+    confere(got == esperado, f"CINDACTA, {nome}: {got!r} (esperado {esperado!r})")
+CIN.requests.get = _get
+
+# 7. Aeis-1 e OM-4: CAmax/CAcent em texto ou só CAcent sem centralidade = Não verificado com o texto da lei
+confere(d_aeis["ca_teto"] is None and "2,5 (área bruta)" in (d_aeis["ca_teto_nv"] or ""), "Aeis-1: CAmax em texto vira Não verificado")
+p4 = parametros_ca({"zoneamento": {"sigla": "OM-4"}, "lote_real": {"area_m2": 300.0},
+                    "ficha": {"coef_aproveitamento": {"ca_bas": 1.0, "ca_max": None, "ca_cent": 1.2,
+                                                      "qt_m2_un": "50 se area>220m2; 25 se area<=220m2", "qt_cent_m2_un": 25}}}, 300.0)
+confere(p4["ca_teto"] is None and "CAcent 1,2" in (p4["ca_teto_nv"] or ""), "OM-4 sem centralidade verificada: CAcent Não verificado")
+p4b = parametros_ca({"zoneamento": {"sigla": "OM-4"}, "lote_real": {"area_m2": 300.0, "centralidade_local": False},
+                     "ficha": {"coef_aproveitamento": {"ca_bas": 1.0, "ca_max": None, "ca_cent": 1.2, "qt_m2_un": 50}}}, 300.0)
+confere(p4b["ca_teto"] is None and p4b["ca_teto_nv"] is None, "OM-4 fora de centralidade (verificado): sem CA acima do básico")
+
+# 10. Barragem Santa Lúcia, terreno < 1.000 m²: acima de 15 m, AF 5 m e laterais 3 m (t.3.1 e t.4)
+d = viab(-19.950029, -43.946153)
+alt = d["volume"]["alternativa"]
+confere(alt and alt["ate_m"] == 15.0 and d["volume"]["tabela"][0][1] == 3.0 and d["af_exc"] == 5.0
+        and all(f["af"] == 5.0 for f in d["volume"]["frentes"]) and alt["tabela"][0][1] == 1.5,
+        "Barragem < 1.000 m²: regra geral até 15 m (alternativa) e AF 5 / laterais 3 m acima disso")
+for teto in (None, 46.0):
+    r, reg = resumir_regimes(d["volume"], 3.0, teto, d["area_lote"], d["ca_bas"], d["ca_teto"])
+    confere(reg == "alternativa" or r["altura_volume"] > 15, f"Barragem: sem a regra de 5/3 m o prédio fica em até 15 m (teto {teto})")
+d_barr = d
+
+# 11. Empate TO x TP (diferença de arredondamento): diz TO, não TP
+v = areas_por_h(largo, frente, {"RUA X": 3.0}, None, 4, 30.02, 150.0)
+confere(v["tabela"][0][3] == "TO" and v["tabela"][0][2] == 30.0, "empate TO x TP (30,02 x 30 m²): fica TO, com a menor área")
+
 # ---------------------------------------------------------------- a rota
 resp = cli.post("/consulta/viabilidade", json={"lat": "x", "lon": 1})
 confere(resp.status_code == 400, "rota: entrada inválida = 400")
@@ -224,8 +341,8 @@ resp = cli.post("/consulta/viabilidade", json={"lat": -23.5, "lon": -46.6})
 confere(resp.status_code == 400, "rota: ponto fora de BH = 400")
 ip = {"CF-Connecting-IP": "203.0.113.77"}
 codigos = [cli.post("/consulta/viabilidade", json={"lat": -19.938447, "lon": -43.937851}, headers=ip).status_code
-           for _ in range(31)]
-confere(codigos[:30] == [200] * 30 and codigos[30] == 429, "rota: freio por visitante, 30 por minuto")
+           for _ in range(61)]
+confere(codigos[:60] == [200] * 60 and codigos[60] == 429, "rota: freio por visitante, 60 por minuto (igual à ficha)")
 corpo = cli.post("/consulta/viabilidade", json={"lat": -19.938447, "lon": -43.937851},
                  headers={"CF-Connecting-IP": "203.0.113.78"}).get_json()
 confere(len(json.dumps(corpo)) < 20000, f"rota: resposta pequena ({len(json.dumps(corpo))} bytes)")
@@ -299,6 +416,80 @@ else:
     h = tela(d, est, 3)
     confere("Terreno acima de 750 m² em centralidade" in h and "área do terreno ÷ 30 (aqui, 30)" in h,
             "tela: CR de 900 m²: fruição pública e mínimo de unidades (900 ÷ 30)")
+
+    # rodada 1 (28/12/2026): regras por altura total (Zeis/Aeis, Barragem), PVP e o texto da tela
+    casos = []
+    for dd, aMax, tetos in [(viab(-19.839379, -43.908996), None, (None, 9.0, 30.0)), (d_barr, None, (None, 12.0, 46.0)),
+                            (d_aeis, None, (None, 46.0)), (viab(-19.981058, -43.981637), 1000.0, (8.0,)),
+                            (viab(-19.982025, -43.982040), 1000.0, (8.0,))]:
+        for pe in (2.5, 3.0, 3.4, 4.2):
+            for teto in tetos:
+                rr, reg = resumir_regimes(dd["volume"], pe, teto, dd["area_lote"], dd["ca_bas"], dd["ca_teto"], aMax)
+                casos.append({"vol": dd["volume"], "pe": pe, "teto": teto, "area": dd["area_lote"], "bas": dd["ca_bas"],
+                              "max": dd["ca_teto"], "amax": aMax, "py": rr, "reg": reg})
+    js3 = ("const V=require(process.argv[1]);let n=0,m=[];const C=JSON.parse(require('fs').readFileSync(0,'utf8'));"
+           "for(const c of C){const t=c.teto==null?null:{m:c.teto,nome:'x',curto:'x'};const o=V.resumirRegimes(c.vol,c.pe,t,c.area,c.bas,c.max,c.amax);"
+           "if(o.regime!==c.reg)m.push('regime '+o.regime+' x '+c.reg);"
+           "for(const x of ['n_volume','area_volume','fim','basico','maximo','andares','reto']){const a=JSON.stringify(o.r[x]),b=JSON.stringify(c.py[x]);if(a!==b)m.push(x+': '+a+' x '+b)}n++}"
+           "console.log(JSON.stringify({n,m:m.slice(0,5)}))")
+    out = subprocess.run([node, "-e", js3, str(RAIZ / "webapp" / "static" / "viabilidade.js")],
+                         input=json.dumps(casos), capture_output=True, text=True, timeout=60)
+    try:
+        rel = json.loads(out.stdout.strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        rel = {"n": 0, "m": [out.stderr[-400:]]}
+    confere(rel["n"] == len(casos) and not rel["m"], f"resumirRegimes (JS) = resumir_regimes (Python) em {rel['n']} casos {rel['m']}")
+
+    sem = {"tetos": {"cindacta": "nao_verificado", "patrimonio": "sem_registro"}, "iptu_area": None}
+    com = {"tetos": {"cindacta": "ok", "cindacta_m": 46.0, "patrimonio": "sem_registro"}, "iptu_area": None}
+    h = tela(viab(-19.981058, -43.981637), com, 3)
+    confere("teto de altura de 8 m, do Projeto Viário Prioritário" in h and "Pelo CA básico 1,0" in h and "outorga onerosa, TDC" not in h[:h.find("viab-pd")],
+            "tela PVP: teto de 8 m do PVP e só o CA básico")
+    h = tela(d_pa1, com, 3)
+    confere("Pelo CA básico 0,3" in h and "0,05" in h and "menos de 1" in h and "inclusive subsolos" in h,
+            "tela PA-1: CA 0,3 (0,05 se público), menos de 1 unidade, TO inclusive no subsolo")
+    h = tela(viab(-19.938447, -43.937851), com, 3)
+    confere("exceto subsolos inteiramente abaixo do terreno natural" in h and "Com potencial adicional (outorga onerosa, TDC…)" in h,
+            "tela Savassi: TO sem subsolo enterrado e rótulo do potencial adicional (art. 45, § 2º)")
+    h = tela(viab(-19.839379, -43.908996), com, 3)
+    confere("Regra usada: <b>regra da Zeis para edificação de até 13 m</b>" in h and "nenhum afastamento frontal (dispensado até 13 m)" in h,
+            "tela Zeis: diz a regra usada e o AF dispensado")
+    h = tela(d_hz, com, 3)
+    top = h[:h.find('id="viab-pe"')]
+    confere("andares: <span class=\"viab-nv\">Não verificado</span>" in top and "O volume que a lei deixa" not in h
+            and "Pelos afastamentos, caberiam até" in top and "viab-svg" not in h, "tela ADE horizontal: andares Não verificado, sem 'a lei deixa'")
+    h = tela(d_aeis, com, 3)
+    c = h[h.find("Potencial máximo"):]
+    confere("Não verificado" in c[:200] and "2,5 (área bruta)" in c[:400] and "sem CA acima do básico" not in h,
+            "tela Aeis-1: potencial máximo Não verificado com o texto da lei")
+    dh = viab(-19.92, -43.94)
+    h = tela(dh, {"tetos": {"cindacta": "ok", "cindacta_m": 20.0, "patrimonio": "sem_registro"}, "iptu_area": None}, 3)
+    confere("Pelo CA básico 1,0" in h[:h.find("viab-grande")] and "a outorga não acrescenta" in h,
+            "tela: máximo que não acrescenta ao básico (teto de 20 m) mostra o básico e diz que a outorga não acrescenta")
+    confere("suposição do lado seguro" in h[:h.find('id="viab-pe"')], "tela Hipercentro: a frase do limite diz que os 5 m são lado seguro")
+    h = tela(dh, {"tetos": {"cindacta": "ok", "cindacta_m": 27.0, "patrimonio": "sem_registro"}, "iptu_area": 300.0}, 3)
+    confere("o existente passa 17 m² do que esta conta permite" in h and "% do que" not in h, "tela: IPTU acima do permitido em m², não em %")
+    h = tela(d_barr, com, 3)
+    confere("Regra usada" in h and "15 m" in h, "tela Barragem: diz a regra usada (até 15 m / acima)")
+    h = tela(viab(-19.938447, -43.937851), sem, 3)
+    confere(h.count("Altura da Aeronáutica (CINDACTA): Não verificado") == 1
+            and "CINDACTA" not in h[h.find("Atenção neste lote"):h.find('id="viab-pe"')],
+            "tela: o CINDACTA não verificado aparece uma vez (no alerta do topo), não repetido na Atenção")
+    confere('aria-valuetext="3,0 m"' in h and 'aria-live="polite" aria-atomic="true"></p>' in h and 'class="viab-topo" aria-live' not in h,
+            "tela: aria-valuetext no pé-direito e anúncio curto em vez do topo inteiro com aria-live")
+    jsv = (RAIZ / "webapp" / "static" / "viabilidade.js").read_text(encoding="utf-8")
+    confere('role="status">Calculando' in jsv and "e.status === 429 && e.servidor" in jsv and 'fala.textContent = p.anuncio' in jsv,
+            "viabilidade.js: 'Calculando…' com role=status, mensagem do 429 e anúncio ao mudar o pé-direito")
+
+    # 18-20: celular, métrica do sol e falha do sol (só conferência do código; a tela é do dono)
+    css_v = (RAIZ / "webapp" / "static" / "viabilidade.css").read_text(encoding="utf-8")
+    css_2 = (RAIZ / "webapp" / "static" / "v2.css").read_text(encoding="utf-8")
+    v2 = (RAIZ / "webapp" / "static" / "v2.js").read_text(encoding="utf-8")
+    palco = (RAIZ / "webapp" / "static" / "palco.js").read_text(encoding="utf-8")
+    confere("margin: 12px 14px 20px; animation: aba-surge" in css_v and "estudo-cresce" in css_2 and "crescerMapa(escolhido, t)" in v2,
+            "celular: margem de 14 px, fade da seção e altura do mapa animada entre Viabilidade e Sol")
+    confere('.viab-painel, .estudo-tipos")' in palco, "métrica: clicar no seletor de estudo não conta como uso do sol")
+    confere(":not(.vento-painel)" in v2, "falha do sol não apaga o painel do vento")
 
 print()
 print(f"{len(falhas)} falha(s)" if falhas else "Viabilidade ok — todas as conferências bateram.")

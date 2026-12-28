@@ -42,7 +42,7 @@
     if (host.querySelector(":scope > .estudo-tipos")) return;
     host.innerHTML = '<div class="estudo-tipos estudo-tipos-3" role="group" aria-label="Qual estudo"><button type="button" data-estudo="viab" aria-pressed="true">Viabilidade</button><button type="button" data-estudo="sol" aria-pressed="false">Sol</button><button type="button" data-estudo="vento" aria-pressed="false" disabled>Vento <small>em breve</small></button></div><p class="estudo-espera">Preparando o estudo de sol…</p>';
     [].forEach.call(host.querySelectorAll(".estudo-tipos [data-estudo]"), function (b) {
-      b.addEventListener("click", function () { escolher(b.getAttribute("data-estudo")); });
+      b.addEventListener("click", function () { escolher(b.getAttribute("data-estudo"), true); });
       /* o código do sol (~120 KB) vem quando o mouse chega no Sol ou no Vento, não ao abrir a aba */
       if (b.getAttribute("data-estudo") !== "viab") ["pointerenter", "focus"].forEach(function (ev) {
         b.addEventListener(ev, function () { if (window.gabCarregarSol && window.GabaritoCena) window.gabCarregarSol().catch(function () {}); });
@@ -51,8 +51,24 @@
     escolher(escolhido);
     if (window.GabaritoCena) document.dispatchEvent(new CustomEvent("gab:estudo-cena"));   // o vento acende se o 3D já chegou
   }
-  function escolher(t) {
+  /* celular: entre a Viabilidade (mapa de 34vh) e o Sol (58vh, v2.css) a altura muda devagar; no fim, o resize do mapa */
+  var cresceFim = 0;
+  function crescerMapa(de, para) {
+    if (largo.matches || aba() !== "estudar" || (de === "viab") === (para === "viab")) return;
+    clearTimeout(cresceFim);
+    mapa.classList.add("estudo-cresce");
+    var acabou = function (e) {
+      if (e && (e.target !== mapa || e.propertyName !== "height")) return;
+      mapa.removeEventListener("transitionend", acabou); clearTimeout(cresceFim);
+      mapa.classList.remove("estudo-cresce");
+      window.dispatchEvent(new Event("resize"));
+    };
+    mapa.addEventListener("transitionend", acabou);
+    cresceFim = setTimeout(acabou, 700);   // sem transitionend (altura igual, aba trocada no meio): tira do mesmo jeito
+  }
+  function escolher(t, doClique) {
     var host = hostEst();
+    if (doClique) crescerMapa(escolhido, t);
     escolhido = t;
     if (!host || !host.querySelector(":scope > .estudo-tipos")) return;
     [].forEach.call(host.querySelectorAll(".estudo-tipos [data-estudo]"), function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-estudo") === t ? "true" : "false"); });
@@ -144,7 +160,7 @@
     /* a falha só apaga o que é do sol: o seletor e a viabilidade ficam */
     var falhou = function () {
       solFeito = false; if (solCaixa && solCaixa.parentNode) solCaixa.remove();
-      [].forEach.call(host.querySelectorAll(":scope > :not(.estudo-tipos):not(.viab-painel)"), function (n) { n.remove(); });
+      [].forEach.call(host.querySelectorAll(":scope > :not(.estudo-tipos):not(.viab-painel):not(.viab-falhou):not(.vento-painel)"), function (n) { n.remove(); });
       var p = document.createElement("p"); p.className = "estudo-espera"; p.textContent = "Não consegui carregar o estudo. Toque em Sol de novo."; host.appendChild(p);
     };
     if (window.gabCarregarSol) return void window.gabCarregarSol().then(abrir).catch(falhou);   // o mesmo carregamento do palco (passar o mouse na aba já começa): sol.js roda uma vez só

@@ -281,3 +281,7 @@ html.lado #mapa-lote > button, html.lado #mapa-lote > a, .no-estudo #mapa-lote >
 @media (max-width: 560px) { .estudo-tipos.estudo-tipos-3 button { font-size: 15.5px; } }
 /* no celular a viabilidade é número, não mapa: o mapa encolhe para a resposta subir (o sol e o vento seguem com 58vh) */
 @media (max-width: 899px) { .no-estudo #mapa-lote.com-viab { height: 34vh !important; min-height: 200px; } }
+/* trocar Viabilidade <-> Sol no celular: o mapa cresce ou encolhe devagar (v2.js põe a classe só na troca e tira no fim, com o
+   resize do mapa); o seletor com a mesma margem da ficha (.fsec, 14 px) */
+@media (max-width: 899px) { .no-estudo #mapa-lote.estudo-cresce { transition: opacity .45s ease, height .4s cubic-bezier(.4,0,.2,1); } }
+@media (max-width: 760px) { .estudo-tipos { margin-left: 14px; margin-right: 14px; } }

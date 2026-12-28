@@ -34,7 +34,7 @@ CAMPOS = ["ca_min", "ca_bas", "ca_max", "ca_cent", "qt_m2_un", "qt_cent_m2_un"]
 # células que o .doc escreve de forma composta e que o JSON guarda em texto próprio.
 # Cada uma foi conferida à mão contra as notas da tabela; se o .doc mudar, o script acusa.
 COMPOSTAS = {
-    ("PA-1", "ca_bas"): ("0,05/0,3", "0,05 privado / 0,3 condicionado (ver obs.)"),
+    ("PA-1", "ca_bas"): ("0,05/0,3", "0,3 privado / 0,05 público (ver obs.)"),
     ("OM-4", "qt_m2_un"): ("50¹ e 25²", "50 se area>220m2; 25 se area<=220m2"),
 }
 

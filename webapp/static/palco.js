@@ -380,7 +380,7 @@
   var solUsado = false, abaSol = ficha.querySelector(":scope > .aba-estudar");
   if (abaSol) ["click", "input"].forEach(function (t) {
     abaSol.addEventListener(t, function (e) {
-      if (solUsado || !e.isTrusted || !e.target.closest("button, input, select") || e.target.closest("[data-baixar-estudo], [data-abre-sol], .viab-painel, [data-estudo=\"viab\"]")) return;   // a viabilidade não é o sol
+      if (solUsado || !e.isTrusted || !e.target.closest("button, input, select") || e.target.closest("[data-baixar-estudo], [data-abre-sol], .viab-painel, .estudo-tipos")) return;   // a viabilidade e o seletor de estudo não são uso do sol
       solUsado = true; try { if (window.gtag) window.gtag("event", "estudo_sol_usado"); } catch (x) {}
     }, true);
   });

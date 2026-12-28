@@ -11,7 +11,7 @@
   "regra_geral": {
     "PA-1": {
       "ca_min": null,
-      "ca_bas": "0,05 privado / 0,3 condicionado (ver obs.)",
+      "ca_bas": "0,3 privado / 0,05 público (ver obs.)",
       "ca_max": 0.3,
       "ca_cent": 0.3,
       "qt_m2_un": 2500,

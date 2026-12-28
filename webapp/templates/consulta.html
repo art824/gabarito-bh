@@ -693,7 +693,7 @@
 
         <div class="pot-lado">
           {% if potencial.vezes_maior %}
-          <p class="pot-headline">Com outorga onerosa, dá pra construir até <b>{{ '%g'|format(potencial.vezes_maior) }}× o básico</b> neste lote.</p>
+          <p class="pot-headline">Com potencial adicional (outorga onerosa, TDC…), dá pra construir até <b>{{ '%g'|format(potencial.vezes_maior) }}× o básico</b> neste lote.</p>
           {% else %}
           <p class="pot-headline">Nesta zona o coeficiente é <b>{{ '%g'|format(potencial.ca_bas) }}×</b> a área do terreno.</p>
           {% endif %}
@@ -715,14 +715,14 @@
             <div class="pot-card pot-card-destaque">
               <span class="pot-k">Potencial máximo</span>
               <b class="pot-v">{% if potencial.m2_max %}{{ '{:,.0f}'.format(potencial.m2_max).replace(',', '.') }} <i>m²</i>{% else %}{{ '%g'|format(potencial.ca_max) }}× a área{% endif %}</b>
-              <span class="pot-nota">com outorga onerosa</span>
+              <span class="pot-nota">{% if potencial.ca_max_nome == 'CA de centralidade' %}CA de centralidade, {% endif %}com potencial adicional</span>
             </div>
             {% endif %}
             {% if potencial.unidades is not none %}
             <div class="pot-card">
               <span class="pot-k">Unidades máx.</span>
-              <b class="pot-v">≈ {{ potencial.unidades }}</b>
-              <span class="pot-nota">quota {{ '%g'|format(potencial.quota) }} m²/unidade</span>
+              <b class="pot-v">{% if potencial.unidades == 0 %}menos de 1{% else %}≈ {{ potencial.unidades }}{% endif %}</b>
+              <span class="pot-nota">{% if potencial.unidades == 0 %}terreno menor que a quota de {{ '%g'|format(potencial.quota) }} m²{% elif potencial.unidades_txt and potencial.unidades_txt.startswith('QT igual') %}só unifamiliar nesta ADE{% else %}quota {{ '%g'|format(potencial.quota) }} m²/unidade{% endif %}</span>
             </div>
             {% elif potencial.quota_sem_limite %}
             <div class="pot-card">
@@ -730,12 +730,19 @@
               <b class="pot-v">sem limite</b>
               <span class="pot-nota">sem quota de terreno nesta zona</span>
             </div>
+            {% elif potencial.unidades_txt %}
+            <div class="pot-card">
+              <span class="pot-k">Unidades máx.</span>
+              <b class="pot-v">{% if potencial.unidades_txt.startswith('não se aplica') %}não se aplica{% else %}Não verificado{% endif %}</b>
+              <span class="pot-nota">{{ potencial.unidades_txt.split(': ', 1)[-1] }}</span>
+            </div>
             {% endif %}
           </div>
 
           {% if not potencial.area %}
           <p class="pot-nota-area">Lote não identificado no cadastro — os m² dependem da área; confira a área no registro do imóvel.</p>
           {% endif %}
+          {% for n in potencial.notas %}<p class="pot-nota-area">{{ n }}</p>{% endfor %}
         </div>
       </div>
 
@@ -751,7 +758,7 @@
         {% endif %}
         {{ grupo_lei() }}
         <ul>
-          <li><b>Coeficientes e quota de terreno</b> — Lei 11.181/19, Anexo XII, tabela 10, na linha do zoneamento <b>{{ resultado.zoneamento.sigla }}</b>.</li>
+          <li><b>Coeficientes e quota de terreno</b> — Lei 11.181/19, Anexo XII, tabela 10, na linha do zoneamento <b>{{ resultado.zoneamento.sigla }}</b>. O máximo é o CAmax, ou o CAcent em área de centralidade (art. 108, § 2º), com as regras específicas da tabela 10 (ADEs, Agee, PVP) já aplicadas, como na Viabilidade. Superar o básico exige potencial adicional: outorga onerosa, TDC, gentileza urbana ou BPH (art. 45, § 2º); 10% da diferença entre o básico e o CAmax só por TDC (§ 4º).</li>
         </ul>
         {{ grupo_conta() }}
         <ul>

@@ -84,6 +84,11 @@ def consultar_altimetria_aero(x: float, y: float, buffer_m: float | None = None)
         raise CindactaError(f"Serviço de altimetria aeronáutica da PBH indisponível: {e}")
 
     xml = resp.text
+    # só uma FeatureCollection WFS diz "sem restrição". Página de bloqueio do CDN ("Acesso Bloqueado", com status 200),
+    # ExceptionReport do GeoServer ou resposta cortada viravam None = "sem restrição": agora é erro (a ficha diz
+    # "Não verificado")
+    if not re.search(r"<(?:[\w.-]+:)?FeatureCollection[\s>/]", xml[:4000]):
+        raise CindactaError("Serviço de altimetria aeronáutica da PBH devolveu uma resposta que não é WFS")
     if 'numberMatched="0"' in xml:
         return None
 
@@ -96,6 +101,9 @@ def consultar_altimetria_aero(x: float, y: float, buffer_m: float | None = None)
     # A caixa de 2 m em volta do ponto pode pegar o lote vizinho: cada feição é lida à parte
     # (antes era só a primeira do XML, que podia ser a do vizinho).
     membros = re.findall(r"<wfs:member>(.*?)</wfs:member>", xml, re.S) or [xml]
+    if not any(re.search(rf"<{_CAMPO_ATUAL}[\s>/]", m) for m in membros) and re.search(r"<wfs:member", xml):
+        # há feições, mas nenhuma com o campo da altura: a camada mudou de formato. Não é "sem restrição".
+        raise CindactaError("Camada de altimetria aeronáutica da PBH sem o campo da altura")
     feicoes = []
     for m in membros:
         atual = campo(m, _CAMPO_ATUAL)

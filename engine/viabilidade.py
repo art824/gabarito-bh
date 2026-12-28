@@ -56,13 +56,14 @@ def lateral_para_h(h: float, fator_b: float, lat_piso=None) -> float:
 
 
 def areas_por_h(poly_desenho, testadas, af_por_rua, af_exc, fator_b, to_m2_max, tp_m2,
-                lat_piso=None, h_max: int = H_MAX, orcamento_s: float = 6.0) -> dict:
+                lat_piso=None, h_max: int = H_MAX, orcamento_s: float = 6.0, lat_fixo=None) -> dict:
     """Tabela [[H, lateral_m, area_m2, limitante], ...] para H = 1, 2, ... até o primeiro
     H sem área (incluído, com área 0) ou h_max.
 
     area = mínimo entre o envelope dos afastamentos para esse H, a TO (m²) e a área do lote
     menos a TP (m²); limitante = "afastamentos", "TO" ou "TP" (o que deu o mínimo). TO/TP None
-    (não verificados) não limitam, e a tela diz isso.
+    (não verificados) não limitam, e a tela diz isso. lat_fixo: laterais e fundos fixos no lugar
+    da fórmula da t.4 (Zeis, edificação de até 13 m: 0,9 m).
 
     Varredura de baixo para cima que para no PRIMEIRO zero, como calcular_altura_maxima
     (o recuo por aresta pode ter um "solavanco" numérico em lote côncavo; uma área que
@@ -77,7 +78,7 @@ def areas_por_h(poly_desenho, testadas, af_por_rua, af_exc, fator_b, to_m2_max, 
     completo = True
     h_zero = None
     for h in range(1, int(h_max) + 1):
-        lateral = round(lateral_para_h(h, fator_b, lat_piso), 4)
+        lateral = round(lat_fixo if lat_fixo is not None else lateral_para_h(h, fator_b, lat_piso), 4)
         if lateral not in memo:
             if time.perf_counter() - t0 > orcamento_s:
                 completo = False
@@ -89,7 +90,10 @@ def areas_por_h(poly_desenho, testadas, af_por_rua, af_exc, fator_b, to_m2_max, 
                 opcoes.append((to_m2_max, "TO"))
             if livre_tp is not None:
                 opcoes.append((max(0.0, livre_tp), "TP"))
-            memo[lateral] = min(opcoes, key=lambda o: o[0])   # empate: fica o primeiro (afastamentos, depois TO)
+            # empate (até 0,05 m², arredondamento da TO e da TP sobre a mesma área): fica o primeiro da lista
+            # (afastamentos, depois TO, depois TP), para não dizer "TP" quando TO e TP dão a mesma área
+            menor = min(o[0] for o in opcoes)
+            memo[lateral] = (menor, next(o[1] for o in opcoes if o[0] <= menor + 0.05))
         area, limitante = memo[lateral]
         if area < AREA_MIN_ANDAR:
             tabela.append([h, lateral, 0.0, None])
@@ -174,6 +178,14 @@ def parametros_ca(res: dict, area_lote) -> dict:
         qt_area_terreno = True
 
     ca_bas = _num(ca.get("ca_bas"))
+    ca_bas_txt = None if ca_bas is not None else (str(ca.get("ca_bas")) if ca.get("ca_bas") else None)
+    ca_obs = ca.get("obs")
+    # PA-1: a t.10 traz "0,05/0,3" e a obs. 1 diz que o CAbas 0,3 vale só para terreno de propriedade privada
+    # (0,05 no público); a obs. 2 condiciona a superação em terreno público à anuência do órgão ambiental
+    if sigla == "PA-1" and ca_bas is None:
+        ca_bas, ca_bas_txt, ca_obs = 0.3, None, None
+        avisos.append("PA-1: o CA básico de 0,3 vale só para terreno de propriedade privada; se o terreno for público, é "
+                      "0,05, e passar dele depende de anuência prévia do órgão ambiental (Anexo XII, t.10, obs. 1 e 2).")
     ca_max = None if sem_max else _num(ca.get("ca_max"))
     ca_cent = None if sem_cent else _num(ca.get("ca_cent"))
     teto, teto_nome = None, None
@@ -181,9 +193,19 @@ def parametros_ca(res: dict, area_lote) -> dict:
         teto, teto_nome = ca_cent, "CA de centralidade"
     elif ca_max is not None:
         teto, teto_nome = ca_max, "CA máximo"
+    # sem número para o teto, mas a lei tem um: Não verificado com o texto da lei, nunca "sem CA acima do básico"
+    teto_nv = None
+    if teto is None:
+        brutos = [(nome, ca.get(k)) for nome, k, sem in (("CAmax", "ca_max", sem_max), ("CAcent", "ca_cent", sem_cent))
+                  if not sem and ca.get(k) not in (None, "") and _num(ca.get(k)) is None]
+        if brutos:   # ex.: Aeis-1, "2,5 (área bruta)"
+            teto_nv = "; ".join(f"{n} {v}" for n, v in brutos) + " na t.10, sem número aplicável aqui"
+        elif centralidade is None and ca_cent is not None and ca_max is None:   # ex.: OM-4, só CAcent
+            teto_nv = (f"CAcent {ca_cent:g}".replace(".", ",") + " se o lote estiver em área de centralidade (art. 108, § 2º); "
+                       "a centralidade local não foi verificada neste lote")
     if centralidade is None and ca_cent is not None and (ca_max is None or ca_cent > ca_max):
         avisos.append(f"Centralidade local não verificada neste lote: se ele estiver numa área de centralidade, "
-                      f"vale o CA de centralidade ({ca_cent:g}) no lugar do máximo (Lei 11.181/19, art. 108, § 2º).")
+                      f"vale o CA de centralidade ({str(ca_cent).replace('.', ',')}) no lugar do máximo (Lei 11.181/19, art. 108, § 2º).")
     # Anexo XII, t.10, observação da Agee: "a superação do CAbas é admitida apenas para terrenos com área
     # superior a 720,0 m²"; e a Lei 11.181/19, art. 110: uso residencial proibido em Agee (§ 2º) e, em Ageuc
     # privada, residencial limitado a CA 1,0 (§ 4º)
@@ -200,6 +222,18 @@ def parametros_ca(res: dict, area_lote) -> dict:
                       "residencial ou misto (Lei 11.181/19, art. 110, § 4º).")
     if teto is not None and ca_bas is not None and teto <= ca_bas:
         teto, teto_nome = None, None    # não há o que superar com outorga
+
+    # Projeto Viário Prioritário: Anexo XII, t.10, linha PVP. Itens 2 a 4: CAbas do zoneamento, área total edificada até
+    # 1.000 m², sem CAmax/CAcent, altura até 8,0 m. Item 5: sobre Zeis-1, Zeis-2 e Aeis-2 os critérios são definidos em
+    # conjunto pelos órgãos de habitação e mobilidade (nada a calcular). Item 6 (equipamento municipal) só vale para esse uso.
+    pvp = None
+    if any(str(a).startswith("Lote atingido por Projeto Viário Prioritário") for a in res.get("alertas") or []):
+        if sigla.replace("_", "-") in ("ZEIS-1", "ZEIS-2", "AEIS-2"):
+            pvp = "conjunto"
+            ca_bas, ca_bas_txt = None, "definido em conjunto pelos órgãos de habitação e de mobilidade (PVP sobre Zeis/Aeis-2)"
+        else:
+            pvp = {"alt_m": 8.0, "area_max": 1000.0}
+        teto, teto_nome, teto_nv = None, None, None
 
     quota_bruta = ca.get("qt_cent_m2_un") if (centralidade and ca.get("qt_cent_m2_un") is not None) else ca.get("qt_m2_un")
     quota = quota_do_lote(quota_bruta, area_lote)
@@ -221,16 +255,17 @@ def parametros_ca(res: dict, area_lote) -> dict:
         unidades_txt = "Não verificado: sem quota numérica para este lote"
 
     return {
-        "ca_bas": ca_bas, "ca_bas_txt": None if ca_bas is not None else (str(ca.get("ca_bas")) if ca.get("ca_bas") else None),
-        "ca_teto": teto, "ca_teto_nome": teto_nome,
+        "ca_bas": ca_bas, "ca_bas_txt": ca_bas_txt,
+        "ca_teto": teto, "ca_teto_nome": teto_nome, "ca_teto_nv": teto_nv,
+        "pvp": pvp,
         "centralidade": centralidade,
         "quota": quota if isinstance(quota, (int, float)) else None,
         "quota_sem_limite": quota == "sem_limite",
         "unidades": unidades, "unidades_txt": unidades_txt,
         # a da Agee (720 m², art. 110) já vem nos avisos acima; a da CR (terreno acima de 750 m²) só vale acima
         # desse limite, e viabilidade.js a mostra com a área do lote
-        "ca_obs": None if (sigla == "AGEE" or str(ca.get("obs") or "").startswith("Centralidade Regional: terrenos >750m2"))
-                  else ca.get("obs"),
+        "ca_obs": None if (sigla == "AGEE" or str(ca_obs or "").startswith("Centralidade Regional: terrenos >750m2"))
+                  else ca_obs,
         "avisos_ca": avisos,
     }
 
@@ -245,7 +280,7 @@ def _r(v: float, casas: int) -> float:
     return math.floor(v * f + 0.5) / f
 
 
-def resumir(tabela, pe_direito: float, teto_m, area_lote, ca_bas, ca_teto) -> dict:
+def resumir(tabela, pe_direito: float, teto_m, area_lote, ca_bas, ca_teto, area_max=None) -> dict:
     """Andares que cabem, área de cada um e o confronto com o CA.
 
     - andar k (1 = térreo): laje de cobertura a k x pé-direito; o afastamento usa o H
@@ -253,7 +288,8 @@ def resumir(tabela, pe_direito: float, teto_m, area_lote, ca_bas, ca_teto) -> di
     - área possível = mínimo entre o potencial do CA e a soma das áreas dos andares que cabem;
     - andares para usar o CA = o menor número de andares cuja soma alcança o potencial.
     Toda a área dos andares é tratada como computável (as áreas não computadas da t.7.1 do
-    Anexo XII ficam fora da conta, e isso é dito na tela)."""
+    Anexo XII ficam fora da conta, e isso é dito na tela). area_max: teto de área em m² além do CA
+    (Projeto Viário Prioritário, t.10: área total edificada até 1.000 m²)."""
     por_h = {int(l[0]): l for l in tabela}
     h_ultimo = max(por_h) if por_h else 0
     zerou = bool(tabela) and float(tabela[-1][2]) < AREA_MIN_ANDAR   # a tabela termina no primeiro H sem área
@@ -291,6 +327,8 @@ def resumir(tabela, pe_direito: float, teto_m, area_lote, ca_bas, ca_teto) -> di
         if ca is None or area_lote is None:
             return None
         potencial = _r(area_lote * ca, 2)
+        if area_max is not None:
+            potencial = min(potencial, area_max)
         if n_vol == 0:
             return {"ca": ca, "potencial": potencial, "area": 0.0, "andares": 0,
                     "limitante": "volume", "cabe_todo": False, "sobra_ca": potencial}
@@ -305,6 +343,8 @@ def resumir(tabela, pe_direito: float, teto_m, area_lote, ca_bas, ca_teto) -> di
     # o melhor N, limitado pelo potencial do CA mais alto que houver
     teto_ca = ca_teto if ca_teto is not None else ca_bas
     pot = None if (teto_ca is None or area_lote is None) else _r(area_lote * teto_ca, 2)
+    if pot is not None and area_max is not None:
+        pot = min(pot, area_max)
     reto, melhor = None, 0.0
     for a in andares:
         v = a["n"] * a["area"]
@@ -327,3 +367,25 @@ def resumir(tabela, pe_direito: float, teto_m, area_lote, ca_bas, ca_teto) -> di
         "maximo": confronto(ca_teto),
         "reto": reto,
     }
+
+
+def _chave_regime(r):
+    p = r["maximo"] or r["basico"]
+    return p["area"] if p else r["area_volume"]
+
+
+def resumir_regimes(volume, pe_direito: float, teto_m, area_lote, ca_bas, ca_teto, area_max=None):
+    """(resultado, "principal" | "alternativa"). Algumas regras do Anexo XII mudam com a altura TOTAL da
+    edificação, não andar a andar: Zeis e Aeis até 13 m (t.3.1, notas 1 e 2; t.4) e ADE Barragem Santa
+    Lúcia acima de 15 m (t.3.1 e t.4). Nesses lotes o servidor manda, além da tabela principal, a
+    `alternativa`: a tabela da outra regra, que só vale para edificação de até `ate_m` metros. Fica a que
+    dá mais área (empate: a alternativa, mais baixa). Espelhada em viabilidade.js (resumirRegimes)."""
+    r = resumir(volume["tabela"], pe_direito, teto_m, area_lote, ca_bas, ca_teto, area_max)
+    alt = volume.get("alternativa")
+    if not alt:
+        return r, "principal"
+    teto_a = alt["ate_m"] if teto_m is None else min(teto_m, alt["ate_m"])
+    ra = resumir(alt["tabela"], pe_direito, teto_a, area_lote, ca_bas, ca_teto, area_max)
+    if _chave_regime(ra) + 0.05 >= _chave_regime(r):
+        return ra, "alternativa"
+    return r, "principal"
