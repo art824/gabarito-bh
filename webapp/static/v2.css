@@ -400,3 +400,5 @@ html.lado #mapa-lote > button, html.lado #mapa-lote > a, .no-estudo #mapa-lote >
 .ficha .aba-estudar .estudo-painel .sol-painel > .fsec-fontes, .ficha .aba-estudar .estudo-painel .vt-painel > .fsec-fontes { padding-bottom: 4px; }
 .ficha .aba-estudar .estudo-painel .vt-painel details .vt-ter-tit { font: 600 11px/1.4 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--grafite); }
 .ficha .aba-estudar .estudo-painel .vt-painel details .vt-ter-tit + .est-seg { margin-top: 6px; }
+/* o pé-direito da Viabilidade é um grupo de um controle só: as mesmas linhas dos grupos do Sol e do Vento */
+.ficha .aba-estudar .estudo-painel .viab-pd.est-faixa { margin: 14px 0 0; padding: 12px 0 14px; border-top: 1px solid var(--linha); border-bottom: 1px solid var(--linha); }
