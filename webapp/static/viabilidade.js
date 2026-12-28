@@ -156,7 +156,7 @@
     if (!A.length) return "";
     var max = r.maximo || r.basico, nCA = max ? max.andares : 0, linhas = "";
     A.forEach(function (a) {
-      linhas += "<tr" + (a.n <= nCA ? ' class="no-ca"' : "") + "><td>" + a.n + "º</td><td>" + g(a.altura) + (a.h !== a.altura ? " <small>(H " + a.h + ")</small>" : "") + "</td><td>" + g(a.lateral) + "</td><td>" + n0(a.area) +
+      linhas += "<tr" + (a.n <= nCA ? ' class="no-ca"' : "") + "><td>" + (a.n === 1 ? "térreo" : a.n + "º") + "</td><td>" + g(a.altura) + (a.h !== a.altura ? " <small>(H " + a.h + ")</small>" : "") + "</td><td>" + g(a.lateral) + "</td><td>" + n0(a.area) +
         (a.limitante === "TO" || a.limitante === "TP" ? "<small> " + a.limitante + "</small>" : "") + "</td><td>" + n0(a.acumulado) + "</td></tr>";
     });
     return '<details class="viab-andar"><summary>Andar a andar (' + A.length + ")</summary>" +
@@ -240,7 +240,7 @@
     h += '<span class="viab-k">' + (temMax ? "Com outorga onerosa · " + esc(D.ca_teto_nome) + " " + ca(D.ca_teto) : "Pelo CA básico" + (D.ca_bas != null ? " " + ca(D.ca_bas) : "")) + "</span>";
     if (princ) {
       h += '<p class="viab-grande"><b>' + n0(princ.area) + "</b> <i>m²</i></p>";
-      h += '<p class="viab-andares">' + (princ.andares ? "em <b>" + and(princ.andares) + "</b> · " + g(princ.andares * pe) + " m de altura" : "nenhum andar cabe") + "</p>";
+      h += '<p class="viab-andares">' + (princ.andares ? "em <b>" + and(princ.andares) + "</b>" + (princ.andares > 1 ? ", contando o térreo" : ", só o térreo") + " · " + g(princ.andares * pe) + " m de altura" : "nenhum andar cabe") + "</p>";
     } else if (potMax != null || potBas != null) {
       h += '<p class="viab-grande"><b>' + n0(temMax && potMax != null ? potMax : potBas) + '</b> <i>m²</i></p><p class="viab-andares">andares: ' + NV + "</p>";
     } else {
@@ -275,7 +275,7 @@
       c += cel("Projeção máxima (térreo)", r.n_volume ? m2(r.terreo_area) : "0 <i>m²</i>", r.n_volume ? lt + "." + (menor ? " Diminui a partir do " + menor.n + "º andar (laje a " + g(menor.altura) + " m), com os afastamentos." : " Igual em todos os andares que cabem.") : "o recuo não deixa área");
     } else c += cel("Projeção máxima (térreo)", NV, "sem o desenho dos afastamentos");
     c += cel("Potencial básico", potBas != null ? m2(potBas) : NV, D.ca_bas != null ? "CA " + ca(D.ca_bas) + " × área, sem contrapartida" : "CA da zona: " + esc(D.ca_bas_txt || "sem número"));
-    c += cel("Potencial máximo", temMax ? (potMax != null ? m2(potMax) : NV) : "—", temMax ? (D.ca_teto_nome + " " + ca(D.ca_teto) + " × área, com outorga onerosa") : "sem CA acima do básico para este lote");
+    c += cel("Potencial máximo", temMax ? (potMax != null ? m2(potMax) : NV) : "—", temMax ? (esc(D.ca_teto_nome) + " " + ca(D.ca_teto) + " × área, com outorga onerosa") : "sem CA acima do básico para este lote");
     if (r) {
       var fimTxt = r.fim === "teto" ? "pelo teto de " + g(teto.m) + " m, " + teto.nome : r.fim === "afastamentos" ? "pelos afastamentos" : "até onde foi calculado";
       c += cel("Andares que cabem", r.n_volume ? and(r.n_volume) : "nenhum", r.n_volume ? "até " + g(r.altura_volume) + " m, " + fimTxt + (T.quem.length ? "; falta verificar " + T.quem.join(" e ") : "") : "");
