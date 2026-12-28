@@ -90,7 +90,7 @@ html.lado #mapa-lote { --faixa-t: 0px !important; --faixa-b: 0px !important; --b
 .mkf-barras li > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 560px) { .mkf-topo { padding: 16px 16px 0; } .mkf-barras li { grid-template-columns: 92px 1fr auto; gap: 7px; } }
 /* sai a regra de "uma tela só" do Mercado: o rodapé e o apoio voltam */
-@media screen { body:has(.ficha[data-aba="mercado"]) footer, body:has(.ficha[data-aba="mercado"]) .doacao-cartao { display: revert !important; } .ficha[data-aba="mercado"] { margin-bottom: 24px; box-shadow: var(--sombra3d, 10px 10px 0 rgba(20,32,44,.12)); } }
+@media screen { body:has(.ficha[data-aba="mercado"]) footer { display: revert !important; } body:has(.ficha[data-aba="mercado"]) .doacao-cartao { display: flex !important; } .ficha[data-aba="mercado"] { margin-bottom: 24px; } }
 
 /* pedido de 26/12: a ficha ao lado é um cartão solto, e o mapa se desmancha no papel por trás dela, como na aba da lei */
 @media screen and (min-width: 900px) {
@@ -233,7 +233,8 @@ html.lado #mapa-lote > button, html.lado #mapa-lote > a, .no-estudo #mapa-lote >
 .subcard-titulo + .mkf-caixa { margin-top: 0; }   /* encostado no subtítulo, como .subcard-titulo + .celulas na ficha da lei */
 .mkf-espera { margin: 0; padding: 28px 24px; }
 /* a caixa do "i" aberta entra entre o cabeçalho e as células, que perdiam a linha de cima */
-.fsec-cab + .porque-caixa.aberta + .celulas { border-top-style: solid; border-top-width: 1.5px; }
+.fsec-cab + .porque-caixa.aberta + .celulas { border-top: 1.5px solid var(--tinta); }
+:root[data-tema="escuro"] .fsec-cab + .porque-caixa.aberta + .celulas { border-top-color: var(--borda-suave); }
 .mkf-caixa .mkf-nota { margin: 8px 0 0; }
 .mkf-texto { padding: 15px 18px; }
 .mkf-texto p { margin: 0 0 8px; font-size: 13px; line-height: 1.55; color: var(--tinta-2); }

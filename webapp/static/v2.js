@@ -80,7 +80,7 @@
   /* entre a ficha embaixo e a vista lateral (27/12): nada se apaga. A caixa do mapa voa do lugar antigo para o novo (o MapLibre se
      redesenha a cada quadro, mapa.js "voando"), a câmera anda junto, a ficha antiga se desfaz por cima e a nova entra deslizando. */
   var VOO = 820, CURVA = "cubic-bezier(.65,0,.35,1)", PROPS = ["position", "left", "top", "right", "bottom", "width", "height", "margin-top", "margin-bottom", "margin-left", "margin-right", "transition", "transform"];
-  var pendente = null, contaTroca = 0, acabarVoo = null;
+  var pendente = null, contaTroca = 0, acabarVoo = null, saiAtual = null;
   function suave(t) { return t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
   function navBaixo() { var n = document.querySelector("nav"); return n ? n.getBoundingClientRect().bottom : 0; }
   function caixa(r) { return { left: r.left, top: r.top, width: r.width, height: r.height }; }
@@ -141,7 +141,7 @@
     a.onfinish = tirar; setTimeout(tirar, (ms || 380) + 400);
   }
   function mapaGL() { return window.GabaritoMapa || (window.GabaritoCena && window.GabaritoCena.map) || null; }
-  function pose(m) { var c = m.getCenter(), p = m.getPadding(); return { center: [c.lng, c.lat], zoom: m.getZoom(), pitch: Math.max(m.getPitch(), mapa.classList.contains("mapa-3d") ? (window.innerWidth <= 780 ? 50 : 55) : 0), bearing: m.getBearing(), padding: { top: p.top, bottom: p.bottom, left: p.left, right: p.right }, minZoom: m.getMinZoom() }; }
+  function pose(m) { var c = m.getCenter(), p = m.getPadding(); return { center: [c.lng, c.lat], zoom: m.getZoom(), pitch: m.getPitch(), bearing: m.getBearing(), padding: { top: p.top, bottom: p.bottom, left: p.left, right: p.right }, minZoom: m.getMinZoom() }; }
   /* a caixa do mapa de r0 até onde ela fica (r1), redimensionando de verdade; no fim volta a obedecer ao CSS sem mudar de tamanho */
   function voar(r0, r1, fim) {
     var guardado = PROPS.map(function (k) { return [k, mapa.style.getPropertyValue(k), mapa.style.getPropertyPriority(k)]; });
@@ -151,8 +151,8 @@
     mapa.classList.add("voando", "sol-oculto");
     window.gabVoo = r1;
     /* durante o voo o mapa redesenha a cada quadro: com menos pixels pesa bem menos e, em 0,8 s, não se vê a diferença */
-    var mv = mapaGL(), dprAntes = null;
-    try { if (mv && mv.getPixelRatio() > 1.25) { dprAntes = mv.getPixelRatio(); mv.setPixelRatio(1.25); } } catch (e) {}   // quem calcula câmera durante o voo (mercado.js) usa o tamanho de destino
+    var mv = mapaGL(), dprAntes = false;   // devolve o que havia (null = seguir a tela, que muda com zoom do navegador ou outro monitor)
+    try { if (mv && mv.getPixelRatio() > 1.25) { dprAntes = { v: mv._overridePixelRatio == null ? null : mv._overridePixelRatio }; mv.setPixelRatio(1.25); } } catch (e) {}   // quem calcula câmera durante o voo (mercado.js) usa o tamanho de destino
     mapa.style.setProperty("position", "fixed", "important");
     ["right", "bottom"].forEach(function (k) { mapa.style.setProperty(k, "auto", "important"); });
     ["margin-top", "margin-bottom", "margin-left", "margin-right"].forEach(function (k) { mapa.style.setProperty(k, "0", "important"); });
@@ -169,12 +169,13 @@
       mapa.style.setProperty("transition", "none", "important");
       guardado.forEach(function (g) { if (g[1]) mapa.style.setProperty(g[0], g[1], g[2]); else mapa.style.removeProperty(g[0]); });
       mapa.classList.remove("voando"); window.gabVoo = null;
-      if (dprAntes) try { mv.setPixelRatio(dprAntes); } catch (e) {}
+      if (dprAntes) try { mv.setPixelRatio(dprAntes.v); } catch (e) {}
+      window.gabTrocando = false;   // o resize abaixo tem de valer (mapa.js e palco.js ignoram os do meio da troca)
       void mapa.offsetWidth;
       if (!guardado.some(function (g) { return g[0] === "transition" && g[1]; })) mapa.style.removeProperty("transition");
       window.dispatchEvent(new Event("resize"));
       conferirTela(); setTimeout(conferirTela, 300); setTimeout(conferirTela, 1200);
-      requestAnimationFrame(function () { mapa.classList.remove("sol-oculto"); });
+      requestAnimationFrame(function () { if (!mapa.classList.contains("voando")) mapa.classList.remove("sol-oculto"); });   // se outro voo já começou, ele é que tira
       if (semFim !== true) try { fim(); } catch (e) { soltarTroca(); }
     }
     acabarVoo = acabar;
@@ -213,7 +214,7 @@
         trocando = false; window.gabTrocando = false;
         var poseVelha = window.gabPoseLei;
         if (!vai) setTimeout(function () { if (window.gabPoseLei === poseVelha) window.gabPoseLei = null; }, 400);   // um clique novo já guardou outra
-        montarSol();
+        setTimeout(montarSol, 120);   // fora do quadro em que o voo termina (montar o estudo pesa); montarSol confere a aba de novo
         var p = pendente; pendente = null;
         if (p && p[0] !== aba()) p[1]();
       });
@@ -226,6 +227,7 @@
         m.easeTo({ center: q.center, zoom: q.zoom, pitch: q.pitch, padding: q.padding, duration: VOO, easing: suave, essential: true });
       }
       if (sai) try { sai.cancel(); } catch (e) {}
+      saiAtual = null;
       entrarFicha(vai ? "translate(-36px, 0)" : "translate(0, 110px)", vai ? 260 : 60, vai ? 600 : 780);
       if (!vai) document.querySelectorAll(".consulta-topo > .modos, .consulta-topo > .caixa-busca").forEach(function (b) {
         try { b.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420, delay: 220, easing: "ease", fill: "backwards" }); } catch (e) {}
@@ -237,6 +239,11 @@
     trocando = false; window.gabTrocando = false; fazendo = false; window.gabVoo = null; pendente = null;
     var a = acabarVoo; acabarVoo = null;
     if (a) try { a(true); } catch (e) {}   // devolve os estilos que o voo pôs na caixa
+    if (saiAtual) try { saiAtual.cancel(); } catch (e) {}   // a ficha que saía não fica invisível
+    saiAtual = null;
+    var ab = aba();
+    ficha.querySelectorAll(".abas [data-aba]").forEach(function (b) { var s = b.getAttribute("data-aba") === ab; b.setAttribute("aria-selected", s ? "true" : "false"); b.tabIndex = s ? 0 : -1; });
+    try { montarSol(); } catch (e) {}
     mapa.classList.remove("voando", "sol-oculto", "sem-transicao");
     window.dispatchEvent(new Event("resize"));
   }
@@ -260,14 +267,16 @@
         copiar(g, ficha, true);
         document.querySelectorAll(".consulta-topo > .modos, .consulta-topo > .caixa-busca").forEach(function (b) { copiar(g, b, false); });
       }, "translate(0, 26px)", 360);
-      return trocar(nova, fazer, vai, m, saiDaLei, voltaPraLei), true;
+      try { trocar(nova, fazer, vai, m, saiDaLei, voltaPraLei); } catch (e) { soltarTroca(); }
+      return true;
     }
     /* voltando: a cópia perderia o desenho da coluna (ele depende da vista lateral), então o próprio cartão sai para a esquerda
        e o estudo de sol se desfaz por cima do mapa; só então a página muda e o mapa voa de volta */
     fantasma(copiarSol, "none", 620, 0);
     var sai = null;
     try { sai = ficha.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translate(-30px, 0)" }], { duration: 230, easing: "cubic-bezier(.4,0,.8,.4)", fill: "forwards" }); } catch (e) {}
-    setTimeout(function () { trocar(nova, fazer, vai, m, saiDaLei, voltaPraLei, sai); }, sai ? 230 : 0);
+    saiAtual = sai;
+    setTimeout(function () { try { trocar(nova, fazer, vai, m, saiDaLei, voltaPraLei, sai); } catch (e) { soltarTroca(); } }, sai ? 230 : 0);
     return true;
   };
   new MutationObserver(aplicar).observe(ficha, { attributes: true, attributeFilter: ["data-aba"] });
