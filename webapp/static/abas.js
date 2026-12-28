@@ -90,6 +90,7 @@
   function soltarAltura() { ficha.style.height = ficha.style.transition = ficha.style.overflow = ""; }
   function deslizar(de) {
     clearTimeout(relogioAltura); soltarAltura();
+    if (document.documentElement.classList.contains("lado")) return;   // ao lado a altura é fixa e o clip travava a rolagem por meio segundo
     var para = ficha.offsetHeight;
     if (!de || de === para) return;
     ficha.style.height = de + "px"; ficha.style.overflow = "clip";    // "clip" não desfaz a barra de abas grudada
@@ -105,6 +106,8 @@
     /* na troca entre a ficha de baixo e a do lado, quem desfaz o antigo e traz o novo é o v2.js: aqui só a troca */
     var junto = gesto && window.gabTrocando;
     var antesH = gesto && !junto ? ficha.offsetHeight : 0;
+    /* ao lado (Estudos/Baixar) quem rola é a própria ficha: a aba nova abre do começo, e a cópia que se desfaz fica no lugar certo */
+    if (gesto && !junto && document.documentElement.classList.contains("lado") && ficha.scrollTop) ficha.scrollTop = 0;
     if (gesto && !junto) cruzar();
     ficha.setAttribute("data-aba", aba);
     botoes.forEach(function (b) {
