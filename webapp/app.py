@@ -649,7 +649,9 @@ def _montar_potencial(res: dict) -> dict | None:
         "quota_sem_limite": quota_sem_limite,
         "m2_bas": round(area * ca_bas) if area else None,
         "m2_max": round(area * ca_max) if (area and ca_max) else None,
-        "unidades": int((area * ca_bas) // quota) if (area and quota and quota > 0) else None,
+        # quota de TERRENO por unidade habitacional (Anexo XII, t.10): unidades = área do terreno ÷ QT
+        # (antes dividia o potencial básico, o que só coincide com CA básico 1,0)
+        "unidades": int(area // quota) if (area and quota and quota > 0) else None,
         "vezes_maior": round(ca_max / ca_bas, 1) if (ca_max and ca_max > ca_bas) else None,
         "h_bas": round(h_bas, 1),
         "h_max": round(h_max, 1) if h_max else None,
@@ -1347,6 +1349,53 @@ def consulta_estudo():
     return jsonify(desenho)
 
 
+def _atencao_viabilidade(res: dict) -> tuple[list, list]:
+    """Avisos do estudo de viabilidade que valem para ESTE lote e vêm do motor (não do pé-direito):
+    (atencao, nao_verificado). Só texto, sem rede nem camada nova. Os avisos que o navegador já tem
+    (tetos da PBH, TO/TP, rua estimada, exceções de CA/quota) ele junta aos daqui na mesma caixa."""
+    ficha = res.get("ficha") or {}
+    esp = ficha.get("especiais") or {}
+    camadas = res.get("camadas_disponiveis") or {}
+    atencao, nao = [], []
+    if any(str(a).startswith("Lote atingido por Projeto Viário Prioritário") for a in res.get("alertas") or []):
+        # Anexo XII, t.10, linha PVP (itens 2 a 6) e Lei 11.181/19, art. 114
+        atencao.append("Lote em área de Projeto Viário Prioritário (PVP): vale só o CA básico do zoneamento, sem CA máximo "
+                       "nem de centralidade, a área total edificada fica limitada a 1.000 m² e a altura a 8,0 m (Anexo XII, "
+                       "t.10; Zeis, Aeis-2 e equipamentos municipais têm critério próprio). A ocupação só é admitida se o "
+                       "imóvel não estiver declarado de utilidade pública para desapropriação (art. 114). A conta acima não "
+                       "aplica isso: confira na Prefeitura.")
+    if res.get("protecao_cultural"):
+        esferas = " e ".join(dict.fromkeys(p.get("esfera") for p in res["protecao_cultural"] if p.get("esfera")))
+        atencao.append("Lote em área de proteção cultural" + (f", esfera {esferas}" if esferas else "") + ": as diretrizes do "
+                       "patrimônio (altimetria, afastamentos, fachada) prevalecem sobre a regra geral e o licenciamento passa "
+                       "pelo órgão de patrimônio. A conta usa só o Plano Diretor.")
+    elif not all(camadas.get(k, True) for k in ("prot_iphan", "prot_iepha", "prot_cdpcm")):
+        nao.append("<b>Proteção cultural</b>: Não verificado neste servidor (camada ausente). Se houver, as diretrizes do "
+                   "patrimônio prevalecem.")
+    if res.get("app"):
+        atencao.append("Área de Preservação Permanente (APP) atinge o lote: a APP não é edificável e a conta não a "
+                       "desconta, então a área possível pode ser menor. Exige análise ambiental.")
+    elif not camadas.get("app", True):
+        nao.append("<b>Área de Preservação Permanente (APP)</b>: Não verificado neste servidor (camada ausente). Se "
+                   "atingir o lote, a parte atingida não é edificável.")
+    for e in ficha.get("excecoes_incidentes") or []:
+        regra = e.get("regra")
+        if e.get("tema") == "Limite de altimetria" and not esp.get("alt_max") and not esp.get("alt_aviso"):
+            # ADEs de "apenas edificação horizontal" (t.12): o teto numérico e o aviso por setor já vêm por outro caminho
+            if isinstance(regra, dict):
+                texto = str(regra.get("regra") or "") + (f" ({regra['obs']})" if regra.get("obs") else "")
+            else:
+                texto = str(regra)
+            if texto.startswith("apenas edificação horizontal"):
+                texto = "admitida " + texto   # redação da t.12
+            atencao.append(f"{e.get('ade')}: {texto} (Anexo XII, t.12). A conta de andares não aplica isso.")
+        elif e.get("tema") == "TP/TO e CA" and not ficha.get("fundo_vale"):
+            atencao.append(f"{e.get('ade')}: {_texto_regra(regra)}")   # conexão parcial; a inteira já muda CA e TP/TO
+    if esp.get("af_aviso"):
+        atencao.append("Afastamento frontal: " + esp["af_aviso"])
+    return atencao, nao
+
+
 def _montar_viabilidade(lat: float, lon: float) -> dict:
     """Dados do estudo de viabilidade (engine/viabilidade.py): CA, quota e a área que cabe em cada
     andar pelos afastamentos + TO + TP, para H inteiro. Mesma geometria de _calcular_desenho (contorno
@@ -1369,6 +1418,7 @@ def _montar_viabilidade(lat: float, lon: float) -> dict:
         "volume": None, "motivo_volume": None,
         **parametros_ca(res, area_lote),
     }
+    out["atencao"], out["nao_verifica"] = _atencao_viabilidade(res)
     sigla = (estudo["sigla"] or "").upper()
     if sigla.startswith(("ZEIS", "AEIS")):
         out["avisos_ca"].append("Zeis e Aeis têm afastamentos, altura na divisa e parâmetros próprios (Anexo XII, t.4, t.5 "

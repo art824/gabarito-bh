@@ -21,6 +21,10 @@
 .viab-painel .viab-limita b { color: var(--tinta); }
 .viab-painel .viab-alerta { margin: 9px 0 0; padding: 7px 10px; border-left: 3px solid var(--terra); background: var(--terra-fundo); font-size: 12.5px; line-height: 1.45; color: var(--terra); }
 
+/* atenção neste lote: logo abaixo da resposta, no aviso da casa (.cel-aviso) */
+.viab-painel .viab-atencao { margin: 12px 0 0; }
+.viab-painel .viab-sec .viab-atencao .celulas { margin-top: 0; }
+
 /* pé-direito: suposição do estudo, à vista */
 .viab-painel .viab-pd { margin: 14px 0 0; }
 .viab-painel .viab-pd label { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font: 600 10px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--grafite); }
@@ -67,6 +71,11 @@
 .viab-painel .viab-andar tr.no-ca td:first-child { box-shadow: inset 3px 0 0 var(--terra); }
 .viab-painel .viab-andar small { font-weight: 400; color: var(--grafite); }
 .viab-painel .viab-andar .viab-nota { padding: 8px 14px 10px; margin: 0; }
+
+/* como a conta foi feita, passo a passo */
+.viab-painel .viab-conta ol { margin: 0; padding: 10px 14px 6px 32px; }
+.viab-painel .viab-conta li { font-size: 12.5px; line-height: 1.5; color: var(--tinta-2); margin-bottom: 6px; }
+.viab-painel .viab-conta li b { color: var(--tinta); font-weight: 600; }
 
 /* o que não entra e o aviso de sempre */
 .viab-painel .viab-fora { margin: 14px 0 0; }

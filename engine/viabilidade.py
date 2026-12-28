@@ -227,7 +227,10 @@ def parametros_ca(res: dict, area_lote) -> dict:
         "quota": quota if isinstance(quota, (int, float)) else None,
         "quota_sem_limite": quota == "sem_limite",
         "unidades": unidades, "unidades_txt": unidades_txt,
-        "ca_obs": None if sigla == "AGEE" else ca.get("obs"),   # a da Agee (720 m², art. 110) já vem nos avisos acima
+        # a da Agee (720 m², art. 110) já vem nos avisos acima; a da CR (terreno acima de 750 m²) só vale acima
+        # desse limite, e viabilidade.js a mostra com a área do lote
+        "ca_obs": None if (sigla == "AGEE" or str(ca.get("obs") or "").startswith("Centralidade Regional: terrenos >750m2"))
+                  else ca.get("obs"),
         "avisos_ca": avisos,
     }
 

@@ -192,15 +192,89 @@
   function naoEntra(D, r) {
     var vol = D.volume || {}, l = [
       "<b>Altura máxima na divisa (AMD, t.5)</b>: a lei deixa construir encostado nas divisas até certa altura; a conta não usa isso.",
-      "<b>Áreas não computadas (t.7.1)</b>: uso comum e garagem até 0,7 m² por m² de área privativa não entram no CA, então o prédio pode ter mais área construída que o potencial.",
+      "<b>Áreas não computadas (t.7.1)</b>: ficam fora dos m² acima (veja a nota junto à resposta); o prédio pode ter mais área construída que o potencial.",
       "<b>Benefícios e outorga gratuita (t.7.2)</b>, TDC e BPH além do que já está no CA máximo.",
       "<b>Subsolo, desnível do terreno e vagas</b> (t.2): a conta supõe terreno plano e nenhum subsolo.",
       "<b>Exceções de ADE por setor</b>" + ((D.ades || []).length ? " (este lote está em " + esc(D.ades.join(", ")) + ")" : "") + " e o que não estiver no motor da ficha. Confira o bloco de exceções na aba A lei."
     ];
     if (vol.testada_m != null && vol.testada_m < 12) l.unshift("<b>Frente menor que 12 m (t.4, nota 7)</b>: a lei admite lateral de 1,5 m até H de 12 m com TO de 50%; não calculado aqui, pode dar mais área nos primeiros andares.");
     if (r.pe_direito > 4.5) l.unshift("<b>Pé-direito acima de 4,5 m (Anexo XII, item 6)</b>: em uso não residencial, a área desse compartimento conta em dobro no potencial. A conta não dobra.");
-    if (D.centralidade && D.area_lote > 750) l.unshift("<b>Centralidade, terreno acima de 750 m² (t.10)</b>: exige 15% do terreno como área de fruição pública" + (D.sigla === "CR" ? " e, em Centralidade Regional, um número mínimo de unidades (área ÷ 30) para uso residencial ou misto" : "") + ". Não descontado.");
+    (D.nao_verifica || []).forEach(function (x) { l.push(x); });   // textos fixos do servidor (app.py, _atencao_viabilidade)
     return '<div class="viab-fora"><p class="viab-fora-tit">O que esta conta não verifica</p><ul>' + l.map(function (x) { return "<li>" + x + "</li>"; }).join("") + "</ul></div>";
+  }
+
+  /* "Atenção neste lote": o que vale para ESTE lote e muda a leitura da resposta. Não depende do pé-direito, então fica fora do
+     que se refaz ao arrastar. Vem logo abaixo da resposta. */
+  function atencao(D, T) {
+    var vol = D.volume || {}, area = D.area_lote, av = [];
+    (D.atencao || []).forEach(function (a) { av.push(a); });
+    (D.avisos_ca || []).forEach(function (a) { av.push((/^ADE /.test(a) ? "Exceção de ADE (prevalece): " : "") + a); });
+    if (D.ca_obs) av.push(D.ca_obs);
+    /* Anexo XII, t.10, "Áreas de centralidades": vale só para terreno acima de 750 m² */
+    if (D.centralidade && (area == null || area > 750)) {
+      av.push((area == null ? "Se o terreno passar de 750 m² (a área deste lote não foi verificada): " : "Terreno acima de 750 m² em centralidade: ") +
+        "a ocupação exige destinar no mínimo 15% do terreno à fruição pública" +
+        (D.sigla === "CR" ? " e, na Centralidade Regional, um número mínimo de unidades habitacionais igual à área do terreno ÷ 30" +
+          (area != null ? " (aqui, " + g(area / 30) + ")" : "") + ", para uso residencial ou misto" : "") + " (Anexo XII, t.10). A conta não desconta isso.");
+    }
+    T.falta.forEach(function (f) { av.push(f); });
+    if (D.to_pct == null) av.push("Taxa de ocupação (TO): Não verificado. A área por andar não está limitada por ela.");
+    if (D.tp_pct == null) av.push("Taxa de permeabilidade (TP): Não verificado. Nenhuma área permeável foi descontada.");
+    if (vol.frentes && vol.frentes.some(function (f) { return f.estimada; })) av.push("Rua de frente estimada: confira se é essa a frente antes de usar os afastamentos.");
+    if (D.lat_aviso && D.volume) av.push(D.lat_aviso);
+    if (!av.length) return "";
+    return '<div class="viab-atencao"><p class="viab-fora-tit">Atenção neste lote</p><div class="celulas">' +
+      av.map(function (a) { return '<div class="cel cel-full cel-aviso">⚠ ' + esc(a) + "</div>"; }).join("") + "</div></div>";
+  }
+
+  /* "Como a conta foi feita", com os números deste lote e deste pé-direito (refeito ao arrastar) */
+  function comoConta(D, r, teto, T, pe) {
+    var vol = D.volume, area = D.area_lote, temMax = D.ca_teto != null, li = [];
+    var potBas = area != null && D.ca_bas != null ? area * D.ca_bas : null, potMax = area != null && temMax ? area * D.ca_teto : null;
+    li.push("<b>Potencial pelo coeficiente.</b> " + (potBas != null ? n0(area) + " m² de lote × CA básico " + ca(D.ca_bas) + " = " + n0(potBas) + " m²" +
+      (potMax != null ? "; × " + esc(D.ca_teto_nome) + " " + ca(D.ca_teto) + " = " + n0(potMax) + " m², com outorga onerosa" : "") + "." :
+      "Não verificado (" + (area == null ? "sem a área do lote" : "sem CA numérico") + ")."));
+    if (!vol || !r) {
+      li.push("<b>Projeção e andares.</b> Não verificado" + (D.motivo_volume ? ": " + esc(D.motivo_volume) : ".") );
+      return conta(li);
+    }
+    var A = r.andares, n = A.length, fr = vol.frentes || [], afs = fr.map(function (f) { return f.af; });
+    var mesmoAf = afs.every(function (x) { return x === afs[0]; });
+    var txtAf = !fr.length ? "o afastamento frontal" : mesmoAf ? (afs[0] == null ? "nenhum afastamento frontal exigido" : "o afastamento frontal de " + g(afs[0]) + " m" + (fr.length > 1 ? " em cada uma das " + fr.length + " frentes" : ""))
+      : "o afastamento frontal de cada frente (" + fr.map(function (f) { return (f.af == null ? "sem exigência" : g(f.af) + " m") + " na " + esc(f.rua); }).join(", ") + ")";
+    var p = "<b>Projeção de cada andar.</b> O contorno do lote (" + n0(vol.area_desenho) + " m²) menos " + txtAf + " e os laterais e de fundos da altura daquele andar";
+    if (n) p += ": " + g(A[0].lateral) + " m no térreo" + (n > 1 && A[n - 1].lateral !== A[0].lateral ? ", " + g(A[n - 1].lateral) + " m no " + n + "º andar (laje a " + g(A[n - 1].altura) + " m)" : n > 1 ? ", o mesmo até o " + n + "º andar" : "");
+    var lims = [];
+    if (vol.to_m2 != null) lims.push("pela TO de " + g(D.to_pct) + "% (" + n0(vol.to_m2) + " m²)");
+    if (vol.tp_m2 != null) lims.push("pela área que pode deixar de ser permeável (" + n0(vol.area_desenho) + " − " + n0(vol.tp_m2) + " m² da TP de " + g(D.tp_pct) + "% = " + n0(Math.max(0, vol.area_desenho - vol.tp_m2)) + " m²)");
+    if (lims.length) p += "; cada andar limitado " + lims.join(" e ");
+    p += ". " + (n ? "Térreo: " + n0(A[0].area) + " m²" + (n > 1 ? "; " + n + "º andar: " + n0(A[n - 1].area) + " m²" : "") + "." : "Os afastamentos não deixam área já no térreo.");
+    li.push(p);
+    var c = "<b>Andares que cabem.</b> ";
+    var depois = r.fim === "afastamentos" ? "no " + (n + 1) + "º andar, com laje a " + g((n + 1) * pe) + " m, os afastamentos já não deixam área"
+      : r.fim === "limite_calculo" ? (vol.completo === false ? "o cálculo parou pelo tempo em " + vol.h_calculado + " m (acima, Não verificado)" : "o cálculo vai até 100 m") : "";
+    if (teto) {
+      var nTeto = 0;
+      while (Math.round((nTeto + 1) * pe * 10000) / 10000 <= teto.m + EPS && nTeto < 400) nTeto++;
+      c += "Teto de " + g(teto.m) + " m (" + esc(teto.curto) + ") ÷ pé-direito de " + d1(pe) + " m = " + and(nTeto) + (r.fim === "teto" ? "." : "; mas " + depois + ", então cabem " + n + ".");
+    } else {
+      c += "Sem teto de altura " + (T.quem.length ? "verificado (falta " + T.quem.join(" e ") + ")" : "registrado") + ": andares de " + d1(pe) + " m até " +
+        (r.fim === "afastamentos" ? "os afastamentos não deixarem área: " + and(n) + "; " + depois + "." : "onde foi calculado: " + and(n) + "; " + depois + ".");
+    }
+    li.push(c);
+    if (n) li.push("<b>Volume.</b> " + (n === 1 ? "O térreo soma " : "Os " + n + " andares somam ") + n0(r.area_volume) + " m², até " + g(r.altura_volume) + " m de altura.");
+    function res(x, nome) {
+      return nome + ": o menor entre " + n0(x.potencial) + " m² (coeficiente) e " + n0(r.area_volume) + " m² (volume) = <b>" + n0(x.area) + " m²</b>" +
+        (x.andares ? ", em " + and(x.andares) + (x.limitante === "CA" && x.andares < n ? " (o CA se esgota no " + x.andares + "º)" : "") : "") + ".";
+    }
+    var rs = [];
+    if (r.maximo) rs.push(res(r.maximo, "Com outorga"));
+    if (r.basico) rs.push(res(r.basico, r.maximo ? "Sem outorga" : "Pelo CA básico"));
+    li.push("<b>Resultado.</b> " + (rs.length ? rs.join(" ") : "Não verificado (sem a área do lote ou sem CA numérico): só o volume, " + n0(r.area_volume) + " m²."));
+    return conta(li);
+  }
+  function conta(li) {
+    return '<details class="viab-andar viab-conta"><summary>Como a conta foi feita</summary><ol>' + li.map(function (t) { return "<li>" + t + "</li>"; }).join("") + "</ol></details>";
   }
 
   /* monta a seção uma vez; ao mudar o pé-direito só a resposta e o porquê se refazem: o controle fica (quem arrasta não perde o
@@ -228,7 +302,7 @@
   function html(D, estudo, pe) {
     var p = partes(D, estudo, pe);
     return '<section class="fsec viab-sec"><header class="fsec-cab"><h3>Viabilidade</h3><span class="fonte mono">Anexo XII · conta do Gabarito</span></header>' +
-      '<div class="viab-topo" aria-live="polite">' + p.topo + "</div>" + p.pd + '<div class="viab-resto">' + p.resto + "</div></section>";
+      '<div class="viab-topo" aria-live="polite">' + p.topo + "</div>" + atencao(D, tetoDoLote(estudo.tetos)) + p.pd + '<div class="viab-resto">' + p.resto + "</div></section>";
   }
   function partes(D, estudo, pe) {
     var T = tetoDoLote(estudo.tetos), teto = T.teto, vol = D.volume, area = D.area_lote;
@@ -255,6 +329,7 @@
       else lim = "O que limita " + (r.fim === "afastamentos" ? "são " : "é ") + "<b>" + explicarFim(r, teto, D) + "</b>: cabem " + and(r.n_volume) + ", " + n0(r.area_volume) + " m². Faltam " + n0(princ.sobra_ca) + " m² para usar todo o CA.";
       h += '<p class="viab-limita">' + lim + "</p>";
     } else if (!vol && D.motivo_volume) h += '<p class="viab-limita">' + esc(D.motivo_volume) + "</p>";
+    if (princ || potMax != null || potBas != null) h += '<p class="viab-nota">Os m² são de área líquida, a que conta no coeficiente. Uso comum e estacionamento, até 0,7 m² por m² de área líquida das unidades autônomas, não entram nela (Anexo XII, t.7.1): vêm por cima e podem pedir mais andares.</p>';
     if (T.quem.length && r && r.n_volume) h += '<p class="viab-alerta">Altura liberada no lote: falta verificar ' + T.quem.join(" e ") + ". Confira antes de contar com " + and(princ && princ.andares ? princ.andares : r.n_volume) + ".</p>";
     h += "</div>";
     var topo = h;
@@ -296,16 +371,8 @@
       c += cel("Já construído (IPTU)", m2(estudo.iptu_area), alvo ? Math.round(100 * estudo.iptu_area / alvo) + "% do que a conta acima permite" : "");
     }
     h += '<div class="celulas">' + c + "</div>";
-    /* 5. avisos: o que falta verificar e exceções */
-    var av = [];
-    T.falta.forEach(function (f) { av.push(f); });
-    if (D.to_pct == null) av.push("Taxa de ocupação (TO): Não verificado. A área por andar não está limitada por ela.");
-    if (D.tp_pct == null) av.push("Taxa de permeabilidade (TP): Não verificado. Nenhuma área permeável foi descontada.");
-    if (vol && vol.frentes && vol.frentes.some(function (f) { return f.estimada; })) av.push("Rua de frente estimada: confira se é essa a frente antes de usar os afastamentos.");
-    if (D.lat_aviso && vol) av.push(D.lat_aviso);
-    (D.avisos_ca || []).forEach(function (a) { av.push((/^ADE /.test(a) ? "Exceção de ADE (prevalece): " : "") + a); });
-    if (D.ca_obs) av.push(D.ca_obs);
-    if (av.length) h += '<div class="celulas">' + av.map(function (a) { return '<div class="cel cel-full cel-aviso">⚠ ' + esc(a) + "</div>"; }).join("") + "</div>";
+    /* 5. a conta passo a passo, com os números deste lote (os avisos ficam em "Atenção neste lote", logo abaixo da resposta) */
+    h += comoConta(D, r, teto, T, pe);
     if (r) h += tabelaAndares(r);
     h += naoEntra(D, r || { pe_direito: pe });
     h += '<p class="viab-aviso">Estimativa preliminar para estudo de massa. Não substitui responsável técnico nem a consulta oficial à Prefeitura (Informação Básica). O Plano Diretor está em revisão.</p>';

@@ -15,6 +15,9 @@ O que se confere:
   Pampulha (AF 5 m, lateral mínimo 3 m e teto de 9 m da ADE);
 - casos-limite: ponto sem zoneamento, lote não identificado, sem testada, formato complexo, inconstruível,
   sem quota, teto baixo, TO/TP ausentes = "Não verificado" na tela;
+- "Atenção neste lote" (PVP, proteção cultural, APP, ADE só horizontal; a nota da CR só acima de 750 m²), a nota de
+  área líquida e "Como a conta foi feita" com os números do lote, refeita com o pé-direito;
+- a ficha da lei: unidades pela quota = área do TERRENO ÷ QT (t.10), não o potencial básico ÷ QT;
 - a rota valida a entrada e entra no freio por visitante (30 por minuto).
 """
 import json
@@ -177,6 +180,43 @@ d = viab(-19.87982, -43.961569)
 confere(d["sigla"] == "AGEE" and d["area_lote"] < 720 and d["ca_teto"] is None and d["unidades"] is None
         and "residencial" in d["unidades_txt"], "Agee com menos de 720 m²: sem potencial com outorga e sem quota (art. 110)")
 
+# 6. "Atenção neste lote" (avisos do motor que valem para ESTE lote) e a quota na ficha da lei
+fake = {"alertas": ["Lote atingido por Projeto Viário Prioritário — pode haver previsão de desapropriação/alargamento; conferir na PBH."],
+        "protecao_cultural": [{"esfera": "Municipal (CDPCM-BH)"}], "app": [{"classificacao": "curso d'água"}],
+        "camadas_disponiveis": {"prot_iphan": True, "prot_iepha": True, "prot_cdpcm": True, "app": True},
+        "ficha": {"especiais": {}, "excecoes_incidentes": [{"ade": "ADE Belvedere", "tema": "Limite de altimetria",
+                                                           "regra": "apenas edificação horizontal"}]}}
+at, nv = A._atencao_viabilidade(fake)
+confere(any("1.000 m²" in a and "8,0 m" in a and "art. 114" in a for a in at), "atenção: PVP com os limites da t.10 e o art. 114")
+confere(any("proteção cultural" in a for a in at) and any("APP" in a for a in at), "atenção: proteção cultural e APP que atinge o lote")
+confere(any("admitida apenas edificação horizontal" in a for a in at), "atenção: ADE de edificação só horizontal (t.12)")
+confere(nv == [], "atenção: com as camadas presentes, nada vai para 'não verifica'")
+at, nv = A._atencao_viabilidade({"alertas": [], "protecao_cultural": [], "app": [], "camadas_disponiveis": {"app": False},
+                                 "ficha": {"especiais": {"alt_max": 9.0}, "excecoes_incidentes": [
+                                     {"ade": "ADE Pampulha", "tema": "Limite de altimetria", "regra": {"max_m": 9.0}}]}})
+confere(at == [] and len(nv) == 1 and "APP" in nv[0] and "Não verificado" in nv[0],
+        "atenção: camada de APP ausente = Não verificado (na lista do que não se verifica); teto da ADE já aplicado não repete")
+d = viab(-19.931656, -43.969709)   # CR de 393 m²: a nota da CR (terrenos acima de 750 m²) não vale aqui
+confere(d["ca_obs"] is None and not any("750" in a for a in d["atencao"]), "CR de 393 m²: sem o aviso de terreno acima de 750 m²")
+d = viab(-19.953365, -43.919418)
+confere(any("ADE Mangabeiras: admitida apenas edificação horizontal" in a for a in d["atencao"]), "Mangabeiras: só edificação horizontal")
+hl = cli.get("/consulta?indice=863004A004%200034").get_data(as_text=True)
+j = hl.find('id="potencial-construtivo"')
+bloco = hl[j:hl.find("</section>", j)] if j >= 0 else ""
+pc = A._montar_potencial(A.consultar(g["lat"], g["lon"], A.ZON, A.ADE, A.VIA, A.EXTRAS))
+if pc and pc.get("quota"):
+    esperado = int(pc["area"] // pc["quota"])
+    confere(pc["unidades"] == esperado and f"≈ {esperado}" in bloco,
+            f"A lei, potencial: unidades = área do TERRENO ÷ quota ({round(pc['area'])} ÷ {pc['quota']:g} = {esperado})")
+    confere("dividimos a área do terreno pela quota" in bloco, "A lei, potencial: a fonte diz área do terreno ÷ quota")
+else:
+    confere(False, "A lei, potencial: índice 863004A004 0034 sem quota numérica (o teste precisa de outro lote)")
+confere(A._montar_potencial({"zoneamento": {"sigla": "OM-2"}, "lote_real": {"area_m2": 360.0},
+                             "ficha": {"coef_aproveitamento": {"ca_bas": 1.0, "ca_max": 1.3, "qt_m2_un": 40}}})["unidades"] == 9
+        and A._montar_potencial({"zoneamento": {"sigla": "OP-1"}, "lote_real": {"area_m2": 360.0},
+                                 "ficha": {"coef_aproveitamento": {"ca_bas": 0.5, "ca_max": 1.0, "qt_m2_un": 40}}})["unidades"] == 9,
+        "A lei, potencial: 360 m² ÷ quota 40 = 9 unidades, com CA básico 1,0 ou 0,5 (antes, com 0,5, dava 4)")
+
 # ---------------------------------------------------------------- a rota
 resp = cli.post("/consulta/viabilidade", json={"lat": "x", "lon": 1})
 confere(resp.status_code == 400, "rota: entrada inválida = 400")
@@ -231,6 +271,34 @@ else:
     confere("Altura liberada no lote: falta verificar a Aeronáutica (CINDACTA)" in h, "tela: andares sem teto verificado vêm com alerta")
     confere("Não substitui responsável técnico" in h and "Plano Diretor está em revisão" in h, "tela: aviso de estimativa")
     confere("De onde vêm estes dados?" in h and "Anexo XII, tabela 4" in h, "tela: bloco de fontes com a tabela da lei")
+    i_resp, i_at, i_pd = h.find("viab-resposta"), h.find("Atenção neste lote"), h.find('id="viab-pe"')
+    confere(0 <= i_resp < i_at < i_pd, "tela: 'Atenção neste lote' logo abaixo da resposta, antes do pé-direito")
+    confere("proteção cultural" in h[i_at:i_pd] and "Taxa de ocupação (TO): Não verificado" in h[i_at:i_pd],
+            "tela: a atenção junta os avisos do motor e o que falta verificar")
+    confere("área líquida, a que conta no coeficiente" in h and "t.7.1" in h, "tela: nota de área líquida junto à resposta")
+
+    def tela(dd, ee, pe):
+        o = subprocess.run([node, "-e", js2.replace(",3))", "," + str(pe) + "))"), str(RAIZ / "webapp" / "static" / "viabilidade.js")],
+                           input=json.dumps({"d": dd, "e": ee}), capture_output=True, text=True, timeout=60)
+        return o.stdout
+    d = viab(-19.938447, -43.937851)
+    est = {"tetos": {"cindacta": "ok", "cindacta_m": 46.0, "patrimonio": "sem_registro"}, "iptu_area": None}
+    h = tela(d, est, 3)
+    c = h[h.find("Como a conta foi feita"):h.find("Andar a andar")]
+    confere("597 m² de lote × CA básico 1,0 = 597 m²" in c and "CA máximo 5,0 = 2.987 m²" in c, "conta: potencial = área × CA, deste lote")
+    confere("Teto de 46 m (CINDACTA) ÷ pé-direito de 3,0 m = 15 andares" in c and "Os 15 andares somam" in c,
+            "conta: andares = teto ÷ pé-direito e o volume")
+    confere("TO de 80%" in c and "TP de 20%" in c and "1,5 m no térreo" in c, "conta: projeção com afastamentos, TO e TP (como área)")
+    confere("<b>2.987 m²</b>, em 10 andares" in c, "conta: resultado = menor entre CA e volume (2.987 m² em 10 andares)")
+    c28 = tela(d, est, 2.8)
+    confere("÷ pé-direito de 2,8 m = 16 andares" in c28, "conta: refeita com o pé-direito (2,8 m: 16 andares), sem nova chamada")
+    d = viab(-19.931656, -43.969709)
+    h = tela(d, est, 3)
+    confere("750 m²" not in h[:h.find('id="viab-pe"')], "tela: CR de 393 m² sem o aviso de terreno acima de 750 m²")
+    d["area_lote"] = 900.0
+    h = tela(d, est, 3)
+    confere("Terreno acima de 750 m² em centralidade" in h and "área do terreno ÷ 30 (aqui, 30)" in h,
+            "tela: CR de 900 m²: fruição pública e mínimo de unidades (900 ÷ 30)")
 
 print()
 print(f"{len(falhas)} falha(s)" if falhas else "Viabilidade ok — todas as conferências bateram.")
