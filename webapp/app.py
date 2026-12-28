@@ -10,6 +10,7 @@ Uso:
 import hashlib
 import json
 import os
+import math
 import re
 import sys
 import threading
@@ -44,7 +45,7 @@ from db_lotes import (
     lotes_na_caixa,
 )
 from cindacta import consultar_altimetria_aero, CindactaError
-from viabilidade import areas_por_h, parametros_ca
+from viabilidade import areas_por_h, arestas_de_fundos, parametros_ca
 
 app = Flask(__name__)
 
@@ -647,9 +648,10 @@ def _montar_potencial(res: dict) -> dict | None:
     h_max = max(PISO, ALTURA_MAX * ca_max / ca_ref) if ca_max else None
 
     def m2(ca):
-        return round(min(area * ca, area_max) if area_max else area * ca) if (area and ca) else None
+        return _meio_acima(min(area * ca, area_max) if area_max else area * ca) if (area and ca) else None
     return {
         "area": area,
+        "area_int": _meio_acima(area) if area else None,   # arredondada como na Viabilidade (Math.round do navegador)
         "ca_bas": ca_bas,
         "ca_max": ca_max,
         "ca_max_nome": p["ca_teto_nome"],
@@ -666,6 +668,12 @@ def _montar_potencial(res: dict) -> dict | None:
         "h_bas": round(h_bas, 1),
         "h_max": round(h_max, 1) if h_max else None,
     }
+
+
+def _meio_acima(v):
+    """Arredonda para inteiro com o meio para cima, como o Math.round do navegador (viabilidade.js): o round() do Python
+    leva o meio para o par (2,5 -> 2) e as duas abas mostrariam números diferentes para o mesmo lote."""
+    return int(math.floor(v + 0.5))
 
 
 def _valor(v):
@@ -748,14 +756,21 @@ def _montar_existente(res: dict, estudo: dict | None) -> dict | None:
     anos = [int(a) for a in (_valor(r.get("ANO_CONSTRUCAO")) for r in registros) if a and a >= 1800]
     iptu = None
     if area_iptu > 0:
-        ca_bas, ca_max = _valor(estudo.get("ca_bas")), _valor(estudo.get("ca_max"))
+        # o mesmo CA da Viabilidade e do bloco de potencial (parametros_ca: Agee até 720 m² sem superação, Buritis sem CAmax,
+        # CAcent em centralidade, PA-1, PVP com área total até 1.000 m²)
+        p = parametros_ca(res, area_lote)
+        ca_bas, ca_max = p["ca_bas"], p["ca_teto"]
+        area_max = p["pvp"]["area_max"] if isinstance(p["pvp"], dict) else None
+
+        def pot(ca):
+            return min(area_lote * ca, area_max) if area_max else area_lote * ca
         iptu = {
             "area_construida_m2": round(area_iptu, 1),
             "n_unidades": len(registros),
-            "potencial_bas_m2": round(area_lote * ca_bas) if ca_bas else None,
-            "potencial_max_m2": round(area_lote * ca_max) if ca_max else None,
-            "uso_ca_bas_pct": round(100 * area_iptu / (area_lote * ca_bas)) if ca_bas else None,
-            "uso_ca_max_pct": round(100 * area_iptu / (area_lote * ca_max)) if ca_max else None,
+            "potencial_bas_m2": _meio_acima(pot(ca_bas)) if ca_bas else None,
+            "potencial_max_m2": _meio_acima(pot(ca_max)) if ca_max else None,
+            "uso_ca_bas_pct": _meio_acima(100 * area_iptu / pot(ca_bas)) if ca_bas else None,
+            "uso_ca_max_pct": _meio_acima(100 * area_iptu / pot(ca_max)) if ca_max else None,
             "ano_mais_recente": max(anos) if anos else None,
         }
 
@@ -1442,10 +1457,11 @@ def _montar_viabilidade(lat: float, lon: float) -> dict:
     ficha = res.get("ficha") or {}
     ades = res.get("ades") or []
     zeis, aeis = sigla.startswith("ZEIS"), sigla.startswith("AEIS")
+    # o aviso completo (regra própria até 13 m) só entra quando essa regra foi de fato calculada, mais abaixo
+    AVISO_ZEIS_PLANO = ("Zeis e Aeis: o plano específico da área (PGE nas Zeis, PRU nas Aeis), que pode mudar os parâmetros, "
+                        "fica Não verificado.")
     if zeis or aeis:
-        out["avisos_ca"].append("Zeis e Aeis: a conta usa a regra própria de afastamentos para edificação de até 13 m e a regra "
-                                "geral acima disso (Anexo XII, t.3.1 e t.4). A altura na divisa (t.5) e o plano específico da "
-                                "área (PGE nas Zeis, PRU nas Aeis), que pode mudar os parâmetros, ficam Não verificado.")
+        out["avisos_ca"].append(AVISO_ZEIS_PLANO)
     # Anexo XII, t.11, nota 1: nestas situações a TO vale inclusive para subsolos
     out["to_subsolo"] = bool(sigla.startswith("PA-") or ficha.get("fundo_vale")
                              or any(e.get("ade") == "Conexão de fundo de vale" for e in ficha.get("excecoes_incidentes") or [])
@@ -1498,6 +1514,41 @@ def _montar_viabilidade(lat: float, lon: float) -> dict:
     if out["area_lote"] is None:   # cadastro sem a área: a do contorno desenhado, como faz a planta do lote
         out["area_lote"], out["area_fonte"] = round(area_d, 2), "desenho"
     af_exc, lat_piso = estudo.get("af_exc"), estudo.get("lat_piso")
+    out["lat_seguro"] = None   # frase "suposição do lado seguro… pode caber mais" da resposta, só quando é verdade
+    # ADE Cidade Jardim (t.3.1): AF de 5 m em lote de esquina, 10 m nos demais. Com 2 ou mais testadas a conta trata o lote
+    # como de esquina (só aqui; a ficha e a planta seguem com 10 m, o valor mais exigente)
+    if "ADE Cidade Jardim" in ades and len(testadas) >= 2 and af_exc == 10.0:
+        af_exc = 5.0   # ADE Pampulha e ADE Trevo, se sobrepostas, também pedem 5 m
+        out["af_exc"] = af_exc
+        out["atencao"] = [a for a in out["atencao"] if not a.startswith("Afastamento frontal: ADE Cidade Jardim")]
+        out["atencao"].append("ADE Cidade Jardim: o lote tem " + str(len(testadas)) + " frentes, e a conta o trata como lote de "
+                              "esquina, com afastamento frontal de 5 m (Anexo XII, t.3.1). Confira se é esquina: se não for, "
+                              "são 10 m e cabe menos.")
+    # ADE Pampulha e ADE Cidade Jardim (t.4, regra própria, prevalece sobre a geral em qualquer altura): laterais pela
+    # testada (< 12 m: 1,5; de 12 a 15 m: 2,3; 15 m ou mais: 3,0) e fundos de 3,0 m. O motor e a planta usam 3,0 m em todos
+    # os lados (lado seguro); a viabilidade, que conhece a testada, separa os dois
+    lat_fixo_ade, fundos_m, idx_fundos = None, None, None
+    ades_lat = [a for a in ("ADE Pampulha", "ADE Cidade Jardim") if a in ades]
+    if ades_lat and "ADE Barragem Santa Lucia" not in ades:
+        testada = max(t["comprimento_m"] for t in testadas)
+        lat_fixo_ade = 1.5 if testada < 12 else 2.3 if testada < 15 else 3.0
+        fundos_m, idx_fundos, lat_piso = 3.0, arestas_de_fundos(poly_d, testadas), None
+        out["lat_piso"] = None
+        out["lat_ade"] = {"ades": " e ".join(ades_lat), "lateral": lat_fixo_ade, "fundos": fundos_m,
+                          "testada": round(testada, 2)}
+        varias = len(testadas) > 1
+        out["lat_aviso"] = (" e ".join(ades_lat) + f": laterais de {lat_fixo_ade:g} m pela testada de {testada:.1f} m".replace(".", ",")
+                            + " e fundos de 3,0 m, em qualquer altura (Anexo XII, t.4, regra da ADE, que prevalece). A conta "
+                            "chama de fundos as divisas mais paralelas à frente" + ("; com mais de uma frente, as paralelas a "
+                            "qualquer uma delas, e a maior testada decide os laterais (lado seguro)" if varias else "")
+                            + ": confira no levantamento.")
+        if varias and lat_fixo_ade < fundos_m:
+            out["lat_seguro"] = (" Com mais de uma frente, as divisas paralelas a qualquer uma delas usam os 3,0 m de fundos: "
+                                 "suposição do lado seguro (veja Atenção), então pode caber mais.")
+    hiper = str(estudo.get("lat_aviso") or "").startswith("Hipercentro")
+    if hiper:
+        out["lat_seguro"] = (f" Laterais e fundos com {lat_piso:g} m em todos os lados: suposição do lado seguro (a lei pede "
+                             "isso nos fundos e dispensa o lateral nas fachadas sem abertura; veja Atenção), então pode caber mais.")
     # regras que dependem da altura TOTAL da edificação (engine/viabilidade.py, resumir_regimes): a tabela principal vale
     # para qualquer altura e a "alternativa" só para edificação de até ate_m metros
     alternativa = None
@@ -1509,20 +1560,37 @@ def _montar_viabilidade(lat: float, lon: float) -> dict:
         # AF de ADE (af_exc) prevalece sobre a dispensa: lado seguro quando as duas regras se cruzam.
         af_alt = af_exc if af_exc is not None else 0.0
         tab = areas_por_h(poly_d, testadas, af_por_rua, af_alt, estudo["fator_b"], to_m2, tp_m2, lat_piso=lat_piso,
-                          h_max=13, lat_fixo=0.9 if zeis and not lat_piso else None)
+                          h_max=13, lat_fixo=lat_fixo_ade if lat_fixo_ade is not None else 0.9 if zeis and not lat_piso else None,
+                          fundos_m=fundos_m, idx_fundos=idx_fundos)
+        # regra de laterais da ADE (Pampulha/Cidade Jardim pela testada, piso do Hipercentro): prevalece sobre os 0,9 m da Zeis
+        # (lado seguro), e o texto da regra diz isso
+        if lat_fixo_ade is not None:
+            txt_lat = ("; laterais de " + f"{lat_fixo_ade:g}".replace(".", ",") + " m e fundos de 3 m da " + out["lat_ade"]["ades"]
+                       + (", que prevalecem sobre os 0,9 m da Zeis (lado seguro)" if zeis else "") + " (Anexo XII, t.3.1 e t.4)")
+        elif lat_piso:
+            txt_lat = ("; laterais e fundos pela regra geral, com o mínimo de " + f"{lat_piso:g}".replace(".", ",") + " m da ADE"
+                       + (", que prevalece sobre os 0,9 m da Zeis (lado seguro)" if zeis else "") + " (Anexo XII, t.3.1 e t.4)")
+        elif zeis:
+            txt_lat = " e laterais e fundos de 0,9 m (Anexo XII, t.3.1, nota 1, e t.4)"
+        else:
+            txt_lat = "; laterais e fundos pela regra geral (Anexo XII, t.3.1, notas 1 e 2, e t.4)"
         alternativa = {**tab, "ate_m": 13.0, "curto": "Zeis" if zeis else "Aeis", "af_frentes": [af_alt] * len(testadas),
                        "nome": ("regra da Zeis para edificação de até 13 m" if zeis else
                                 "regra das Aeis para edificação de até 13 m, enquanto não houver PRU"),
-                       "regra": ("afastamento frontal " + ("dispensado" if af_exc is None else f"de {af_exc:g} m (ADE)")
-                                 + (" e laterais e fundos de 0,9 m (Anexo XII, t.3.1, nota 1, e t.4)" if zeis and not lat_piso
-                                    else "; laterais e fundos pela regra geral (Anexo XII, t.3.1, notas 1 e 2, e t.4)"))}
+                       "regra": ("afastamento frontal " + ("dispensado" if af_exc is None else
+                                                           "de " + f"{af_exc:g}".replace(".", ",") + " m (ADE)") + txt_lat)}
+        out["avisos_ca"] = [a for a in out["avisos_ca"] if a != AVISO_ZEIS_PLANO]
+        out["avisos_ca"].append("Zeis e Aeis: a conta usa a regra própria de afastamentos para edificação de até 13 m e a regra "
+                                "geral acima disso (Anexo XII, t.3.1 e t.4). A altura na divisa (t.5) e o plano específico da "
+                                "área (PGE nas Zeis, PRU nas Aeis), que pode mudar os parâmetros, ficam Não verificado.")
         regra_principal = ("regra geral, para edificação acima de 13 m (Anexo XII, t.3.1 e t.4: " +
                            ("regra geral até o decreto do PGE)" if zeis else "regra geral acima de 13 m)"))
     elif barragem:
         # t.3.1 e t.4: na ADE Barragem Santa Lúcia, edificação com mais de 15 m de altura (ou terreno de 1.000 m² ou mais)
         # tem AF de 5 m e laterais e fundos de 3 m (célula única para os dois). A conta supõe terreno plano.
         if out["area_lote"] is not None and out["area_lote"] < 1000:
-            tab = areas_por_h(poly_d, testadas, af_por_rua, af_exc, estudo["fator_b"], to_m2, tp_m2, lat_piso=lat_piso, h_max=15)
+            tab = areas_por_h(poly_d, testadas, af_por_rua, af_exc, estudo["fator_b"], to_m2, tp_m2, lat_piso=lat_piso, h_max=15,
+                              lat_fixo=lat_fixo_ade, fundos_m=fundos_m, idx_fundos=idx_fundos)
             alternativa = {**tab, "ate_m": 15.0, "curto": "regra geral",
                            "af_frentes": [af_exc if af_exc is not None else af_por_rua.get(t["rua"]) for t in testadas],
                            "nome": "regra geral, que vale para edificação de até 15 m nesta ADE",
@@ -1532,15 +1600,26 @@ def _montar_viabilidade(lat: float, lon: float) -> dict:
         regra_principal = ("regra da ADE Barragem Santa Lúcia para edificação acima de 15 m: afastamento frontal de 5 m e "
                            "laterais e fundos de 3 m no mínimo (Anexo XII, t.3.1 e t.4)")
         out["lat_aviso"] = ("ADE Barragem Santa Lúcia: acima de 15 m de altura a lei exige afastamento frontal de 5 m e laterais e "
-                            "fundos de 3 m (Anexo XII, t.3.1 e t.4). A conta compara as duas situações e mostra a que dá mais "
-                            "área; supõe terreno plano (a lei mede os 15 m em relação a todos os pontos do terreno natural).")
+                            "fundos de 3 m (Anexo XII, t.3.1 e t.4). " +
+                            ("A conta compara as duas situações e mostra a que dá mais área; supõe terreno plano (a lei mede os "
+                             "15 m em relação a todos os pontos do terreno natural)." if alternativa else
+                             "Em terreno de 1.000 m² ou mais isso vale em qualquer altura, e a conta usa essa regra."))
         out["af_exc"], out["af_exc_ade"], out["lat_piso"] = af_exc, "ADE Barragem Santa Lúcia", lat_piso
-    vol = areas_por_h(poly_d, testadas, af_por_rua, af_exc, estudo["fator_b"], to_m2, tp_m2, lat_piso=lat_piso)
+    vol = areas_por_h(poly_d, testadas, af_por_rua, af_exc, estudo["fator_b"], to_m2, tp_m2, lat_piso=lat_piso,
+                      lat_fixo=lat_fixo_ade, fundos_m=fundos_m, idx_fundos=idx_fundos)
+    # Hipercentro (t.4): lateral dispensado nas fachadas sem abertura e fundos de 5 m no mínimo. A conta usa 5 m em todos
+    # os lados; se isso zera o térreo e, com os laterais dispensados, sobraria área, a resposta é Não verificado (a conta
+    # não sabe onde haverá aberturas). Só nesse caso, e com um H só
+    out["hiper_nv"] = False
+    if hiper and vol["tabela"] and vol["tabela"][0][2] < 1.0:
+        melhor = areas_por_h(poly_d, testadas, af_por_rua, af_exc, estudo["fator_b"], to_m2, tp_m2, h_max=1, lat_fixo=0.0,
+                             fundos_m=lat_piso, idx_fundos=arestas_de_fundos(poly_d, testadas))
+        out["hiper_nv"] = bool(melhor["tabela"]) and melhor["tabela"][0][2] >= 1.0
     if alternativa:
         # o aviso do AF da ficha ("dispensado até 13 m", "5 m se passar de 15 m") vira a linha da regra usada na resposta
         out["atencao"] = [a for a in out["atencao"] if not a.startswith(("Afastamento frontal: Zeis/Aeis",
                                                                          "Afastamento frontal: ADE Barragem"))]
-        if zeis:
+        if zeis and not out.get("lat_ade"):   # o aviso de laterais da ADE (Pampulha, Cidade Jardim) continua valendo
             out["lat_aviso"] = None
     out["volume"] = {
         **vol,
@@ -1552,6 +1631,7 @@ def _montar_viabilidade(lat: float, lon: float) -> dict:
                      "af": af_exc if af_exc is not None else af_por_rua.get(t["rua"]),
                      "estimada": bool(t.get("estimada"))} for t in testadas],
         "testada_m": max(t["comprimento_m"] for t in testadas),
+        "fundos_m": fundos_m,
         "alternativa": alternativa,
         "regra": regra_principal if alternativa else None,
     }

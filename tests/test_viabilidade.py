@@ -150,7 +150,8 @@ res = A.consultar(-19.855009, -43.965626, A.ZON, A.ADE, A.VIA, A.EXTRAS)
 alt_ade = (res["ficha"].get("especiais") or {}).get("alt_max")
 d = viab(-19.855009, -43.965626)
 vol = d.get("volume") or {}
-confere(d["af_exc"] == 5.0 and d["lat_piso"] == 3.0 and vol["tabela"][0][1] == 3.0, "Pampulha: AF 5 m e lateral mínimo 3 m")
+confere(d["af_exc"] == 5.0 and vol["fundos_m"] == 3.0 and vol["testada_m"] >= 15 and vol["tabela"][0][1] == 3.0
+        and d["lat_ade"]["lateral"] == 3.0, "Pampulha: AF 5 m, testada de 15 m ou mais = laterais 3 m e fundos 3 m (t.4)")
 confere(alt_ade == 9.0, "Pampulha: teto de 9 m da ADE no motor")
 r = resumir(vol["tabela"], 3.0, alt_ade, d["area_lote"], d["ca_bas"], d["ca_teto"])
 confere(r["n_volume"] == 3 and r["fim"] == "teto", "Pampulha: teto baixo, 3 andares de 3 m")
@@ -334,6 +335,79 @@ d_barr = d
 v = areas_por_h(largo, frente, {"RUA X": 3.0}, None, 4, 30.02, 150.0)
 confere(v["tabela"][0][3] == "TO" and v["tabela"][0][2] == 30.0, "empate TO x TP (30,02 x 30 m²): fica TO, com a menor área")
 
+# ---------------------------------------------------------------- rodada 2 de melhora (28/12/2026)
+from viabilidade import arestas_de_fundos  # noqa: E402
+
+# A1. PVP: "Não se aplica CAmax ou CAcent" (t.10, PVP, item 3): sem avisos de centralidade, Agee ou Ageuc
+d = viab(-19.982025, -43.982040)
+confere(not any(a.startswith(("Agee: a superação", "Centralidade local", "Ageuc")) for a in d["avisos_ca"]),
+        "PVP (Agee): sem os avisos de centralidade, Agee e Ageuc sobre o teto com outorga")
+# A2. lote sem área com quota numérica
+p2 = parametros_ca({"zoneamento": {"sigla": "OM-2"}, "ficha": {"coef_aproveitamento": {"ca_bas": 1.0, "ca_max": 1.3, "qt_m2_un": 40}}}, None)
+confere(p2["unidades"] is None and p2["unidades_txt"] == "Não verificado: sem a área do lote", "quota 40 sem área do lote: Não verificado: sem a área do lote")
+# A5. PA-1: obs. 2 da t.10 (só edificações e instalações do art. 176, § 3º)
+confere(any("art. 176, § 3º" in a for a in d_pa1["avisos_ca"]), "PA-1: aviso com a restrição do art. 176, § 3º (t.10, obs. 2)")
+# A6. aviso Zeis/Aeis completo só quando a regra até 13 m foi calculada
+_loc = A.localizar_lote
+A.localizar_lote = lambda *a, **k: None
+try:
+    dz = viab(-19.839379, -43.908996)
+finally:
+    A.localizar_lote = _loc
+confere(dz["volume"] is None and not any("regra própria de afastamentos" in a for a in dz["avisos_ca"])
+        and any(a.startswith("Zeis e Aeis: o plano específico") for a in dz["avisos_ca"]),
+        "Zeis sem volume: sem o aviso da regra própria até 13 m (não foi calculada), só o do PGE")
+dz = viab(-19.839379, -43.908996)
+confere(sum("Zeis e Aeis" in a for a in dz["avisos_ca"]) == 1 and any("regra própria de afastamentos" in a for a in dz["avisos_ca"]),
+        "Zeis com a regra até 13 m calculada: o aviso completo, uma vez")
+# A7. Barragem: "compara as duas situações" só com a alternativa montada
+confere(d_barr["volume"]["alternativa"] and "compara as duas situações" in d_barr["lat_aviso"], "Barragem < 1.000 m²: o aviso diz que compara as duas")
+# A9. Zeis com regra de laterais da ADE (Cidade Jardim): o texto da regra cita a ADE
+d = viab(-19.941479334079585, -43.953076543964464)   # ponto da Zeis-1 dentro da ADE (arredondado cai fora dela)
+alt = d["volume"]["alternativa"]
+confere(d["sigla"] == "ZEIS-1" and "ADE Cidade Jardim" in alt["regra"] and "prevalecem sobre os 0,9 m" in alt["regra"]
+        and alt["tabela"][0][1] == 1.5, "Zeis na Cidade Jardim: a regra até 13 m usa e cita os laterais da ADE (não 0,9 m)")
+d_zcj = d
+# B13. PA-1 em fundo de vale: CA básico 0,3 (privado), não 0,5
+d = viab(-19.911385, -43.885115)
+confere(d["sigla"] == "PA-1" and d["ca_bas"] == 0.3, f"PA-1 em fundo de vale: CA básico 0,3, não 0,5 ({d['ca_bas']})")
+# B14a. Pampulha e Cidade Jardim: laterais pela testada e fundos de 3 m (t.4)
+ret = Polygon([(-3, 0), (3, 0), (3, 30), (-3, 30)])
+confere(arestas_de_fundos(ret, frente) == {2}, "fundos = a divisa paralela à frente (lote retangular)")
+v = areas_por_h(ret, frente, {"RUA X": 3.0}, None, 4, None, None, lat_fixo=1.5, fundos_m=3.0, idx_fundos={2})
+confere(perto(v["tabela"][0][2], 3.0 * 24.0, 0.2) and v["tabela"][5][2] == v["tabela"][0][2],
+        "laterais 1,5 m e fundos 3 m fixos: (6 - 3) x (30 - 3 - 3) em qualquer altura")
+d = viab(-19.940759, -43.951344)
+confere(d["lat_ade"] == {"ades": "ADE Cidade Jardim", "lateral": 1.5, "fundos": 3.0, "testada": 10.9} and d["lat_piso"] is None
+        and d["volume"]["tabela"][0][1] == 1.5 and d["lat_seguro"] is None,
+        "Cidade Jardim, testada de 10,9 m: laterais 1,5 m e fundos 3 m (antes 3 m em todos os lados)")
+d_cj11 = d
+# B14b. Hipercentro: os 5 m supostos em todos os lados zeram o lote, com os laterais dispensados sobraria
+d = viab(-19.920223, -43.93837)
+confere(d["hiper_nv"] is True and d["volume"]["tabela"][0][2] == 0.0 and "lado seguro" in (d["lat_seguro"] or ""),
+        "Hipercentro de 9 m de frente: 5 m em todos os lados zera, a resposta será Não verificado")
+d_hip0 = d
+confere(viab(-19.92, -43.94)["hiper_nv"] is False, "Hipercentro com área: sem o Não verificado")
+# B15. Cidade Jardim de esquina: AF 5 m (t.3.1), com o aviso
+d = viab(-19.942013, -43.951801)
+confere(d["af_exc"] == 5.0 and all(f["af"] == 5.0 for f in d["volume"]["frentes"]) and d["volume"]["tabela"][0][2] > 100
+        and any("Confira se é esquina" in a for a in d["atencao"]) and not any("10 m. Se o lote for de esquina" in a for a in d["atencao"]),
+        f"Cidade Jardim com 2 frentes: AF 5 m de esquina e o aviso (térreo {d['volume']['tabela'][0][2]} m², era 4,4)")
+# B16. Bacia da Pampulha sem setor mapeado: teto de CA Não verificado, também na aba A lei
+d = viab(-19.871217, -44.006333)
+pc = A._montar_potencial(A.consultar(-19.871217, -44.006333, A.ZON, A.ADE, A.VIA, A.EXTRAS))
+confere(d["ca_teto"] is None and "Bacia da Pampulha" in (d["ca_teto_nv"] or "") and pc["ca_max"] is None,
+        "Bacia da Pampulha sem setor: sem CA máximo no destaque, teto Não verificado (as duas abas)")
+# B19. A lei, construção existente: o teto de CA de parametros_ca (Buritis: não se aplica CAmax)
+res = A.consultar(-19.96795, -43.964244, A.ZON, A.ADE, A.VIA, A.EXTRAS)
+ex = A._montar_existente(res, A._montar_estudo(res))
+confere(ex["iptu"]["potencial_max_m2"] is None and ex["iptu"]["potencial_bas_m2"] == 917,
+        "A lei, construção existente (Buritis): sem % do CA máximo, que não se aplica na ADE")
+# B21. arredondamento meio para cima nas duas abas
+pm = A._montar_potencial({"zoneamento": {"sigla": "OM-2"}, "lote_real": {"area_m2": 360.5},
+                          "ficha": {"coef_aproveitamento": {"ca_bas": 1.0, "ca_max": 1.3, "qt_m2_un": 40}}})
+confere(A._meio_acima(2.5) == 3 and pm["m2_bas"] == 361 and pm["area_int"] == 361, "A lei: 360,5 m² vira 361, como o Math.round da Viabilidade")
+
 # ---------------------------------------------------------------- a rota
 resp = cli.post("/consulta/viabilidade", json={"lat": "x", "lon": 1})
 confere(resp.status_code == 400, "rota: entrada inválida = 400")
@@ -468,7 +542,9 @@ else:
             "tela: máximo que não acrescenta ao básico (teto de 20 m) mostra o básico e diz que a outorga não acrescenta")
     confere("suposição do lado seguro" in h[:h.find('id="viab-pe"')], "tela Hipercentro: a frase do limite diz que os 5 m são lado seguro")
     h = tela(dh, {"tetos": {"cindacta": "ok", "cindacta_m": 27.0, "patrimonio": "sem_registro"}, "iptu_area": 300.0}, 3)
-    confere("o existente passa 17 m² do que esta conta permite" in h and "% do que" not in h, "tela: IPTU acima do permitido em m², não em %")
+    confere("o IPTU registra 17 m² a mais que ela, o que não quer dizer que o existente passe do permitido" in h
+            and "área total construída; a resposta acima é área líquida" in h and "passa 17" not in h,
+            "tela: IPTU (área total) x conta (área líquida) sem afirmar que o existente passa do permitido")
     h = tela(d_barr, com, 3)
     confere("Regra usada" in h and "15 m" in h, "tela Barragem: diz a regra usada (até 15 m / acima)")
     h = tela(viab(-19.938447, -43.937851), sem, 3)
@@ -480,6 +556,77 @@ else:
     jsv = (RAIZ / "webapp" / "static" / "viabilidade.js").read_text(encoding="utf-8")
     confere('role="status">Calculando' in jsv and "e.status === 429 && e.servidor" in jsv and 'fala.textContent = p.anuncio' in jsv,
             "viabilidade.js: 'Calculando…' com role=status, mensagem do 429 e anúncio ao mudar o pé-direito")
+
+    # rodada 2 (28/12/2026): o texto da tela
+    def topo_de(h):
+        return h[:h.find('id="viab-pe"')]
+    # A3. 200 com JSON inválido: erro (com "Tentar de novo") e o pedido em cache é refeito
+    js4 = ("global.document={};let n=0;global.fetch=()=>{n++;return Promise.resolve({ok:true,status:200,json:()=>Promise.reject(new Error('x'))})};"
+           "const V=require(process.argv[1]);V.buscar(1,2).then(()=>console.log('resolveu'),e=>V.buscar(1,2).then(()=>console.log('resolveu2'),()=>console.log('erro '+n)))")
+    o = subprocess.run([node, "-e", js4, str(RAIZ / "webapp" / "static" / "viabilidade.js")], capture_output=True, text=True, timeout=60)
+    confere(o.stdout.strip() == "erro 2", f"JSON inválido com 200: cai no erro e o próximo pedido refaz a chamada ({o.stdout.strip() or o.stderr[-200:]})")
+    # A4. o limite de 13 m da regra da Zeis não é "teto" nem "o que a lei deixa"
+    h = tela(viab(-19.839379, -43.908996), com, 3)
+    confere("acima disso vale a outra regra (regra geral, para edificação acima de 13 m)" in h and "teto de 13 m" not in h
+            and "O volume que a lei deixa" not in h and "Até 13 m, nesta regra, o volume comporta" in h,
+            "Zeis: acima de 13 m vale a outra regra, no texto (sem 'teto' nem 'o que a lei deixa')")
+    h = tela(d_barr, sem, 3)
+    confere("acima de 15 m vale a outra regra</text>" in h and "teto 15 m" not in h, "Barragem: no desenho, 'acima de 15 m vale a outra regra', não 'teto'")
+    # A8. "falta verificar a Aeronáutica": uma vez, pela mesma condição no topo e na Atenção, qualquer que seja o pé-direito
+    for dd in (viab(-19.938447, -43.937851), d_cj11, d_hip0):
+        for pe in (2.5, 4.0, 6.0):
+            h = tela(dd, {"tetos": {"cindacta": "nao_verificado", "patrimonio": "sem_registro", "ade_m": 3.0}, "iptu_area": None}, pe)
+            confere(h.count("Altura da Aeronáutica (CINDACTA): Não verificado") == 1, f"CINDACTA não verificado uma vez só ({dd['sigla']}, pé-direito {pe})")
+    # A10. ADE só horizontal: o destaque é um pavimento, nunca a soma de andares
+    h = tela(d_hz, com, 3)
+    r_hz, _ = resumir_regimes(d_hz["volume"], 3.0, 46.0, d_hz["area_lote"], d_hz["ca_bas"], d_hz["ca_teto"])
+    um = min(r_hz["terreo_area"], r_hz["maximo"]["potencial"])
+    confere(f'<b>{round(um):,}</b>'.replace(",", ".") in topo_de(h) and "em <b>um pavimento</b>" in topo_de(h),
+            f"ADE horizontal: destaque = um pavimento ({round(um)} m²), não a soma dos andares")
+    # B12. teto menor que um andar: diz quem e quanto; a projeção do térreo vem da tabela
+    db = viab(-19.96795, -43.964244)
+    h = tela(db, {"tetos": {"cindacta": "ok", "cindacta_m": 0.94, "patrimonio": "sem_registro"}, "iptu_area": 710.1}, 3)
+    confere("O teto de altura de 0,94 m, da Aeronáutica (CINDACTA), é menor que um andar de 3,0 m" in h
+            and "Projeção máxima (térreo)</span><span class=\"v vnum\">550" in h and "o recuo das divisas consome" not in h,
+            "teto de 0,94 m: menor que um andar de 3 m, projeção do térreo 550 m² (não 0)")
+    h = tela(viab(-19.940295, -43.952737), {"tetos": {"cindacta": "ok", "cindacta_m": 2.0, "patrimonio": "sem_registro"}, "iptu_area": None}, 3)
+    confere("é menor que um andar de 3,0 m" in h and "Projeção máxima (térreo)</span><span class=\"v vnum\">0 " not in h,
+            "Cidade Jardim com teto de 2 m: menor que um andar, projeção da tabela")
+    # B14b/c. Hipercentro: Não verificado quando a suposição zera; "pode caber mais" só quando é verdade
+    h = tela(d_hip0, com, 3)
+    confere('viab-grande viab-grande-nv">' in topo_de(h) and "dispensa o afastamento lateral nas fachadas sem abertura" in topo_de(h)
+            and "<b>0</b>" not in topo_de(h), "Hipercentro zerado pelos 5 m supostos: destaque Não verificado, com o porquê")
+    h = tela(viab(-19.92, -43.94), {"tetos": {"cindacta": "ok", "cindacta_m": 20.0, "patrimonio": "sem_registro"}, "iptu_area": None}, 3)
+    confere("pode caber mais" in topo_de(h), "Hipercentro limitado pelos afastamentos: diz que pode caber mais")
+    h = tela(viab(-19.855009, -43.965626), com, 3)
+    confere("pode caber mais" not in h and "lado seguro" not in topo_de(h) and "laterais de 3 m (pela testada de 19,5 m) e os fundos de 3 m" in h,
+            "Pampulha: sem a frase do lado seguro (a conta usa a regra da ADE) e a conta cita laterais e fundos")
+    # B17. andares minúsculos no alto
+    dm = json.loads(json.dumps(viab(-19.938447, -43.937851)))
+    dm["volume"]["tabela"] = [[hh, 1.5, 200.0 if hh <= 15 else 12.0, "afastamentos"] for hh in range(1, 22)] + [[22, 4.0, 0.0, None]]
+    dm["volume"]["alternativa"] = None
+    h = tela(dm, {"tetos": {"cindacta": "ok", "cindacta_m": 60.0, "patrimonio": "sem_registro"}, "iptu_area": None}, 3)
+    confere("Os 2 últimos andares contados têm menos de 20 m² (o menor, 12,0 m²)" in topo_de(h), "andares pequenos no alto: diz os 2 últimos com menos de 20 m²")
+    # B18. quem limita é o volume: a nota diz que o número é a área total do volume
+    h = tela(viab(-19.981058, -43.981637), com, 3)
+    confere("Aqui quem limita é o volume: os m² acima são a área total" in topo_de(h), "nota de área líquida quando o volume limita")
+    # B20. textos fixos: nota 7 da t.4 (não na Santa Tereza; efeito entre 8 e 12 m) e AMD onde a ADE veda a divisa
+    h = tela(viab(-19.914853, -43.914344), com, 3)
+    confere("nota 7" not in h and "é vedado construir sobre as divisas laterais e de fundos" in h and "junto a vizinho já construído" in h,
+            "Santa Tereza, frente de 10 m: sem a nota 7 da t.4 e AMD vedada com a exceção do vizinho")
+    h = tela(viab(-19.921072, -43.911954), com, 3)
+    confere("nota 7" in h and "entre 8 e 12 m" in h and "TO seja de 50%" in h and "a lei deixa construir encostado" in h,
+            "frente de 10 m fora da Santa Tereza: nota 7 com o efeito certo (8 a 12 m, TO 50%); AMD da regra geral")
+    # B22. PVP: os 1.000 m² são quem limita; "Sem escalonar" só com mais de um andar e números que fecham
+    h = tela(viab(-19.982025, -43.982040), com, 3)
+    confere("área total edificada de até 1.000 m² do Projeto Viário Prioritário" in topo_de(h) and "Sem escalonar" not in h,
+            "PVP de 17 mil m²: o limite de 1.000 m² nomeado como quem limita, sem 'Sem escalonar' que não fecha")
+    # B24. elementos acima da laje e a Aeronáutica
+    confere("podem contar para o limite da Aeronáutica (CINDACTA)" in h, "não verifica: caixa d'água, casa de máquinas e platibanda x CINDACTA")
+    # A11. vitrine /exemplos: a foto datada de 10/11, como em 345ff7e (só scripts/gerar_exemplos.py a refaz)
+    orig = subprocess.run(["git", "show", "345ff7e:webapp/templates/_exemplos_fichas.html"], cwd=RAIZ, capture_output=True, text=True).stdout
+    confere(orig and orig == (RAIZ / "webapp" / "templates" / "_exemplos_fichas.html").read_text(encoding="utf-8"),
+            "vitrine /exemplos igual à de 345ff7e (sem edição à mão)")
 
     # 18-20: celular, métrica do sol e falha do sol (só conferência do código; a tela é do dono)
     css_v = (RAIZ / "webapp" / "static" / "viabilidade.css").read_text(encoding="utf-8")

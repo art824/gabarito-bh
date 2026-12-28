@@ -415,7 +415,7 @@ def aplicar_fundo_vale(ficha: dict, fracao: float) -> str | None:
         bas = ca.get("ca_bas")
         if isinstance(bas, (int, float)):
             ca["ca_bas"] = min(bas, 0.5)
-        elif not str(bas).startswith("0,05"):  # PA-1 já é menor que 0,5: fica o texto dela
+        elif "0,05" not in str(bas):  # PA-1 ("0,3 privado / 0,05 público") já é menor que 0,5: fica o texto dela
             ca["ca_bas"] = 0.5
         ca["obs"] = "Conexão de fundo de vale: CAbas restrito a 0,5; não se aplicam CAmin, CAmax nem CAcent até o PEA."
         ficha["coef_aproveitamento"] = ca

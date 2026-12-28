@@ -702,7 +702,7 @@
             {% if potencial.area %}
             <div class="pot-card">
               <span class="pot-k">Área do lote</span>
-              <b class="pot-v">{{ '{:,.0f}'.format(potencial.area).replace(',', '.') }} <i>m²</i></b>
+              <b class="pot-v">{{ '{:,.0f}'.format(potencial.area_int).replace(',', '.') }} <i>m²</i></b>
               <span class="pot-nota">dado do lote (CTM)</span>
             </div>
             {% endif %}

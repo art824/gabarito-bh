@@ -34,7 +34,7 @@ import math
 import re
 import time
 
-from desenho_lote import afastamento_lateral_formula, calcular_envelope
+from desenho_lote import _offset_por_aresta, afastamento_lateral_formula, calcular_envelope
 
 H_MAX = 100          # mesmo teto do controle de altura da planta (calcular_altura_maxima)
 AREA_MIN_ANDAR = 1.0  # mesmo critério de "sobra área" da planta (area_min_util)
@@ -55,15 +55,69 @@ def lateral_para_h(h: float, fator_b: float, lat_piso=None) -> float:
     return max(afastamento_lateral_formula(h, fator_b), lat_piso or 0)
 
 
+def arestas_de_fundos(poly_desenho, testadas) -> set:
+    """Índices das arestas que a conta trata como FUNDOS: as que não são testada e ficam mais paralelas (até 45°) à
+    maior aresta de alguma testada; as demais são laterais. É leitura da geometria, não do cadastro (o CTM não diz qual
+    divisa é fundo). Em lote de esquina, a divisa paralela a qualquer uma das frentes vira fundos: lado seguro onde o
+    fundo pede mais que a lateral (ADE Pampulha e Cidade Jardim, t.4)."""
+    coords = list(poly_desenho.exterior.coords)[:-1]
+    n = len(coords)
+
+    def vetor(i):
+        (x0, y0), (x1, y1) = coords[i], coords[(i + 1) % n]
+        return x1 - x0, y1 - y0
+
+    frente, refs = set(), []
+    for t in testadas:
+        idx = [i for i in t.get("indices_arestas", []) if i < n]
+        frente.update(idx)
+        if idx:
+            refs.append(vetor(max(idx, key=lambda i: math.hypot(*vetor(i)))))
+    fundos = set()
+    for i in range(n):
+        if i in frente:
+            continue
+        vx, vy = vetor(i)
+        comp = math.hypot(vx, vy)
+        if comp == 0:
+            continue
+        for rx, ry in refs:
+            rc = math.hypot(rx, ry)
+            if rc and abs(vx * rx + vy * ry) / (comp * rc) >= math.cos(math.radians(45)) - EPS:
+                fundos.add(i)
+                break
+    return fundos
+
+
+def _envelope(poly_desenho, testadas, af_por_rua, af_exc, lateral, fundos_m=None, idx_fundos=None):
+    """O envelope da planta (desenho_lote.calcular_envelope) ou, quando a regra separa laterais e fundos (ADE Pampulha e
+    Cidade Jardim, t.4; laterais dispensados do Hipercentro), o mesmo recuo por aresta com os fundos à parte. A planta
+    do lote não muda: ela segue com um valor só para laterais e fundos."""
+    if fundos_m is None:
+        return calcular_envelope(poly_desenho, testadas, af_por_rua, af_exc, lateral)
+    n = len(poly_desenho.exterior.coords) - 1
+    dist = [fundos_m if i in (idx_fundos or ()) else lateral for i in range(n)]
+    for t in testadas:
+        af = af_exc if af_exc is not None else af_por_rua.get(t["rua"])
+        if af is None:
+            continue
+        for i in t.get("indices_arestas", []):
+            if i < n:
+                dist[i] = af
+    return _offset_por_aresta(poly_desenho, dist)
+
+
 def areas_por_h(poly_desenho, testadas, af_por_rua, af_exc, fator_b, to_m2_max, tp_m2,
-                lat_piso=None, h_max: int = H_MAX, orcamento_s: float = 6.0, lat_fixo=None) -> dict:
+                lat_piso=None, h_max: int = H_MAX, orcamento_s: float = 6.0, lat_fixo=None,
+                fundos_m=None, idx_fundos=None) -> dict:
     """Tabela [[H, lateral_m, area_m2, limitante], ...] para H = 1, 2, ... até o primeiro
     H sem área (incluído, com área 0) ou h_max.
 
     area = mínimo entre o envelope dos afastamentos para esse H, a TO (m²) e a área do lote
     menos a TP (m²); limitante = "afastamentos", "TO" ou "TP" (o que deu o mínimo). TO/TP None
     (não verificados) não limitam, e a tela diz isso. lat_fixo: laterais e fundos fixos no lugar
-    da fórmula da t.4 (Zeis, edificação de até 13 m: 0,9 m).
+    da fórmula da t.4 (Zeis, edificação de até 13 m: 0,9 m). fundos_m + idx_fundos: fundos com valor
+    próprio nas arestas de arestas_de_fundos (a coluna "lateral" da tabela fica sendo a dos laterais).
 
     Varredura de baixo para cima que para no PRIMEIRO zero, como calcular_altura_maxima
     (o recuo por aresta pode ter um "solavanco" numérico em lote côncavo; uma área que
@@ -83,7 +137,7 @@ def areas_por_h(poly_desenho, testadas, af_por_rua, af_exc, fator_b, to_m2_max, 
             if time.perf_counter() - t0 > orcamento_s:
                 completo = False
                 break
-            envelope = calcular_envelope(poly_desenho, testadas, af_por_rua, af_exc, lateral)
+            envelope = _envelope(poly_desenho, testadas, af_por_rua, af_exc, lateral, fundos_m, idx_fundos)
             area_env = 0.0 if envelope is None or envelope.is_empty else envelope.area
             opcoes = [(area_env, "afastamentos")]
             if to_m2_max is not None:
@@ -185,9 +239,14 @@ def parametros_ca(res: dict, area_lote) -> dict:
     if sigla == "PA-1" and ca_bas is None:
         ca_bas, ca_bas_txt, ca_obs = 0.3, None, None
         avisos.append("PA-1: o CA básico de 0,3 vale só para terreno de propriedade privada; se o terreno for público, é "
-                      "0,05, e passar dele depende de anuência prévia do órgão ambiental (Anexo XII, t.10, obs. 1 e 2).")
-    ca_max = None if sem_max else _num(ca.get("ca_max"))
-    ca_cent = None if sem_cent else _num(ca.get("ca_cent"))
+                      "0,05, e passar dele depende de anuência prévia do órgão ambiental e só é admitido para as edificações e "
+                      "instalações do art. 176, § 3º (apoio e manutenção da área, cultura, lazer e esportes, práticas "
+                      "ambientais) (Anexo XII, t.10, obs. 1 e 2).")
+    # ADE Bacia da Pampulha sem setor mapeado (consulta.aplicar_pampulha deixa a regra geral com a observação): nos setores
+    # 1 e 2 não se aplicam CAmax e CAcent (t.10), então o teto com outorga fica Não verificado, nunca o CAmax da zona
+    bacia_sem_setor = "ADE Bacia da Pampulha: não há setor mapeado" in str(ca.get("obs") or "")
+    ca_max = None if (sem_max or bacia_sem_setor) else _num(ca.get("ca_max"))
+    ca_cent = None if (sem_cent or bacia_sem_setor) else _num(ca.get("ca_cent"))
     teto, teto_nome = None, None
     if centralidade and ca_cent is not None:
         teto, teto_nome = ca_cent, "CA de centralidade"
@@ -195,7 +254,10 @@ def parametros_ca(res: dict, area_lote) -> dict:
         teto, teto_nome = ca_max, "CA máximo"
     # sem número para o teto, mas a lei tem um: Não verificado com o texto da lei, nunca "sem CA acima do básico"
     teto_nv = None
-    if teto is None:
+    if bacia_sem_setor and (_num(ca.get("ca_max")) is not None or _num(ca.get("ca_cent")) is not None):
+        teto_nv = ("setor da ADE Bacia da Pampulha não mapeado neste lote: nos setores 1 e 2 não se aplicam CAmax nem CAcent; "
+                   "fora deles, vale o da zona")
+    if teto is None and teto_nv is None:
         brutos = [(nome, ca.get(k)) for nome, k, sem in (("CAmax", "ca_max", sem_max), ("CAcent", "ca_cent", sem_cent))
                   if not sem and ca.get(k) not in (None, "") and _num(ca.get(k)) is None]
         if brutos:   # ex.: Aeis-1, "2,5 (área bruta)"
@@ -234,6 +296,9 @@ def parametros_ca(res: dict, area_lote) -> dict:
         else:
             pvp = {"alt_m": 8.0, "area_max": 1000.0}
         teto, teto_nome, teto_nv = None, None, None
+        # "Não se aplica CAmax ou CAcent" (item 3): os avisos sobre o teto com outorga (centralidade, Ageuc, Agee) não valem aqui
+        avisos = [a for a in avisos if not a.startswith(("Centralidade local não verificada", "Agee: a superação",
+                                                         "Ageuc privada"))]
 
     quota_bruta = ca.get("qt_cent_m2_un") if (centralidade and ca.get("qt_cent_m2_un") is not None) else ca.get("qt_m2_un")
     quota = quota_do_lote(quota_bruta, area_lote)
@@ -251,6 +316,8 @@ def parametros_ca(res: dict, area_lote) -> dict:
     elif isinstance(quota, (int, float)) and area_lote:
         unidades = int(area_lote // quota + EPS)
         unidades_txt = f"área do terreno ÷ quota de {quota:g} m²/unidade"
+    elif isinstance(quota, (int, float)):
+        unidades_txt = "Não verificado: sem a área do lote"
     else:
         unidades_txt = "Não verificado: sem quota numérica para este lote"
 

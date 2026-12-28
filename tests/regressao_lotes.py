@@ -76,6 +76,17 @@ CASOS = [
             "via_mais_proxima.classificacao": "ARTERIAL",
         },
     },
+    {
+        # sem IBED: valor da letra da lei (Anexo XII, t.10: PA-1 "0,05/0,3", obs. 1; conexão de fundo de vale restringe o
+        # CAbas a 0,5, o que não sobe o da PA-1). Regressão de 28/12/2026: o texto novo do JSON fazia o fundo de vale virar 0,5
+        "nome": "PA-1 em conexão de fundo de vale — CAbas fica o da PA-1, não 0,5",
+        "latlon": (-19.911385, -43.885115),
+        "esperado": {
+            "zoneamento.sigla": "PA-1",
+            "ficha.fundo_vale": True,
+            "ficha.coef_aproveitamento.ca_bas": "0,3 privado / 0,05 público (ver obs.)",
+        },
+    },
 ]
 
 
