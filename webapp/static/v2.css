@@ -28,6 +28,7 @@
 .estudo-tipos button { min-height: 40px; border: 0; background: transparent; color: var(--tinta); font: 700 14px var(--sans); cursor: pointer; }
 .estudo-tipos button[aria-pressed="true"] { background: var(--tinta); color: var(--papel); }
 .estudo-tipos button:disabled { opacity: .5; cursor: default; }
+.estudo-tipos button small { display: block; font: 500 9.5px var(--mono); letter-spacing: .08em; text-transform: uppercase; }
 .estudo-ir-baixar { margin: 0 18px 18px; }
 .ficha > .aba-estudar .estudo-acoes { display: none; }
 .sol-arco { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: hidden; }

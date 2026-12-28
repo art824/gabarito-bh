@@ -3,7 +3,8 @@
 .viab-painel { min-width: 0; }
 .viab-painel .viab-espera { margin: 0; padding: 22px 18px; font-size: 13.5px; color: var(--tinta-2); }
 .ficha .viab-sec { margin: 12px 18px 24px; }
-.viab-painel .viab-sec .fsec-cab h3 { font-size: 20px; }
+.viab-painel .viab-sec .fsec-cab h3 { font-size: 20px; white-space: nowrap; }
+.viab-painel .viab-sec .fsec-cab .fonte { text-align: right; }
 .viab-painel .viab-nv { font-family: var(--sans); font-size: 15px; font-weight: 600; color: var(--tinta-2); }
 
 /* a resposta: o número grande e os andares, na caixa da ficha */
