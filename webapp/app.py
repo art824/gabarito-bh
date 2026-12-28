@@ -982,7 +982,8 @@ def _montar_veredito(res: dict, cindacta: dict | None = None) -> dict | None:
     }
 
 
-def _montar_viab_pagina(res: dict, estudo: dict | None, cindacta: dict | None, existente: dict | None) -> dict | None:
+def _montar_viab_pagina(res: dict, estudo: dict | None, cindacta: dict | None, existente: dict | None,
+                        altimetria: dict | None = None) -> dict | None:
     """O que o estudo de viabilidade (aba Estudos) mostra sem conta de geometria: entra na página pronto, sem
     rede nem custo. A parte que depende do volume (andares, projeção por andar) vem de /consulta/viabilidade,
     só quando a pessoa abre o estudo. Toda frase de "não verifica" sai daqui, com a regra que a explica."""
@@ -1025,6 +1026,19 @@ def _montar_viab_pagina(res: dict, estudo: dict | None, cindacta: dict | None, e
         "1.000 m² e a altura a 8 m (Anexo XII, t.10).",
     ]
     atencao = []
+    if res.get("protecao_cultural"):
+        atencao.append("Lote em área de proteção cultural: as diretrizes do patrimônio (altimetria, afastamentos, "
+                       "fachada) prevalecem e o licenciamento passa pelo órgão de patrimônio. A conta usa só o Plano Diretor.")
+    if res.get("app"):
+        atencao.append("Área de Preservação Permanente (APP) atinge o lote: ela não é edificável e a conta não a desconta.")
+    elif not (res.get("camadas_disponiveis") or {}).get("app", True):
+        nao.append("Área de Preservação Permanente (APP): Não verificado neste servidor; se atingir o lote, reduz a área.")
+    alt = altimetria or {}
+    if alt.get("registro") and alt.get("texto"):
+        atencao.append("O patrimônio tem diretriz de altimetria para este lote que não vira número aqui"
+                       + (" (por altitude acima do mar)" if alt.get("cota") else "") + ": o teto de altura pode ser menor. Não verificado.")
+    elif altimetria is not None and not alt.get("ok"):
+        nao.append("Altimetria do patrimônio para este lote: Não verificado (a consulta à Prefeitura não respondeu).")
     for a in res.get("alertas", []):
         if a.startswith("Lote atingido por Projeto Viário Prioritário"):
             atencao.append("Lote em Projeto Viário Prioritário: a lei limita a área total edificada a 1.000 m², a "
@@ -1291,7 +1305,7 @@ def consulta_page():
         for fr in contexto["frentes"] or []:
             fr["af"] = max(fr["af"] or 0, esp["af_piso"])
     contexto["potencial"] = _montar_potencial(res)
-    contexto["viab"] = _montar_viab_pagina(res, estudo, contexto["cindacta"], contexto["existente"])
+    contexto["viab"] = _montar_viab_pagina(res, estudo, contexto["cindacta"], contexto["existente"], alt)
     for exc in ficha.get("excecoes_incidentes", []):
         exc["regra"] = _texto_regra(exc["regra"])
     return render_template("consulta.html", **contexto)

@@ -102,7 +102,7 @@
     var V = cen ? cen.volume : Math.round(areas.reduce(function (s, a) { return s + a; }, 0));   // m² inteiros do servidor
     var caNome = comMax ? (D.ca_teto_nome || "CA máximo") + " " + cf(D.ca_teto) : "CA básico " + cf(D.ca_bas);
     var avisos = [];
-    if (!T && D.aero !== "sem_restricao") avisos.push("A altura da Aeronáutica (CINDACTA) não foi verificada: pode caber menos andares.");
+    if (D.aero !== "ok" && D.aero !== "sem_restricao") avisos.push("A altura da Aeronáutica (CINDACTA) não foi verificada: pode caber menos andares.");
     if (!R.tp_ok || !R.to_ok) avisos.push("TP e TO não verificadas neste lote: a área por andar pode ser menor.");
     var h = '<span class="k">Dá para construir</span>', q = "", lim = "", cabem = "";
     function somam() { return (n === 1 ? "O único andar soma " : "Os " + n + " andares somam ") + n0(V) + " m²"; }
@@ -131,6 +131,7 @@
       q += '<p class="viab-limita"><b>Quem limita:</b> ' + lim + "</p>";
       if (comMax && P.bas) q += '<p class="viab-bas">Sem contrapartida (CA básico ' + cf(D.ca_bas) + "): <b>" + n0(P.bas.area) + " m²</b> em " + and(P.bas.andares) + ".</p>";
       q += '<p class="viab-cabem">' + cabem + "</p>";
+      q += '<p class="viab-nota">Os m² são de área líquida, a que conta no coeficiente; garagem e áreas comuns que não contam (Anexo XII, t.7.1) vêm por cima e podem pedir mais andares.</p>';
     }
     avisos.forEach(function (a) { q += '<p class="viab-alerta">⚠ ' + a + "</p>"; });
     caixa.innerHTML = h;
@@ -140,6 +141,7 @@
     var nBas = P.bas ? Math.min(P.bas.andares, n) : 0, nMax = cen ? Math.min(cen.andares, n) : n, frac = 1;
     if (cen && cen.limitante === "ca" && cen.ultimo_andar && areas[nMax - 1]) frac = cen.ultimo_andar / areas[nMax - 1];
     if (!P.max) nBas = nMax;
+    if (!cen) nBas = nMax = 0;   // coeficiente não verificado: os andares aparecem só como "cabe"
     corte.innerHTML = n ? svgCorte(areas, pd, nBas, nMax, frac, T) : "";
 
     /* projeção do térreo */

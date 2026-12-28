@@ -797,6 +797,9 @@
           </div>
         </div>
 
+        {% if v.atencao %}
+        <div class="viab-atencao"><b>Atenção neste lote</b><ul>{% for a in v.atencao %}<li>{{ a }}</li>{% endfor %}</ul></div>
+        {% endif %}
         <div class="subcard-titulo"><h4>Os números da lei</h4><span class="fonte mono">para este lote</span></div>
         <div class="celulas">
           <div class="cel"><span class="k">Área do lote</span>
@@ -844,9 +847,6 @@
           <li><b>Potencial pelo coeficiente.</b> {% if v.pot_bas is not none %}{{ m2(v.area) }} m² × {{ cf(v.ca_bas) }} = {{ m2(v.pot_bas) }} m² no básico{% if v.pot_max is not none %}; × {{ cf(v.ca_teto) }} = {{ m2(v.pot_max) }} m² no máximo, pagando a contrapartida{% endif %}.{% else %}Não verificado para este lote.{% endif %}</li>
         </ol>
 
-        {% if v.atencao %}
-        <div class="viab-atencao"><b>Atenção neste lote</b><ul>{% for a in v.atencao %}<li>{{ a }}</li>{% endfor %}</ul></div>
-        {% endif %}
         <p class="viab-aviso">Estimativa preliminar pela lei, para decidir se vale estudar o lote: não substitui responsável técnico nem a Informação Básica da Prefeitura. O Plano Diretor está em revisão.</p>
         <details class="viab-nao">
           <summary>O que esta conta não verifica <span class="mono">({{ v.nao_verifica|length }})</span></summary>
