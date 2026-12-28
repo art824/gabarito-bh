@@ -953,7 +953,15 @@
           {% if permalink %}<button type="button" role="tab" id="lv-link" data-levar="link" aria-controls="lvp-link"><b>Link</b><span>Enviar</span></button>{% endif %}
           <button type="button" role="tab" id="lv-sol" data-levar="sol" aria-controls="lvp-sol"><b>PNG</b><span>Sombras</span></button>
         </div>
+        {# lista (v2.js): cada linha abre o seu item, que tem "voltar" para a lista #}
+        <ul class="levar-lista" aria-label="Arquivos deste lote">
+          <li><button type="button" data-abre-item="entorno" aria-controls="lvp-entorno" aria-expanded="false"><b>3D</b><span><strong>Entorno em 3D <small class="tag-nova">em breve</small></strong><small>Prédios, terreno e ruas em volta do lote</small></span><i aria-hidden="true"></i></button></li>
+          {% if resultado.lote_real %}<li><button type="button" data-abre-item="dxf" aria-controls="lvp-dxf" aria-expanded="false"><b>DXF</b><span><strong>Lote em DXF, para o CAD</strong><small>Lote, envelope e projeção em camadas</small></span><i aria-hidden="true"></i></button></li>{% endif %}
+          <li><button type="button" data-abre-item="sol" aria-controls="lvp-sol" aria-expanded="false"><b>PNG</b><span><strong>Sombras</strong><small>Imagens e vídeo do estudo de sol</small></span><i aria-hidden="true"></i></button></li>
+          {% if permalink %}<li><button type="button" data-abre-item="link" aria-controls="lvp-link" aria-expanded="false"><b>Link</b><span><strong>Link desta ficha</strong><small>Para enviar a quem for ver o lote</small></span><i aria-hidden="true"></i></button></li>{% endif %}
+        </ul>
         <div class="levar-paineis">
+          <button type="button" class="levar-voltar" data-voltar-lista>Todos os downloads</button>
           {% if resultado.lote_real %}
           <div class="levar-painel" role="tabpanel" id="lvp-dxf" aria-labelledby="lv-dxf" data-painel="dxf">
             <h3>Lote em DXF, para o CAD</h3>

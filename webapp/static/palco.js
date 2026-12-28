@@ -358,6 +358,8 @@
   /* em Levar cada item tem uma altura: o palco cede ou ganha a diferença, para a tela continuar sem rolagem */
   var ajuste;
   if (window.ResizeObserver) [].forEach.call(ficha.querySelectorAll(":scope > .aba-levar, :scope > .aba-estudar"), function (p) { new ResizeObserver(function () {
+    /* ao lado, a altura do painel não muda o mapa: abrir um item de Baixar ou voltar para a lista não reenquadra a câmera */
+    if (p.classList.contains("aba-levar") && document.documentElement.classList.contains("lado")) return;
     clearTimeout(ajuste);
     ajuste = setTimeout(function () {
       if (aba === "lei" || aba === "mercado" || !palco || !mapa.classList.contains("com-palco")) return;
