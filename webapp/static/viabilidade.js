@@ -676,7 +676,7 @@
      escolheu em "Monte o seu prédio" vêm cheios, com a área dividida entre eles (encher); os que ainda caberiam pelos
      afastamentos e pela altura, transparentes. É ilustração: a lei diz quanto ocupa, não onde. Sem mapa, nada disso aparece. */
   V.mapa = (function () {
-    var D = null, E = null, PE = 3, mapaEl = null, sobre = null, camFeita = false, poseMinha = false, abaAntes = null, vistaTopo = false;
+    var D = null, E = null, PE = 3, mapaEl = null, sobre = null, camFeita = false, poseMinha = false, abaAntes = null, vistaTopo = false, gestosMeus = false;
     var CIRC = 40075016.686;
     function gl() { return window.GabaritoMapa || (window.GabaritoCena && window.GabaritoCena.map) || null; }
     function noite() { return document.documentElement.getAttribute("data-tema") === "escuro"; }
@@ -798,6 +798,10 @@
       var on = ativo(), g = on ? geojson() : null;
       if (on) { m.getSource("viab-vol").setData(g); sobreMapa(); selo(); }
       mostrar(on, !!(g && g.features.length));
+      /* ao lado (computador) o mapa da Viabilidade se mexe como o desenho do Sol e do Vento: arrastar, girar (botão direito) e
+         aproximar. No celular continua parado, e a página rola por cima dele (decisão do dono para o mapa da ficha) */
+      var quer = on && document.documentElement.classList.contains("lado");
+      if (quer !== gestosMeus) { gestosMeus = quer; ["dragPan", "dragRotate", "scrollZoom", "doubleClickZoom"].forEach(function (k) { try { m[k][quer ? "enable" : "disable"](); } catch (e) {} }); }
       if (on && !camFeita && !window.gabTrocando && !mapaEl.classList.contains("voando")) { camFeita = true; enquadrar(); }
     }
     function pintarCores() { var m = gl(); if (!m || !m.getLayer("viab-vol")) return; var c = cores(); m.setPaintProperty("viab-vol", "fill-extrusion-color", c.usa); m.setPaintProperty("viab-vol-livre", "fill-extrusion-color", c.livre); }
