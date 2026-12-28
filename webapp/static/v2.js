@@ -299,12 +299,50 @@
   aplicar();
 })();
 
-/* aba Baixar: os quatro itens ficam abertos; o que se toca é o que aparece no mapa */
+/* aba Baixar: uma lista; cada linha abre o seu item (que aparece no mapa) e "Todos os downloads" volta para a lista.
+   Voltar não mexe no mapa: ele continua mostrando o último item aberto. */
 (function () {
   "use strict";
   var ficha = document.querySelector(".ficha"), caixa = ficha && ficha.querySelector(".levar");
   if (!caixa) return;
   caixa.classList.add("tudo-aberto");
+  var html = document.documentElement, voltar = caixa.querySelector("[data-voltar-lista]");
+  function linha(nome) { return caixa.querySelector('[data-abre-item="' + nome + '"]'); }
+  function aoTopo() {   // o começo da lista ou do item fica à vista, sem animar a rolagem
+    if (ficha.getAttribute("data-aba") !== "levar" || window.gabTrocando) return;   // vindo de outra aba, quem rola é a troca
+    if (html.classList.contains("lado")) { if (ficha.scrollTop > 0) ficha.scrollTop = 0; return; }
+    var r = caixa.getBoundingClientRect();
+    if (r.top < 80) window.scrollTo(0, window.scrollY + r.top - 90);
+  }
+  function animar(cls) { caixa.classList.remove("lv-entra", "lv-volta"); void caixa.offsetWidth; caixa.classList.add(cls); }
+  function abrir(nome) {
+    var b = linha(nome);
+    caixa.querySelectorAll("[data-abre-item]").forEach(function (x) { x.setAttribute("aria-expanded", x === b); });
+    if (caixa.classList.contains("aberto")) return;
+    caixa.classList.add("aberto"); animar("lv-entra"); aoTopo();
+  }
+  function fechar(gesto) {
+    if (!caixa.classList.contains("aberto")) return;
+    var b = linha(caixa.getAttribute("data-item"));
+    caixa.classList.remove("aberto"); animar("lv-volta"); aoTopo();
+    caixa.querySelectorAll("[data-abre-item]").forEach(function (x) { x.setAttribute("aria-expanded", "false"); });
+    if (gesto && b) try { b.focus({ preventScroll: true }); } catch (e) {}
+  }
+  caixa.addEventListener("animationend", function (e) { if (e.target === caixa.querySelector(".levar-paineis") || e.target === caixa.querySelector(".levar-lista")) caixa.classList.remove("lv-entra", "lv-volta"); });
+  /* quem escolhe o item é o seletor de sempre (levar.js, escondido): a linha só o aciona. Quem vem de fora
+     (pedir o DXF na "A lei", "Quer baixar este estudo?") aciona o mesmo seletor e cai direto no item. */
+  caixa.querySelectorAll("[data-levar]").forEach(function (t) { t.addEventListener("click", function () { abrir(t.getAttribute("data-levar")); }); });
+  caixa.querySelectorAll("[data-abre-item]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var t = caixa.querySelector('[data-levar="' + b.getAttribute("data-abre-item") + '"]');
+      if (t) t.click();
+      if (voltar) try { voltar.focus({ preventScroll: true }); } catch (e) {}
+    });
+  });
+  if (voltar) voltar.addEventListener("click", function () { fechar(true); });
+  caixa.addEventListener("keydown", function (e) { if (e.key === "Escape" && caixa.classList.contains("aberto") && !e.target.closest(".levar-seg, .levar-chaves")) fechar(true); });
+  /* "Todos os downloads deste lote" (Estudos) leva à lista */
+  document.addEventListener("click", function (e) { if (e.target.closest && e.target.closest(".estudo-ir-baixar")) fechar(false); }, true);
   caixa.querySelectorAll("[data-painel]").forEach(function (p) {
     function mostrar() {
       if (p.classList.contains("ativo")) return;
