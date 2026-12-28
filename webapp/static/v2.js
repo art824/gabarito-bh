@@ -50,14 +50,22 @@
     function abrir() {
       var ctx = {}; Object.keys(c).forEach(function (k) { ctx[k] = c[k]; });
       ctx.embutido = { palco: solCaixa, painel: host };
+      /* a primeira cena (prédios, terreno a 5 m, ruas) se monta numa folga da página, não no quadro em que o estudo aparece */
+      var primeira = true;
+      ctx.cena = function (raio, forma, quando, leve) {
+        if (primeira && !quando) { primeira = false; quando = new Promise(function (ok) { setTimeout(function () { if (window.requestIdleCallback) requestIdleCallback(ok, { timeout: 600 }); else ok(); }, 200); }); }
+        return c.cena(raio, forma, quando, leve);
+      };
       ctx.envelope = window.GabaritoEnvelope;
       window.GabaritoSol.abrir(ctx);
       var fim = document.createElement("button");
       fim.type = "button"; fim.className = "sol-btn estudo-ir-baixar"; fim.textContent = "Todos os downloads deste lote";
-      fim.addEventListener("click", function () { ficha.querySelector('.abas [data-aba="levar"]').click(); });
+      fim.addEventListener("click", function () { var b = ficha.querySelector('.abas [data-aba="levar"]'); b.click(); try { b.focus({ preventScroll: true }); } catch (e) {} });   // o botão some com a aba: o foco vai para a aba nova
       host.appendChild(fim);
     }
     if (window.GabaritoSol && window.GabaritoSol.abrir) return abrir();
+    var falhou = function () { solFeito = false; host.textContent = "Não consegui carregar o estudo. Toque em Estudos de novo."; };
+    if (window.gabCarregarSol) return void window.gabCarregarSol().then(abrir, falhou);   // o mesmo carregamento do palco (passar o mouse na aba já começa): sol.js roda uma vez só
     var s = document.createElement("script");
     s.src = (document.querySelector("[data-sol-js]") || { getAttribute: function () { return "/static/sol.js"; } }).getAttribute("data-sol-js");
     s.onload = abrir; s.onerror = function () { solFeito = false; host.textContent = "Não consegui carregar o estudo. Toque em Estudos de novo."; };
@@ -80,6 +88,7 @@
   /* entre a ficha embaixo e a vista lateral (27/12): nada se apaga. A caixa do mapa voa do lugar antigo para o novo (o MapLibre se
      redesenha a cada quadro, mapa.js "voando"), a câmera anda junto, a ficha antiga se desfaz por cima e a nova entra deslizando. */
   var VOO = 820, CURVA = "cubic-bezier(.65,0,.35,1)", PROPS = ["position", "left", "top", "right", "bottom", "width", "height", "margin-top", "margin-bottom", "margin-left", "margin-right", "transition", "transform"];
+  window.gabVooMs = VOO;
   var pendente = null, contaTroca = 0, acabarVoo = null, saiAtual = null;
   function suave(t) { return t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
   function navBaixo() { var n = document.querySelector("nav"); return n ? n.getBoundingClientRect().bottom : 0; }
@@ -168,8 +177,8 @@
       feito = true; acabarVoo = null;
       mapa.style.setProperty("transition", "none", "important");
       guardado.forEach(function (g) { if (g[1]) mapa.style.setProperty(g[0], g[1], g[2]); else mapa.style.removeProperty(g[0]); });
-      mapa.classList.remove("voando"); window.gabVoo = null;
-      if (dprAntes) try { mv.setPixelRatio(dprAntes.v); } catch (e) {}
+      mapa.classList.remove("voando"); window.gabVoo = null; window.gabAltoDe = 0;
+      if (dprAntes && mv.getPixelRatio() === 1.25) try { mv.setPixelRatio(dprAntes.v); } catch (e) {}   // se a guarda de fluidez do 3D baixou no meio, fica a dela
       window.gabTrocando = false;   // o resize abaixo tem de valer (mapa.js e palco.js ignoram os do meio da troca)
       void mapa.offsetWidth;
       if (!guardado.some(function (g) { return g[0] === "transition" && g[1]; })) mapa.style.removeProperty("transition");
@@ -197,6 +206,7 @@
   function trocar(nova, fazer, vai, m, saiDaLei, voltaPraLei, sai) {
     var r0 = caixa(mapa.getBoundingClientRect()), topoV = navBaixo();
     if (vai && r0.top + r0.height < topoV + 40) r0 = { left: r0.left, top: topoV, width: r0.width, height: 0 };   // rolou a ficha para baixo: o mapa desce do topo
+    window.gabAltoDe = r0.height;   // o estudo da aba Baixar, ao sair, fixa a tela do mapa nesta altura (a caixa ainda sai grande)
     /* a troca em si, de uma vez, por baixo */
     fazendo = true; try { fazer(); } finally { fazendo = false; }
     aplicar();
@@ -214,7 +224,7 @@
         trocando = false; window.gabTrocando = false;
         var poseVelha = window.gabPoseLei;
         if (!vai) setTimeout(function () { if (window.gabPoseLei === poseVelha) window.gabPoseLei = null; }, 400);   // um clique novo já guardou outra
-        setTimeout(montarSol, 120);   // fora do quadro em que o voo termina (montar o estudo pesa); montarSol confere a aba de novo
+        setTimeout(function () { if (!trocando) montarSol(); }, 120);   // se outra troca já começou, o fim dela monta   // fora do quadro em que o voo termina (montar o estudo pesa); montarSol confere a aba de novo
         var p = pendente; pendente = null;
         if (p && p[0] !== aba()) p[1]();
       });
@@ -260,12 +270,13 @@
     var vezTroca = ++contaTroca;
     setTimeout(function () { if (trocando && contaTroca === vezTroca) soltarTroca(); }, VOO + 2000);
     var m = mapaGL(), saiDaLei = vai && de === "lei" && nova === "estudar" && m, voltaPraLei = !vai && de === "estudar" && nova === "lei" && m;
-    if (saiDaLei) window.gabPoseLei = pose(m);
+    /* a câmera ainda voltando do Mercado: guarda a pose para onde ela vai, não o meio do caminho */
+    if (saiDaLei) window.gabPoseLei = m.isMoving() && window.gabAlvoLei ? JSON.parse(JSON.stringify(window.gabAlvoLei)) : pose(m);
     if (vai) {
       /* indo para o lado: a ficha de baixo e a busca viram uma cópia que se desfaz descendo, enquanto tudo já muda por baixo */
       fantasma(function (g) {
         copiar(g, ficha, true);
-        document.querySelectorAll(".consulta-topo > .modos, .consulta-topo > .caixa-busca").forEach(function (b) { copiar(g, b, false); });
+        document.querySelectorAll(".consulta-topo > .modos, .consulta-topo > .caixa-busca, .doacao-cartao, footer").forEach(function (b) { copiar(g, b, false); });
       }, "translate(0, 26px)", 360);
       try { trocar(nova, fazer, vai, m, saiDaLei, voltaPraLei); } catch (e) { soltarTroca(); }
       return true;
@@ -280,7 +291,7 @@
     return true;
   };
   new MutationObserver(aplicar).observe(ficha, { attributes: true, attributeFilter: ["data-aba"] });
-  document.addEventListener("gabarito-cena", montarSol);
+  document.addEventListener("gabarito-cena", function () { if (!trocando) montarSol(); });
   largo.addEventListener("change", aplicar);
   aplicar();
 })();
@@ -303,7 +314,7 @@
   caixa.querySelectorAll("[data-sombra]").forEach(function (b) {
     b.addEventListener("click", function () {
       var tipo = b.getAttribute("data-sombra");
-      ficha.querySelector('.abas [data-aba="estudar"]').click();
+      var abaEst = ficha.querySelector('.abas [data-aba="estudar"]'); abaEst.click(); try { abaEst.focus({ preventScroll: true }); } catch (e) {}
       var sol = ficha.querySelector(".estudo-tipos button"); if (sol && sol.getAttribute("aria-pressed") !== "true") sol.click();
       var nomes = { "1": "esta vista (PNG)", dia: "o dia: 9h, 12h e 15h", ano: "o ano: jun, mar, dez", video: "o vídeo do dia" };
       var tentativas = 0, t = setInterval(function () {

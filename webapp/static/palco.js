@@ -32,6 +32,8 @@
   }
 
   /* a aba Mercado usa o mesmo palco sem o estudo de sol: aqui só se abre o espaço e se avisa; quem pinta e move é mercado.js */
+  /* junto com o voo da caixa entre a ficha de baixo e a do lado (v2.js), a câmera chega com ela */
+  function tempo(ms) { return window.gabTrocando ? Math.min(ms, window.gabVooMs || 820) : ms; }
   function mercado(tipo, alto) { if (tipo === "entrar" && h) h.largar(); var d = { tipo: tipo, alto: alto, palco: palco, pose: pose }; document.dispatchEvent(new CustomEvent("gab:mercado", { detail: d })); return d; }
 
   /* altura do palco: a tela menos a barra do topo e as abas, que ficam à vista logo abaixo */
@@ -169,13 +171,15 @@
     var quando = new Promise(function (ok) { setTimeout(ok, Math.max(0, quieto - Date.now())); });
     return cenas[k] || (cenas[k] = quando.then(function () { return comPrazo(window.GabaritoCena.cena(raio, forma, null, true), 60000); }).catch(function (e) { delete cenas[k]; throw e; }));
   }
-  function adiantar() {
+  window.gabCarregarSol = carregarSol;   // v2.js (aba Estudos) usa este mesmo carregamento
+  function adiantar(soSol) {
     if (!window.GabaritoCena || h) return;
     carregarSol().catch(function () {});
-    cena(300, "circulo").catch(function () {});
+    if (!soSol) cena(300, "circulo").catch(function () {});   // a cena do palco serve à aba Baixar; Estudos monta a dela (v2.js)
   }
   [].forEach.call(ficha.querySelectorAll('.abas [data-aba="estudar"], .abas [data-aba="levar"]'), function (b) {
-    ["pointerenter", "pointerdown", "focus"].forEach(function (ev) { b.addEventListener(ev, adiantar); });
+    var soSol = b.getAttribute("data-aba") === "estudar";
+    ["pointerenter", "pointerdown", "focus"].forEach(function (ev) { b.addEventListener(ev, function () { adiantar(soSol); }); });
   });
   /* lote sem zoneamento não traz o painel na página: nasce aqui, para os controles de sol continuarem abaixo do mapa */
   function painelNovo() {
@@ -239,7 +243,7 @@
     montar().then(function () {
       if (v !== vez || aba === "lei") return;
       modo();
-      h.entrar(medir(), ms || 1200);
+      h.entrar(medir(), tempo(ms || 1200));
     }).catch(function () {});
   }
 
@@ -302,7 +306,7 @@
     depois(1300, assentou);
     quieto = Date.now() + 1350;
     aplicar();
-    if (h && !mk) h.entrar(alto, 1200);
+    if (h && !mk) h.entrar(alto, tempo(1200));
   }
 
   function sair(noLugar) {           // noLugar: o Mercado já devolveu a câmera (um movimento aqui erraria com a caixa encolhendo)
@@ -314,13 +318,13 @@
     topo.classList.remove("no-palco");
     palco.classList.remove("visivel");
     if (estava) { mapa.classList.add("palco-anima"); void mapa.offsetHeight; mapa.classList.remove("com-palco"); }
-    if (h) h.sair(noLugar ? null : pose, estava ? 1100 : 0);
-    else if (!noLugar && pose && mapaGL()) mapaGL().easeTo({ center: pose.center, zoom: pose.zoom, pitch: pose.pitch, padding: pose.padding, duration: estava ? 1100 : 0, essential: true });
+    if (h) h.sair(noLugar ? null : pose, estava ? tempo(1100) : 0);
+    else if (!noLugar && pose && mapaGL()) mapaGL().easeTo({ center: pose.center, zoom: pose.zoom, pitch: pose.pitch, padding: pose.padding, duration: estava ? tempo(1100) : 0, essential: true });
     depois(estava ? 1150 : 0, function () {
       if (h) h.pausar();
       caixaPrevia.classList.add("fora");
       var m = mapaGL();
-      if (m && pose) m.setMinZoom(pose.minZoom);
+      if (m && pose) { var mz = pose.minZoom, limite = function () { m.setMinZoom(mz); }; if (m.isMoving()) m.once("moveend", limite); else limite(); }   // no fim do movimento: antes, o limite cortava o zoom in
       pose = null;
       mapa.classList.remove("palco-anima", "palco-vai");
       mapa.classList.add("palco-volta");
@@ -346,7 +350,7 @@
     var alto = medir();
     if (h && nova !== "mercado" && antes !== "mercado") h.redimensionar(alto, 900);
     aplicar();
-    if (h && nova !== "mercado" && antes === "mercado") h.entrar(alto, 1200);
+    if (h && nova !== "mercado" && antes === "mercado") h.entrar(alto, tempo(1200));
     if (!h && nova !== "mercado" && !previaAtual()) comEstudo(900);
     depois(950, assentou);
   }
@@ -378,9 +382,14 @@
     }, true);
   });
   new MutationObserver(function () { mudou(); }).observe(ficha, { attributes: true, attributeFilter: ["data-aba"] });
+  /* depois do mapa.js (que remede a altura no mesmo evento) e uma vez só ao arrastar a janela */
+  var relogioRedim = 0;
+  function cabe() { return aba !== "lei" && palco && mapa.classList.contains("com-palco") && !mapa.classList.contains("palco-anima"); }
   window.addEventListener("resize", function () {
     if (window.gabTrocando) return;   // no meio da troca de vista (v2.js) a aba ainda é a antiga: medir aqui moveria a câmera à toa
-    if (aba !== "lei" && palco && mapa.classList.contains("com-palco") && !mapa.classList.contains("palco-anima")) { var a = medir(); if (aba === "mercado") mercado("redimensionar", a); else if (h) h.redimensionar(a); }
+    if (!cabe()) return;
+    clearTimeout(relogioRedim);
+    relogioRedim = setTimeout(function () { if (window.gabTrocando || !cabe()) return; var a = medir(); if (aba === "mercado") mercado("redimensionar", a); else if (h) h.redimensionar(a); }, 150);
   });
   window.GabaritoEnvelope = envelope;
   mudou();           // a página pode já ter aberto em #estudar ou #levar

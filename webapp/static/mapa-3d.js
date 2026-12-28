@@ -304,7 +304,7 @@
         if (parado) return;
         quadro = requestAnimationFrame(passo);
         // fora da tela, ou durante um zoom: espera (e não conta para a medida de fluidez)
-        if (!visivel || el.classList.contains("palco-vai") || document.documentElement.classList.contains("no-estudo") || map.isMoving() || arrastando || !antes) { antes = agora; if (antes) vel = Math.min(vel, 0.2); return; }   // coberto pelo palco das abas
+        if (!visivel || el.classList.contains("palco-vai") || document.documentElement.classList.contains("no-estudo") || el.classList.contains("voando") || map.isMoving() || arrastando || !antes) { antes = agora; if (antes) vel = Math.min(vel, 0.2); return; }   // coberto pelo palco das abas
         if (agora - antes < 10) return;   // telas de 120/144 Hz: redesenhar a ~60 por segundo basta para este giro lento (metade do trabalho da placa)
         var gap = agora - antes, dt = Math.min(gap, 50) / 1000;      // depois de um engasgo a câmera segue de onde estava, sem pulo
         antes = agora;

@@ -153,6 +153,7 @@
     (estilo.layers || []).forEach(function (camada) {
       try {
         var id = camada.id, t = camada.type;
+        if (/^mk-/.test(id)) return;   // as camadas do Mercado têm cores próprias (mercado.js); pintá-las aqui piscava cinza
         if (noite) {
           if (t === "background") pintar(map, id, "background-color", "#141414");
           else if (t === "fill" && /water/.test(id)) pintar(map, id, "fill-color", "#202325");

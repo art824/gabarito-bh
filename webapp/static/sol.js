@@ -1568,7 +1568,7 @@
         raiz.classList.add("e3d-fora");
         try { map.touchZoomRotate.disable(); } catch (e) {}
         para("k", 0, ms);
-        if (pose) ir({ center: pose.center, zoom: pose.zoom, pitch: pose.pitch, padding: pose.padding }, ms, caixaH());
+        if (pose) ir({ center: pose.center, zoom: pose.zoom, pitch: pose.pitch, padding: pose.padding }, ms, Math.max(caixaH(), window.gabAltoDe || 0));   // a caixa ainda sai do tamanho antigo (v2.js voa)
         else api.largar();
       },
       modo: function (nome) {

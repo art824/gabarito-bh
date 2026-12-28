@@ -129,7 +129,7 @@ html.lado #mapa-lote > button, html.lado #mapa-lote > a, .no-estudo #mapa-lote >
 .mapa-lote.sem-transicao { transition: none !important; }
 /* a película que desmancha o mapa no papel muda de forma com a vista: some no voo e volta devagar */
 .mapa-lote::after { transition: opacity .5s ease; }
-.mapa-lote.voando::after { opacity: 0 !important; transition: opacity .15s ease; }
+.mapa-lote.voando::after { opacity: 0 !important; transition: none; }   /* a película muda de forma junto: um fade aqui mostraria a forma errada */
 /* os botões do mapa e do estudo esperam o voo acabar */
 .mapa-lote.voando > button, .mapa-lote.voando > a, .mapa-lote.voando .maplibregl-control-container, .mapa-lote.voando .mapa-endereco { opacity: 0 !important; transition: opacity .15s ease; }
 /* o estudo de sol (e o vento) entram por cima do mapa que já chegou */
@@ -231,7 +231,8 @@ html.lado #mapa-lote > button, html.lado #mapa-lote > a, .no-estudo #mapa-lote >
 .mkf .fsec:first-of-type { margin-top: 26px; }
 .mkf-caixa { border: 1.5px solid var(--tinta); background: var(--papel-vivo); padding: 10px 15px 12px; }
 .subcard-titulo + .mkf-caixa { margin-top: 0; }   /* encostado no subtítulo, como .subcard-titulo + .celulas na ficha da lei */
-.mkf-espera { margin: 0; padding: 28px 24px; }
+.mkf-espera { margin: 0; padding: 28px 24px; min-height: 50vh; }   /* a ficha não encolhe e depois pula quando os números chegam */
+@media (max-width: 760px) { .mkf .celulas > .cel:last-child:nth-child(odd) { grid-column: 1 / -1; } }   /* sem meia célula cinza sobrando no celular */
 /* a caixa do "i" aberta entra entre o cabeçalho e as células, que perdiam a linha de cima */
 .fsec-cab + .porque-caixa.aberta + .celulas { border-top: 1.5px solid var(--tinta); }
 :root[data-tema="escuro"] .fsec-cab + .porque-caixa.aberta + .celulas { border-top-color: var(--borda-suave); }

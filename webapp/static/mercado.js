@@ -389,7 +389,7 @@
   /* 27/12 (pedido do Arthur): entrar no Mercado é um zoom out de verdade, do lote até os bairros, e sair é o zoom in de volta.
      Os bairros aparecem sozinhos com o zoom (a opacidade deles depende do zoom, ver COR); linhas, nomes e o ponto do lote entram e
      saem por fade. A troca por foto (fotografar/revelar) continua só para mudar a cor ou o recorte com o mapa parado. */
-  var ENTRA_MS = 1500, SAI_MS = 1100, sumir = 0, relogioRedim = 0;   // SAI_MS antes do limite de zoom que o palco devolve aos 1150 ms
+  var ENTRA_MS = 1500, SAI_MS = 1100, sumir = 0, relogioRedim = 0, larguraVista = 0;   // SAI_MS antes do limite de zoom que o palco devolve aos 1150 ms
   function suave(t) { return t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
   function realce(m, on, ms) {
     var tr = { duration: ms, delay: 0 };
@@ -402,7 +402,7 @@
     var m = gl();
     if (!m || !geo || !aberto) return;
     clearTimeout(sumir);
-    var nova = camadasEm !== m, v = vezCamera, ms = window.gabTrocando ? 1000 : ENTRA_MS;   // junto com o voo da caixa, a câmera não fica andando depois dela
+    var nova = camadasEm !== m, v = vezCamera, ms = window.gabTrocando ? (window.gabVooMs || 820) : ENTRA_MS;   // junto com o voo da caixa, a câmera não fica andando depois dela
     if (nova) criarCamadas(m); else atualizarMapa();
     if (nova || m.getLayoutProperty("mk-fill", "visibility") === "none") realce(m, false, 0);
     mostrar(true); desenharLegenda();
@@ -420,12 +420,14 @@
     var v = vezCamera;
     realce(m, false, 350);
     /* o lote e os vizinhos voltam no meio do zoom in (antes disso, de longe, eram só uma mancha); os bairros saem no fim */
-    var dur = window.gabTrocando ? 1000 : SAI_MS;
+    var dur = window.gabTrocando ? (window.gabVooMs || 820) : SAI_MS;
     setTimeout(function () { if (v === vezCamera) ["vizinhos-linha", "lote-preenchimento", "lote-contorno"].forEach(function (id) { if (m.getLayer(id)) m.setLayoutProperty(id, "visibility", "visible"); }); }, pose ? dur * 0.5 : 0);
     if (pose) {
       var p = m.getPadding();
       if (!window.gabVoo && (p.top || p.bottom || p.left || p.right)) { var t = m.transform; m.jumpTo({ center: m.unproject([t.width / 2, t.height / 2]), padding: { top: 0, bottom: 0, left: 0, right: 0 } }); }
       m.easeTo({ center: pose.center, zoom: pose.zoom, pitch: pose.pitch, bearing: pose.bearing || 0, padding: pose.padding, duration: dur, easing: suave, essential: true });
+      /* quem trocar de aba no meio do zoom in (v2.js, ida para Estudos) guarda esta pose, não a do meio do caminho */
+      window.gabAlvoLei = pose; m.once("moveend", function () { if (window.gabAlvoLei === pose) window.gabAlvoLei = null; });
       d.pronto = true;
     }
     clearTimeout(sumir);
@@ -468,7 +470,9 @@
       var m0 = gl(); if (m0) m0.getCanvas().style.cursor = "";
       return;
     }
-    altoMapa = d.alto;
+    /* celular: a barra de endereço que aparece e some dispara resize sem mudar nada aqui; refazer a câmera puxava o mapa de volta */
+    if (d.tipo === "redimensionar" && d.alto === altoMapa && window.innerWidth === larguraVista) return;
+    altoMapa = d.alto; larguraVista = window.innerWidth;
     if (d.tipo === "redimensionar") { clearTimeout(relogioRedim); relogioRedim = setTimeout(function () { enquadrar(300); pintar(false); }, 320); return; }   // vários resize seguidos: uma conta só
     aberto = true; vezCamera++;
     montarSobre(d.palco);
