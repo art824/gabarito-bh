@@ -254,7 +254,8 @@ def _asset_versioning():
                     _hash_arquivo(h, pasta / filename)   # aos poucos: um vídeo de 3 MB não entra inteiro na memória
                 # scripts que montam o endereço de outro arquivo a partir do próprio (com o mesmo ?v=): o derivado entra no hash
                 for d in _DERIVADOS.get(filename, ()):
-                    _hash_arquivo(h, pasta / d)
+                    if (pasta / d).is_file():   # derivado ausente não zera a versão do principal
+                        _hash_arquivo(h, pasta / d)
                 par = (par[0], h.hexdigest()[:10])
             except OSError:
                 pass
@@ -311,13 +312,21 @@ def _css_sem_comentarios(filename, dados):
         destino = Path(app.static_folder) / "_leve" / filename
         destino.parent.mkdir(parents=True, exist_ok=True)
         if not destino.is_file() or destino.read_bytes() != leve:
-            tmp = destino.with_name(destino.name + f".{os.getpid()}.tmp")
+            tmp = destino.with_name(destino.name + f".{os.getpid()}.{threading.get_ident()}.tmp")
             tmp.write_bytes(leve)
             os.replace(tmp, destino)
         return "_leve/" + filename, leve
     except Exception:
         return None
 
+
+# na subida do processo: as cópias leves dos CSS já ficam prontas no disco (uma página antiga em cache pode pedir
+# /static/_leve/... antes de qualquer página nova ser montada). Alguns milissegundos; nada fica na memória.
+for _css in sorted(Path(app.static_folder).glob("*.css")):
+    try:
+        _css_sem_comentarios(_css.name, _css.read_bytes())
+    except OSError:
+        pass
 
 print("Carregando camadas geoespaciais (pode levar alguns segundos)...")
 ZON, ADE, VIA, EXTRAS = carregar_camadas()
