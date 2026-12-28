@@ -44,6 +44,7 @@ from db_lotes import (
     lotes_na_caixa,
 )
 from cindacta import consultar_altimetria_aero, CindactaError
+import viabilidade
 
 app = Flask(__name__)
 
@@ -191,11 +192,12 @@ def _ponto_em_bh(lat, lon) -> bool:
 # memória é o acúmulo de fichas calculadas, não a simultaneidade (ver CLAUDE.md).
 _TETO_POR_MIN = {"/consulta": 60, "/consulta/estudo": 300, "/consulta/dxf": 30,
                  "/consulta/mapa": 120,
+                 "/consulta/viabilidade": 30,   # um pedido por estudo aberto (todos os pés-direitos de uma vez)
                  "/busca/indice.bin": 10}   # 5,8 MB por pedido: banda do Render
 
 
 def _e_pedido_pesado() -> bool:
-    if request.path in ("/consulta/estudo", "/consulta/dxf", "/consulta/mapa", "/busca/indice.bin"):
+    if request.path in ("/consulta/estudo", "/consulta/dxf", "/consulta/mapa", "/consulta/viabilidade", "/busca/indice.bin"):
         return True
     if request.path == "/consulta":
         # formulário vazio é barato; só conta quando há conta de verdade a fazer
@@ -512,6 +514,9 @@ def _montar_estudo(res: dict) -> dict | None:
         "via_classe": (res.get("via_mais_proxima") or {}).get("classificacao"),
         "testada_real": testada_real,
         "area_real": area_real,
+        # estudo de viabilidade: o coeficiente com contrapartida (CAmax, ou CAcent em centralidade; t.10, art. 45)
+        "teto_ca": viabilidade.teto_ca(ca, sigla, (lote_real or {}).get("centralidade_local"),
+                                       (lote_real or {}).get("area_m2")),
     }
 
 
@@ -647,7 +652,9 @@ def _montar_potencial(res: dict) -> dict | None:
         "quota_sem_limite": quota_sem_limite,
         "m2_bas": round(area * ca_bas) if area else None,
         "m2_max": round(area * ca_max) if (area and ca_max) else None,
-        "unidades": int((area * ca_bas) // quota) if (area and quota and quota > 0) else None,
+        # quota de TERRENO por unidade (Anexo XII, t.10): unidades = área do terreno ÷ QT. Antes dividia o
+        # potencial básico, o que só coincide quando o CA básico é 1,0 (e já discordava da planta do lote).
+        "unidades": int(area // quota) if (area and quota and quota > 0) else None,
         "vezes_maior": round(ca_max / ca_bas, 1) if (ca_max and ca_max > ca_bas) else None,
         "h_bas": round(h_bas, 1),
         "h_max": round(h_max, 1) if h_max else None,
@@ -975,6 +982,100 @@ def _montar_veredito(res: dict, cindacta: dict | None = None) -> dict | None:
     }
 
 
+def _montar_viab_pagina(res: dict, estudo: dict | None, cindacta: dict | None, existente: dict | None) -> dict | None:
+    """O que o estudo de viabilidade (aba Estudos) mostra sem conta de geometria: entra na página pronto, sem
+    rede nem custo. A parte que depende do volume (andares, projeção por andar) vem de /consulta/viabilidade,
+    só quando a pessoa abre o estudo. Toda frase de "não verifica" sai daqui, com a regra que a explica."""
+    if estudo is None:
+        return None
+    ficha = res.get("ficha", {})
+    ca = ficha.get("coef_aproveitamento") or {}
+    lote_real = res.get("lote_real") or {}
+    area = _valor(lote_real.get("area_m2"))
+    sigla = estudo.get("sigla")
+    ca_bas = estudo.get("ca_bas")
+    tc = estudo.get("teto_ca") or {}
+    cindacta = cindacta or {}
+    if cindacta.get("disponivel"):
+        aero = "ok"
+    elif cindacta.get("sem_valor"):
+        aero = "sem_valor"
+    elif cindacta.get("disponivel") is None:
+        aero = "indisponivel"
+    else:
+        aero = "sem_restricao"
+    teto_m = estudo.get("cindacta_max_m")
+    teto_nome = (estudo.get("teto_nome") or "CINDACTA") if teto_m else None
+    esp = ficha.get("especiais") or {}
+    af = estudo.get("af_exc") if estudo.get("af_exc") is not None else estudo.get("af")
+
+    nao = [
+        "Áreas que não contam no coeficiente (Anexo XII, t.7.1: garagem e áreas comuns até 0,7 m² por m² de área "
+        "das unidades) e a outorga gratuita por gentileza urbana (t.7.2): a área construída de verdade pode ser "
+        "maior que a do CA, e ocupar mais andares.",
+        "Subsolo: fica fora da TO (t.11, nota 1) e fora desta conta.",
+        "Construção encostada na divisa até a altura máxima na divisa (t.5): aqui todos os andares se afastam das "
+        "divisas, o que é o lado seguro e pode subestimar o térreo.",
+        "A faixa permeável fica livre em todos os andares (lado seguro); a lei admite cobrir parte dela em certos "
+        "casos (art. 161, § 2º).",
+        "Topografia: o terreno é tratado como plano. Em declive, o H da t.4 e a altura na divisa mudam.",
+        "Vagas de estacionamento (t.2.1), circulação, áreas mínimas do Código de Edificações e o desenho real do "
+        "prédio.",
+        "Operação Urbana Consorciada e Projeto Viário Prioritário: podem tirar o CA máximo ou limitar a área a "
+        "1.000 m² e a altura a 8 m (Anexo XII, t.10).",
+    ]
+    atencao = []
+    for a in res.get("alertas", []):
+        if a.startswith("Lote atingido por Projeto Viário Prioritário"):
+            atencao.append("Lote em Projeto Viário Prioritário: a lei limita a área total edificada a 1.000 m², a "
+                           "altura a 8 m e não aplica CA máximo (Anexo XII, t.10). A conta acima não aplica isso.")
+    if ca.get("obs") and (sigla or "").upper() not in ("CR", "AGEE"):   # as notas gerais dessas duas viram regra abaixo
+        atencao.append(str(ca["obs"]))
+    if tc.get("aviso"):
+        atencao.append(tc["aviso"])
+    for e in ficha.get("excecoes_incidentes", []):
+        if e.get("tema") in ("CA/Quota", "TP/TO e CA") or (e.get("tema") == "Limite de altimetria" and not esp.get("alt_max")):
+            atencao.append(f"{e.get('ade')} ({e.get('tema')}): {_texto_regra(e.get('regra'))}")
+    for k in ("af_aviso", "lat_aviso", "alt_aviso"):
+        if esp.get(k):
+            atencao.append(esp[k])
+    if estudo.get("testada_real") is not None and estudo["testada_real"] < 12 and "ADE Santa Tereza" not in res.get("ades", []):
+        nao.append("Terreno com menos de 12 m de frente: a lei admite afastamento lateral de 1,5 m até 12 m de "
+                   "altura se a TO ficar em 50% (t.4, nota 7c). A conta usa a regra geral.")
+    lr_cent = lote_real.get("centralidade_local")
+    if area and area > 750 and (lr_cent or (sigla or "").upper() == "CR"):
+        nao.append("Terreno acima de 750 m² em centralidade: ocupar exige destinar 15% do terreno à fruição "
+                   "pública (t.10)." + (" Na Centralidade Regional, uso residencial ou misto exige no mínimo "
+                                        "área ÷ 30 unidades." if (sigla or "").upper() == "CR" else ""))
+    if not estudo.get("fator_b_real") and estudo.get("fator_b") == 4:
+        nao.append("Centralidade local não verificada (camada ausente): a conta usa B = 4, o lado seguro.")
+    if estudo.get("tp_pct") is None or estudo.get("to_pct") is None:
+        atencao.append("Permeabilidade (TP) e ocupação (TO): Não verificado para este lote. A projeção por andar "
+                       "sai só pelos afastamentos e pode ser menor.")
+
+    iptu = (existente or {}).get("iptu")
+    return {
+        "area": area,
+        "ca_bas": ca_bas,
+        "ca_bas_texto": None if ca_bas is not None else (str(ca.get("ca_bas")) if ca.get("ca_bas") else None),
+        "ca_teto": tc.get("valor"), "ca_teto_nome": tc.get("nome"),
+        "pot_bas": round(area * ca_bas) if (area and ca_bas is not None) else None,
+        "pot_max": round(area * tc["valor"]) if (area and tc.get("valor") and (ca_bas is None or tc["valor"] > ca_bas)) else None,
+        "quota": viabilidade.quota_unidades(ca, sigla, res.get("ades", []), area),
+        "to_pct": estudo.get("to_pct"), "tp_pct": estudo.get("tp_pct"),
+        "to_m2": round(area * estudo["to_pct"] / 100) if (area and estudo.get("to_pct") is not None) else None,
+        "tp_m2": round(area * estudo["tp_pct"] / 100) if (area and estudo.get("tp_pct") is not None) else None,
+        "af": af, "af_ade": estudo.get("af_exc_ade") if estudo.get("af_exc") is not None else None,
+        "fator_b": estudo.get("fator_b"), "lat_piso": estudo.get("lat_piso"),
+        "teto_m": teto_m, "teto_nome": teto_nome, "aero": aero,
+        "aero_m": cindacta.get("atual_m") if aero == "ok" else None,
+        "iptu_m2": iptu["area_construida_m2"] if iptu else None,
+        "iptu_unidades": iptu["n_unidades"] if iptu else None,
+        "nao_verifica": nao, "atencao": list(dict.fromkeys(atencao)),
+        "lat": estudo.get("lat"), "lon": estudo.get("lon"),
+    }
+
+
 def _texto_regra(regra) -> str:
     """Regra de exceção pode ser str, dict ou lista — vira texto legível."""
     if isinstance(regra, dict):
@@ -1025,7 +1126,7 @@ def consulta_page():
         "modo": "endereco",
         "rotulos_ca": ROTULOS_CA, "amd_valor": None,
         "estudo": None, "identificacao": None, "veredito": None, "frentes": None,
-        "potencial": None, "cindacta": None,
+        "potencial": None, "cindacta": None, "viab": None,
         "data_emissao": date.today().strftime("%d/%m/%Y"),
     }
     if request.method == "GET":
@@ -1190,6 +1291,7 @@ def consulta_page():
         for fr in contexto["frentes"] or []:
             fr["af"] = max(fr["af"] or 0, esp["af_piso"])
     contexto["potencial"] = _montar_potencial(res)
+    contexto["viab"] = _montar_viab_pagina(res, estudo, contexto["cindacta"], contexto["existente"])
     for exc in ficha.get("excecoes_incidentes", []):
         exc["regra"] = _texto_regra(exc["regra"])
     return render_template("consulta.html", **contexto)
@@ -1326,6 +1428,65 @@ def consulta_estudo():
     if desenho is None:
         return jsonify({"erro": "lote não identificado ou geometria complexa demais"}), 422
     return jsonify(desenho)
+
+
+def _geo_viabilidade(lat: float, lon: float, res: dict, estudo: dict | None) -> dict | None:
+    """Geometria que a viabilidade precisa (a MESMA de _calcular_desenho: contorno girado, testadas, AF por
+    rua, faixa de TP e limite da TO), sem a varredura de altura máxima nem o envelope de uma altura só.
+    None = lote não identificado; {"sem_volume": texto} = o lote existe mas os afastamentos não dão conta."""
+    ponto = gpd.GeoSeries([Point(lon, lat)], crs="EPSG:4326").to_crs(CRS_DADOS).iloc[0]
+    achado = localizar_lote(ponto, EXTRAS.get("lote_ctm"))
+    if achado is None:
+        return None
+    poly = achado["poly"]
+    if poly.geom_type == "MultiPolygon":
+        poly = max(poly.geoms, key=lambda g: g.area)
+    testadas = calcular_testadas(poly, VIA)["testadas"]
+    if not testadas:
+        return {"sem_volume": "Não identificamos a rua de frente deste lote, então não dá para calcular os "
+                              "afastamentos nem o volume."}
+    if estudo is None:
+        return {"sem_volume": "Sem zoneamento identificado neste ponto, não há afastamentos para calcular."}
+    if len(poly.exterior.coords) - 1 > _MAX_VERTICES_ESTUDO:
+        return {"sem_volume": "O formato deste lote é complexo demais para o cálculo automático dos afastamentos."}
+    poly_d, _angulo = orientar_para_desenho(poly, testadas)
+    faixa_tp = None
+    if estudo.get("tp_pct") is not None:
+        faixa_tp = calcular_faixa_permeavel(poly_d, testadas, poly_d.area * estudo["tp_pct"] / 100)
+    return {
+        "poly_d": poly_d, "testadas": testadas,
+        "af_por_rua": {t["rua"]: _resolver_af_regra_geral(t.get("classificacao")) for t in testadas},
+        "faixa_tp": faixa_tp,
+        "to_m2_max": poly_d.area * estudo["to_pct"] / 100 if estudo.get("to_pct") is not None else None,
+    }
+
+
+@app.route("/consulta/viabilidade", methods=["POST"])
+def consulta_viabilidade():
+    """Estudo de viabilidade (aba Estudos): m² possíveis e andares, para todos os pés-direitos de uma vez.
+
+    Não faz rede nem lê camada nova: o teto de altura que depende da Prefeitura (CINDACTA e patrimônio) vem
+    da própria página, que já o consultou; a altimetria de ADE é refeita aqui e vale o menor dos dois."""
+    dados = request.get_json(silent=True) or {}
+    try:
+        lat = float(dados.get("lat"))
+        lon = float(dados.get("lon"))
+    except (TypeError, ValueError):
+        return jsonify({"ok": False, "erro": "parâmetros inválidos"}), 400
+    teto = dados.get("teto_m")
+    if teto is not None and not _altura_valida(teto):
+        return jsonify({"ok": False, "erro": "teto fora do intervalo aceito"}), 400
+    if not _ponto_em_bh(lat, lon):
+        return jsonify({"ok": False, "erro": "parâmetros fora do intervalo aceito"}), 400
+    res = consultar(lat, lon, ZON, ADE, VIA, EXTRAS)
+    estudo = _montar_estudo(res)
+    teto = float(teto) if teto is not None else None
+    alt_ade = ((res.get("ficha") or {}).get("especiais") or {}).get("alt_max")
+    if alt_ade:
+        teto = min(teto, alt_ade) if teto else float(alt_ade)
+    area_lote = _valor((res.get("lote_real") or {}).get("area_m2"))
+    geo = _geo_viabilidade(lat, lon, res, estudo) if estudo is not None else None
+    return jsonify(viabilidade.calcular(geo, estudo, area_lote, teto))
 
 
 _PARA_WGS84 = None  # transformador UTM 23S -> lat/lon, criado na 1ª chamada do mapa

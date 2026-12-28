@@ -174,6 +174,8 @@
   window.gabCarregarSol = carregarSol;   // v2.js (aba Estudos) usa este mesmo carregamento
   function adiantar(soSol) {
     if (!window.GabaritoCena || h) return;
+    var est = soSol && ficha.querySelector(":scope > .aba-estudar");
+    if (est && est.getAttribute("data-estudo") !== "sol") return;   // Estudos abre na Viabilidade, que não usa o 3D: o sol carrega quando for escolhido
     carregarSol().catch(function () {});
     if (!soSol) cena(300, "circulo").catch(function () {});   // a cena do palco serve à aba Baixar; Estudos monta a dela (v2.js)
   }

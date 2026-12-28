@@ -16,6 +16,8 @@
   exatamente o que ficava indistinguível do resto.
 #}
 {% macro br(v) %}{{ ('%g'|format(v))|replace('.', ',') }}{% endmacro %}
+{% macro cf(v) %}{{ (('%.1f'|format(v)) if ((v * 10)|round(6)) == ((v * 10)|round(0)) else ('%g'|format(v)))|replace('.', ',') }}{% endmacro %}
+{% macro m2(v) %}{{ '{:,.0f}'.format(v).replace(',', '.') }}{% endmacro %}
 
 {% macro fontes() %}
 <details class="fsec-fontes">
@@ -38,7 +40,7 @@
 
 {% block cabeca %}<link rel="stylesheet" href="{{ asset('abas.css') }}">{% if not resultado %}<link rel="stylesheet" href="{{ asset('inicio.css') }}">{% endif %}<script src="{{ asset('abas.js') }}" defer></script>
 <link rel="stylesheet" href="{{ asset('palco.css') }}"><link rel="stylesheet" href="{{ asset('estudo3d.css') }}"><link rel="stylesheet" href="{{ asset('levar.css') }}">
-<script src="{{ asset('levar.js') }}" defer></script><link rel="stylesheet" href="{{ asset('mercado.css') }}"><script src="{{ asset('mercado.js') }}" defer></script><script src="{{ asset('palco.js') }}" defer></script><link rel="stylesheet" href="{{ asset('v2.css') }}"><script src="{{ asset('v2.js') }}" defer></script><script src="{{ asset('carta.js') }}" defer></script>{% endblock %}
+<script src="{{ asset('levar.js') }}" defer></script><link rel="stylesheet" href="{{ asset('mercado.css') }}"><script src="{{ asset('mercado.js') }}" defer></script><script src="{{ asset('palco.js') }}" defer></script><link rel="stylesheet" href="{{ asset('v2.css') }}"><script src="{{ asset('v2.js') }}" defer></script>{% if viab %}<script src="{{ asset('viab.js') }}" defer></script>{% endif %}<script src="{{ asset('carta.js') }}" defer></script>{% endblock %}
 
 {% block conteudo %}
 {% if resultado %}{% include "_aviso_impressao.html" %}{% endif %}
@@ -135,7 +137,7 @@
     <div class="abas" role="tablist" aria-label="O que fazer com este lote">
       <button type="button" role="tab" id="aba-lei" aria-selected="true" data-aba="lei"><svg class="aba-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM15 3v4h4M9 12h7M9 16h7"/></svg><b>A lei</b><small>o que pode</small></button>
       <button type="button" role="tab" id="aba-mercado" aria-selected="false" tabindex="-1" data-aba="mercado"><svg class="aba-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11M10 20V4M16 20v-7M22 20H2"/></svg><b>Mercado</b><small>R$ no bairro</small></button>
-      <button type="button" role="tab" id="aba-estudar" aria-selected="false" tabindex="-1" data-aba="estudar"><svg class="aba-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg><b>Estudos</b><small>sol e vento</small></button>
+      <button type="button" role="tab" id="aba-estudar" aria-selected="false" tabindex="-1" data-aba="estudar"><svg class="aba-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg><b>Estudos</b><small>viabilidade e sol</small></button>
       <button type="button" role="tab" id="aba-levar" aria-selected="false" tabindex="-1" data-aba="levar"><svg class="aba-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0l-4-4m4 4l4-4M5 20h14"/></svg><b>Baixar</b><small>3D, CAD, link</small></button>
     </div>
     {% endif %}
@@ -756,14 +758,123 @@
         {{ grupo_conta() }}
         <ul>
           <li><b>Potencial em m²</b> — multiplicamos a área do lote pelo coeficiente.</li>
-          <li><b>Número de unidades</b> — dividimos o potencial básico pela quota de terreno por unidade. É um teto pela quota; o número real também depende de afastamentos, permeabilidade e do projeto.</li>
+          <li><b>Número de unidades</b> — dividimos a área do terreno pela quota de terreno por unidade (a quota é m² de terreno por unidade). É um teto pela quota; o número real também depende de afastamentos, permeabilidade e do projeto.</li>
         </ul>
       {% endcall %}
     </section>
     {% endif %}
 
     {% if resultado.zoneamento %}
-    <div class="aba-painel aba-estudar" role="tabpanel" aria-labelledby="aba-estudar">
+    <div class="aba-painel aba-estudar" role="tabpanel" aria-labelledby="aba-estudar" data-estudo="viab">
+      {# Qual estudo (v2.js troca): Viabilidade é o padrão porque responde "quanto dá e quantos andares" e não
+         depende de 3D (funciona em qualquer aparelho); Sol precisa do mapa em 3D. A última escolha fica guardada. #}
+      <div class="estudo-tipos" role="group" aria-label="Qual estudo">
+        <button type="button" aria-pressed="true" data-estudo-tipo="viab">Viabilidade</button>
+        <button type="button" aria-pressed="false" data-estudo-tipo="sol">Sol</button>
+        <button type="button" disabled>Vento <small>em breve</small></button>
+      </div>
+      {% if viab %}{% set v = viab %}
+      <section class="fsec viab" id="viabilidade">
+        <header class="fsec-cab">
+          <h3>Viabilidade do lote</h3>
+          <span class="fonte mono">Estimativa preliminar</span>
+        </header>
+
+        {# a resposta e o corte esquemático chegam de /consulta/viabilidade (viab.js), um pedido só por estudo aberto #}
+        <div class="viab-quadro">
+          <div class="viab-topo">
+            <div class="viab-resposta" data-viab-resposta aria-live="polite">
+              <span class="k">Dá para construir</span>
+              <p class="viab-espera mono">Calculando o volume…</p>
+            </div>
+            <div class="viab-corte" data-viab-corte></div>
+          </div>
+          <div class="viab-porque" data-viab-porque></div>
+          <div class="viab-pd">
+            <div class="viab-pd-cab"><label for="viab-pd">Pé-direito suposto</label><output for="viab-pd" data-viab-pd-out>3,0 m</output></div>
+            <input type="range" id="viab-pd" min="2.6" max="4.5" step="0.1" value="3" data-viab-pd>
+            <p class="viab-nota">Piso a piso, igual em todos os andares. Não é parâmetro da lei: é a suposição deste estudo. Acima de 4,5 m de pé-direito, a área não residencial conta em dobro no coeficiente (Anexo XII, item 6).</p>
+          </div>
+        </div>
+
+        <div class="subcard-titulo"><h4>Os números da lei</h4><span class="fonte mono">para este lote</span></div>
+        <div class="celulas">
+          <div class="cel"><span class="k">Área do lote</span>
+            {% if v.area %}<span class="v vnum">{{ m2(v.area) }} <i>m²</i></span><span class="sub">Cadastro Técnico da Prefeitura</span>
+            {% else %}<span class="v">Não verificado</span><span class="sub">Lote não identificado no cadastro: sem área, não há m².</span>{% endif %}</div>
+          <div class="cel"><span class="k">Unidades pela quota</span>
+            {% set q = v.quota %}
+            {% if q.estado == 'ok' %}<span class="v vnum">≈ {{ q.unidades }} <i>un.</i></span><span class="sub">{{ m2(v.area) }} m² de terreno ÷ quota de {{ br(q.qt) }} m² por unidade (t.10)</span>
+            {% elif q.estado == 'unifamiliar' %}<span class="v vnum">1 <i>un.</i></span><span class="sub">{{ q.texto }}</span>
+            {% elif q.estado == 'sem_limite' %}<span class="v">Sem limite</span><span class="sub">Sem quota de terreno nesta zona (t.10).</span>
+            {% elif q.estado == 'nao_se_aplica' %}<span class="v">Não se aplica</span><span class="sub">{{ q.texto }}</span>
+            {% else %}<span class="v">Não verificado</span><span class="sub">{{ q.texto }}</span>{% endif %}</div>
+          <div class="cel"><span class="k">Potencial básico</span>
+            {% if v.pot_bas is not none %}<span class="v vnum">{{ m2(v.pot_bas) }} <i>m²</i></span><span class="sub">área × CA básico {{ cf(v.ca_bas) }} · sem contrapartida (t.10)</span>
+            {% elif v.ca_bas is not none %}<span class="v vnum">{{ cf(v.ca_bas) }}× <i>a área</i></span><span class="sub">CA básico (t.10); sem a área do lote, sem m²</span>
+            {% else %}<span class="v">Não verificado</span><span class="sub">CA básico{% if v.ca_bas_texto %}: {{ v.ca_bas_texto }}{% endif %} (t.10)</span>{% endif %}</div>
+          <div class="cel"><span class="k">Potencial máximo</span>
+            {% if v.pot_max is not none %}<span class="v vnum">{{ m2(v.pot_max) }} <i>m²</i></span><span class="sub">área × {{ v.ca_teto_nome }} {{ cf(v.ca_teto) }} · com outorga onerosa (art. 45)</span>
+            {% elif v.ca_teto and not v.area %}<span class="v vnum">{{ cf(v.ca_teto) }}× <i>a área</i></span><span class="sub">{{ v.ca_teto_nome }} (t.10)</span>
+            {% else %}<span class="v">Não se aplica</span><span class="sub">Nesta zona não há coeficiente acima do básico (t.10).</span>{% endif %}</div>
+          <div class="cel"><span class="k">Ocupação máx. (TO)</span>
+            {% if v.to_pct is not none %}<span class="v vnum">{{ br(v.to_pct) }}<i>%</i>{% if v.to_m2 %} · {{ m2(v.to_m2) }} <i>m²</i>{% endif %}</span><span class="sub">por andar, exceto subsolo (t.11, nota 1)</span>
+            {% else %}<span class="v">Não verificado</span><span class="sub">Sem TO na camada oficial para este lote.</span>{% endif %}</div>
+          <div class="cel"><span class="k">Permeável mín. (TP)</span>
+            {% if v.tp_pct is not none %}<span class="v vnum">{{ br(v.tp_pct) }}<i>%</i>{% if v.tp_m2 %} · {{ m2(v.tp_m2) }} <i>m²</i>{% endif %}</span><span class="sub">terreno natural, sem construção (t.11; art. 161)</span>
+            {% else %}<span class="v">Não verificado</span><span class="sub">Sem TP na camada oficial para este lote.</span>{% endif %}</div>
+          <div class="cel"><span class="k">Afastamentos</span>
+            <span class="v vnum">{% if v.af is not none %}{{ br(v.af) }} <i>m na frente</i>{% else %}<i>frente sem exigência</i>{% endif %}</span>
+            <span class="sub">Frontal pela via{% if v.af_ade %} (exceção da {{ v.af_ade }}){% endif %} (t.3.1). Laterais e fundos pelo H de cada andar: 1,5 m abaixo de 8 m, 2,3 m até 12 m, depois 2,3 + (H − 12) ÷ {{ v.fator_b }} (t.4){% if v.lat_piso %}, nunca menos de {{ br(v.lat_piso) }} m nesta ADE{% endif %}.</span></div>
+          {# o número em destaque é o da Aeronáutica; o limite menor de outra regra vem embaixo, em vermelho, dizendo quem limita #}
+          <div class="cel"><span class="k">Altura (Aeronáutica)</span>
+            {% if v.aero == 'ok' %}<span class="v vnum">{{ br(v.aero_m) }} <i>m</i></span><span class="sub">CINDACTA, pelo cadastro da Prefeitura</span>
+            {% elif v.aero == 'sem_restricao' %}<span class="v">Sem restrição registrada</span><span class="sub">CINDACTA, pelo cadastro da Prefeitura</span>
+            {% else %}<span class="v">Não verificado</span><span class="sub">O CINDACTA não respondeu agora (ou não tem valor vigente): o número de andares pode ser menor.</span>{% endif %}
+            {% if v.teto_m and v.teto_nome != 'CINDACTA' %}<span class="sub viab-outro">⚠ {{ v.teto_nome[0]|upper }}{{ v.teto_nome[1:] }} limita a <b>{{ br(v.teto_m) }} m</b>: vale o menor, e é o que a conta usa.</span>
+            {% elif not v.teto_m and v.aero == 'sem_restricao' %}<span class="sub">Sem teto de ADE ou do patrimônio: só os afastamentos limitam a altura.</span>{% endif %}</div>
+          <div class="cel"><span class="k">Projeção do térreo</span><span class="v vnum" data-viab-terreo>—</span><span class="sub" data-viab-terreo-sub>lote − afastamentos − faixa permeável, até a TO</span></div>
+          <div class="cel"><span class="k">Construído hoje</span>
+            {% if v.iptu_m2 %}<span class="v vnum">{{ m2(v.iptu_m2) }} <i>m²</i></span><span class="sub">IPTU{% if v.iptu_unidades and v.iptu_unidades > 1 %}, soma de {{ v.iptu_unidades }} unidades{% endif %}{% if v.pot_max or v.pot_bas %} · {{ (100 * v.iptu_m2 / (v.pot_max or v.pot_bas))|round|int }}% do {{ 'máximo' if v.pot_max else 'básico' }}{% endif %}</span>
+            {% else %}<span class="v">Sem registro</span><span class="sub">O IPTU não traz área construída neste lote.</span>{% endif %}</div>
+        </div>
+
+        <div class="subcard-titulo"><h4>Como a conta foi feita</h4></div>
+        <ol class="viab-conta" data-viab-conta>
+          <li><b>Potencial pelo coeficiente.</b> {% if v.pot_bas is not none %}{{ m2(v.area) }} m² × {{ cf(v.ca_bas) }} = {{ m2(v.pot_bas) }} m² no básico{% if v.pot_max is not none %}; × {{ cf(v.ca_teto) }} = {{ m2(v.pot_max) }} m² no máximo, pagando a contrapartida{% endif %}.{% else %}Não verificado para este lote.{% endif %}</li>
+        </ol>
+
+        {% if v.atencao %}
+        <div class="viab-atencao"><b>Atenção neste lote</b><ul>{% for a in v.atencao %}<li>{{ a }}</li>{% endfor %}</ul></div>
+        {% endif %}
+        <p class="viab-aviso">Estimativa preliminar pela lei, para decidir se vale estudar o lote: não substitui responsável técnico nem a Informação Básica da Prefeitura. O Plano Diretor está em revisão.</p>
+        <details class="viab-nao">
+          <summary>O que esta conta não verifica <span class="mono">({{ v.nao_verifica|length }})</span></summary>
+          <ul>{% for n in v.nao_verifica %}<li>{{ n }}</li>{% endfor %}</ul>
+        </details>
+
+        {% call fontes() %}
+          {% if v.area %}{{ grupo_oficial() }}
+          <ul>
+            <li><b>Área do lote</b>: {{ br(v.area) }} m², do desenho oficial do lote (Cadastro Técnico Municipal).</li>
+            {% if v.iptu_m2 %}<li><b>Construído hoje</b>: área construída declarada no IPTU, somando todas as unidades do lote.</li>{% endif %}
+            {% if v.teto_nome == 'CINDACTA' %}<li><b>Teto de altura</b>: cadastro da Prefeitura que registra a altura liberada pelo CINDACTA 1 (Aeronáutica).</li>{% endif %}
+          </ul>{% endif %}
+          {{ grupo_lei() }}
+          <ul>
+            <li><b>Coeficientes e quota</b>: Lei 11.181/19, Anexo XII, tabela 10, linha <b>{{ resultado.zoneamento.sigla }}</b>. Superação do básico até o máximo (ou o de centralidade): art. 45, por outorga onerosa, transferência do direito de construir ou outros meios do § 2º (10% da diferença só por transferência, § 4º).</li>
+            <li><b>Afastamento frontal</b>: tabela 3.1. <b>Laterais e de fundos</b>: tabela 4; H medido da laje de cobertura de cada nível à laje de piso do térreo (nota 2) e arredondado a metro inteiro (nota 6).</li>
+            <li><b>TO e TP</b>: tabela 11 e Anexo II (camada de permeabilidade da Prefeitura). <b>Teto de altura de ADE</b>: tabela 12.</li>
+          </ul>
+          {{ grupo_conta() }}
+          <ul>
+            <li><b>Projeção por andar</b>: o contorno real do lote recuado aresta por aresta (o mesmo desenho do estudo interativo), menos uma faixa permeável junto às divisas, reduzida até a TO.</li>
+            <li><b>Andares e área possível</b>: andares inteiros do pé-direito suposto, de baixo para cima, até o teto de altura ou até os afastamentos consumirem o lote; a área é o menor entre o potencial do CA e a soma desses andares.</li>
+          </ul>
+        {% endcall %}
+      </section>
+      <script type="application/json" id="dados-viab">{{ {"lat": v.lat, "lon": v.lon, "teto_m": v.teto_m, "teto_nome": v.teto_nome, "aero": v.aero, "area": v.area, "ca_bas": v.ca_bas, "ca_teto": v.ca_teto, "ca_teto_nome": v.ca_teto_nome, "pot_bas": v.pot_bas, "pot_max": v.pot_max, "af": v.af, "fator_b": v.fator_b, "to_m2": v.to_m2, "tp_m2": v.tp_m2}|tojson }}</script>
+      {% endif %}
       {# sol.js monta os controles aqui (GabaritoSol.montar) e leva os botões para a última coluna #}
       <div class="estudo-painel"><p class="estudo-espera">Preparando o estudo de sol…</p></div>
       <div class="estudo-acoes">

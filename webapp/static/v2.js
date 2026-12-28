@@ -33,9 +33,32 @@
   var semCena = 0, solCaixa = null, solFeito = false, trocando = false, fazendo = false, estudoAntes = null;
   function deLado(a) { return largo.matches && (a === "estudar" || a === "levar"); }
   function aba() { return ficha.getAttribute("data-aba") || "lei"; }
+  /* Estudos tem dois estudos: Viabilidade (padrão; números, sem 3D: viab.js) e Sol (3D). A última escolha fica guardada. */
+  var painelEst = ficha.querySelector(":scope > .aba-estudar");
+  function tipo() { return painelEst && painelEst.getAttribute("data-estudo") === "sol" ? "sol" : "viab"; }
+  function escolherEstudo(t, gesto) {
+    if (!painelEst) return;
+    var antes = tipo();
+    if (gesto && antes === "sol" && t !== "sol" && html.classList.contains("lado")) fantasma(copiarSol, "none", 420, 39);   // o sol se desfaz por cima do mapa
+    painelEst.setAttribute("data-estudo", t);
+    painelEst.querySelectorAll("[data-estudo-tipo]").forEach(function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-estudo-tipo") === t ? "true" : "false"); });
+    html.classList.toggle("estudo-viab", t !== "sol");
+    if (gesto) try { if (t === "sol") localStorage.setItem("gab-estudo", "sol"); else localStorage.removeItem("gab-estudo"); } catch (e) {}
+    /* no celular o mapa muda de altura (o sol precisa de mais tela): o desenho se remede no fim da passagem */
+    if (antes !== t && (t === "sol" || !largo.matches)) setTimeout(function () { window.dispatchEvent(new Event("resize")); }, largo.matches ? 60 : 560);
+    if (t === "sol" && !trocando) montarSol();
+  }
+  if (painelEst) {
+    painelEst.querySelectorAll("[data-estudo-tipo]").forEach(function (b) {
+      b.addEventListener("click", function (e) { escolherEstudo(b.getAttribute("data-estudo-tipo"), e.isTrusted); });
+    });
+    var guardado = null;
+    try { guardado = localStorage.getItem("gab-estudo"); } catch (e) {}
+    escolherEstudo(guardado === "sol" ? "sol" : "viab", false);
+  }
 
   function montarSol() {
-    if (solFeito || aba() !== "estudar") return;
+    if (solFeito || aba() !== "estudar" || tipo() !== "sol") return;
     var c = window.GabaritoCena, host = ficha.querySelector(":scope > .aba-estudar .estudo-painel");
     if (!c && mapa.classList.contains("mapa-falhou")) { var e0 = ficha.querySelector(":scope > .aba-estudar .estudo-espera"); if (e0) e0.textContent = "O estudo de sol precisa do mapa em 3D, que não carregou neste aparelho."; }
     if (!c && !semCena) semCena = setTimeout(function () {   // sem WebGL o 3D nunca chega: diz isso em vez de "Preparando…" para sempre
@@ -45,7 +68,7 @@
     }, 20000);
     if (!c || !host) return;
     solFeito = true;
-    host.innerHTML = '<div class="estudo-tipos" role="group" aria-label="Qual estudo"><button type="button" aria-pressed="true">Sol</button><button type="button" disabled>Vento <small>em breve</small></button></div>';
+    host.textContent = "";   // o seletor de estudos mora na página, acima deste painel
     solCaixa = document.createElement("div"); solCaixa.className = "sol-lado"; mapa.appendChild(solCaixa);
     if (!document.querySelector('link[data-v2-sol]')) { /* estilos do estudo já estão em style.css */ }
     function abrir() {
@@ -318,7 +341,7 @@
     b.addEventListener("click", function () {
       var tipo = b.getAttribute("data-sombra");
       var abaEst = ficha.querySelector('.abas [data-aba="estudar"]'); abaEst.click(); try { abaEst.focus({ preventScroll: true }); } catch (e) {}
-      var sol = ficha.querySelector(".estudo-tipos button"); if (sol && sol.getAttribute("aria-pressed") !== "true") sol.click();
+      var sol = ficha.querySelector('.estudo-tipos [data-estudo-tipo="sol"]'); if (sol && sol.getAttribute("aria-pressed") !== "true") sol.click();
       var nomes = { "1": "esta vista (PNG)", dia: "o dia: 9h, 12h e 15h", ano: "o ano: jun, mar, dez", video: "o vídeo do dia" };
       var tentativas = 0, t = setInterval(function () {
         var alvo = ficha.querySelector(tipo === "video" ? ".aba-estudar [data-video]" : '.aba-estudar [data-baixar="' + tipo + '"]');
