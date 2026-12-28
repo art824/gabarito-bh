@@ -55,11 +55,8 @@ def lateral_para_h(h: float, fator_b: float, lat_piso=None) -> float:
     return max(afastamento_lateral_formula(h, fator_b), lat_piso or 0)
 
 
-def arestas_de_fundos(poly_desenho, testadas) -> set:
-    """Índices das arestas que a conta trata como FUNDOS: as que não são testada e ficam mais paralelas (até 45°) à
-    maior aresta de alguma testada; as demais são laterais. É leitura da geometria, não do cadastro (o CTM não diz qual
-    divisa é fundo). Em lote de esquina, a divisa paralela a qualquer uma das frentes vira fundos: lado seguro onde o
-    fundo pede mais que a lateral (ADE Pampulha e Cidade Jardim, t.4)."""
+def _frentes_e_direcoes(poly_desenho, testadas):
+    """Arestas de testada do contorno, o vetor de cada aresta e, por testada, o vetor da sua maior aresta."""
     coords = list(poly_desenho.exterior.coords)[:-1]
     n = len(coords)
 
@@ -73,6 +70,35 @@ def arestas_de_fundos(poly_desenho, testadas) -> set:
         frente.update(idx)
         if idx:
             refs.append(vetor(max(idx, key=lambda i: math.hypot(*vetor(i)))))
+    return n, vetor, frente, refs
+
+
+def _cos_entre(a, b):
+    """Cosseno do ângulo entre as RETAS de dois vetores (0 a 1: a direção da aresta não importa)."""
+    ca, cb = math.hypot(*a), math.hypot(*b)
+    return abs(a[0] * b[0] + a[1] * b[1]) / (ca * cb) if ca and cb else None
+
+
+def testadas_em_esquina(poly_desenho, testadas) -> bool:
+    """Duas testadas que formam ângulo de mais de 45° entre si (esquina de verdade). Frentes paralelas, como a de um lote
+    que atravessa a quadra, não são esquina (ADE Cidade Jardim, t.3.1: AF de 5 m só em lote de esquina)."""
+    _n, _vetor, _frente, refs = _frentes_e_direcoes(poly_desenho, testadas)
+    limite = math.cos(math.radians(45))
+    for i in range(len(refs)):
+        for j in range(i + 1, len(refs)):
+            c = _cos_entre(refs[i], refs[j])
+            if c is not None and c < limite - EPS:
+                return True
+    return False
+
+
+def arestas_de_fundos(poly_desenho, testadas) -> set:
+    """Índices das arestas que a conta trata como FUNDOS: as que não são testada e ficam mais paralelas (até 45°) à
+    maior aresta de alguma testada; as demais são laterais. É leitura da geometria, não do cadastro (o CTM não diz qual
+    divisa é fundo). Em lote de esquina, a divisa paralela a qualquer uma das frentes vira fundos: lado seguro onde o
+    fundo pede mais que a lateral (ADE Pampulha e Cidade Jardim, t.4). Conjunto vazio = nenhuma divisa parece fundo
+    (triângulo, fundo inclinado mais de 45°): quem chama volta ao lado seguro."""
+    n, vetor, frente, refs = _frentes_e_direcoes(poly_desenho, testadas)
     fundos = set()
     for i in range(n):
         if i in frente:
@@ -323,6 +349,9 @@ def parametros_ca(res: dict, area_lote) -> dict:
 
     return {
         "ca_bas": ca_bas, "ca_bas_txt": ca_bas_txt,
+        # Bacia da Pampulha sem setor mapeado (t.10, obs. 1 e 2): o CA básico da zona só vale fora dos setores 1 e 2
+        "ca_bas_ressalva": ("se o lote não for do setor 1 ou 2 da ADE Bacia da Pampulha, onde o CA básico é 0,3 e 0,6 "
+                            "(Anexo XII, t.10)") if bacia_sem_setor and isinstance(ca_bas, (int, float)) and ca_bas > 0.3 else None,
         "ca_teto": teto, "ca_teto_nome": teto_nome, "ca_teto_nv": teto_nv,
         "pvp": pvp,
         "centralidade": centralidade,

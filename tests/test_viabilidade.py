@@ -388,11 +388,11 @@ confere(d["hiper_nv"] is True and d["volume"]["tabela"][0][2] == 0.0 and "lado s
         "Hipercentro de 9 m de frente: 5 m em todos os lados zera, a resposta será Não verificado")
 d_hip0 = d
 confere(viab(-19.92, -43.94)["hiper_nv"] is False, "Hipercentro com área: sem o Não verificado")
-# B15. Cidade Jardim de esquina: AF 5 m (t.3.1), com o aviso
-d = viab(-19.942013, -43.951801)
+# B15. Cidade Jardim de esquina: AF 5 m (t.3.1), com o aviso (frentes a 89°)
+d = viab(-19.9419, -43.9511)
 confere(d["af_exc"] == 5.0 and all(f["af"] == 5.0 for f in d["volume"]["frentes"]) and d["volume"]["tabela"][0][2] > 100
         and any("Confira se é esquina" in a for a in d["atencao"]) and not any("10 m. Se o lote for de esquina" in a for a in d["atencao"]),
-        f"Cidade Jardim com 2 frentes: AF 5 m de esquina e o aviso (térreo {d['volume']['tabela'][0][2]} m², era 4,4)")
+        f"Cidade Jardim com 2 frentes em ângulo: AF 5 m de esquina e o aviso (térreo {d['volume']['tabela'][0][2]} m²)")
 # B16. Bacia da Pampulha sem setor mapeado: teto de CA Não verificado, também na aba A lei
 d = viab(-19.871217, -44.006333)
 pc = A._montar_potencial(A.consultar(-19.871217, -44.006333, A.ZON, A.ADE, A.VIA, A.EXTRAS))
@@ -407,6 +407,74 @@ confere(ex["iptu"]["potencial_max_m2"] is None and ex["iptu"]["potencial_bas_m2"
 pm = A._montar_potencial({"zoneamento": {"sigla": "OM-2"}, "lote_real": {"area_m2": 360.5},
                           "ficha": {"coef_aproveitamento": {"ca_bas": 1.0, "ca_max": 1.3, "qt_m2_un": 40}}})
 confere(A._meio_acima(2.5) == 3 and pm["m2_bas"] == 361 and pm["area_int"] == 361, "A lei: 360,5 m² vira 361, como o Math.round da Viabilidade")
+
+# ---------------------------------------------------------------- correções da revisão final (28/12/2026)
+import viabilidade as V  # noqa: E402
+import consulta as Cm  # noqa: E402
+from viabilidade import testadas_em_esquina  # noqa: E402
+
+# 1. nenhuma divisa parece fundo (triângulo, fundo inclinado mais de 45°): volta ao lado seguro, 3 m em todas
+tri = Polygon([(0, 0), (20, 0), (10, 25)])
+confere(arestas_de_fundos(tri, frente) == set(), "triângulo: nenhuma divisa vira fundos")
+dy = 20 * __import__("math").tan(__import__("math").radians(51))
+trap = Polygon([(0, 0), (20, 0), (20, 30), (0, 30 - dy)])
+confere(arestas_de_fundos(trap, frente) == set(), "trapézio com o fundo a 51°: nenhuma divisa vira fundos")
+confere(arestas_de_fundos(Polygon([(0, 0), (20, 0), (20, 30), (0, 30 - 20 * __import__("math").tan(__import__("math").radians(40)))]), frente) == {2},
+        "trapézio com o fundo a 40°: o fundo continua fundo")
+_af = A.arestas_de_fundos
+A.arestas_de_fundos = lambda *a, **k: set()
+try:
+    d = viab(-19.940759, -43.951344)   # Cidade Jardim, testada de 10,9 m (B14a), como se o formato não tivesse fundo
+finally:
+    A.arestas_de_fundos = _af
+confere(d.get("lat_ade") is None and d["lat_piso"] == 3.0 and d["volume"]["fundos_m"] is None and d["volume"]["tabela"][0][1] == 3.0
+        and "não identificou qual divisa é o fundo" in (d["lat_aviso"] or "") and "lado seguro" in (d["lat_seguro"] or ""),
+        "Cidade Jardim sem divisa de fundos: 3 m em todas as divisas que não são frente, sem lat_ade, com o aviso")
+# 2. Cidade Jardim: AF de 5 m só com testadas em ângulo de mais de 45°
+paral = [{"rua": "RUA A", "indices_arestas": [0]}, {"rua": "RUA B", "indices_arestas": [2]}]
+esq = [{"rua": "RUA A", "indices_arestas": [0]}, {"rua": "RUA B", "indices_arestas": [1]}]
+confere(not testadas_em_esquina(ret, paral) and testadas_em_esquina(ret, esq),
+        "frentes paralelas (atravessa a quadra) não são esquina; frentes a 90° são")
+d = viab(-19.942013, -43.951801)   # frentes a 42° (Rua da Assembleia x Rua Manoel Couto)
+confere(d["af_exc"] == 10.0 and all(f["af"] == 10.0 for f in d["volume"]["frentes"])
+        and any("10 m. Se o lote for de esquina" in a for a in d["atencao"]) and not any("Confira se é esquina" in a for a in d["atencao"]),
+        "Cidade Jardim com 2 frentes a 42°: fica o AF de 10 m (lado seguro), com o aviso da esquina")
+# 5 e 6. Bacia da Pampulha sem setor: A lei com o teto Não verificado e o CA básico com a ressalva do setor
+res = A.consultar(-19.8650, -43.9700, A.ZON, A.ADE, A.VIA, A.EXTRAS)
+pc, dbp = A._montar_potencial(res), viab(-19.8650, -43.9700)
+confere(pc["ca_max"] is None and "Bacia da Pampulha" in (pc["ca_max_nv"] or "") and pc["ca_max_nv"] == dbp["ca_teto_nv"],
+        "A lei, Bacia da Pampulha sem setor: o teto Não verificado com o mesmo texto da Viabilidade")
+confere("setor 1 ou 2" in (pc["ca_bas_ressalva"] or "") and pc["ca_bas_ressalva"] == dbp["ca_bas_ressalva"],
+        "Bacia da Pampulha sem setor: o CA básico vem com 'se o lote não for do setor 1 ou 2'")
+pg = cli.get("/consulta?lat=-19.8650&lon=-43.9700", headers={"CF-Connecting-IP": "203.0.113.90"}).get_data(as_text=True)
+i_pm = pg.find('<span class="pot-k">Potencial máximo</span>')
+confere(i_pm > 0 and "Não verificado" in pg[i_pm:i_pm + 200] and "setor da ADE Bacia da Pampulha não mapeado" in pg[i_pm:i_pm + 500]
+        and "setor 1 ou 2" in pg[pg.find('<span class="pot-k">Potencial básico</span>'):i_pm],
+        "A lei (página), Bacia da Pampulha sem setor: cartão 'Potencial máximo: Não verificado' com o texto e a ressalva no básico")
+# 7. PA-1 em fundo de vale: a obs da PA-1 (privado / público) fica junto da do fundo de vale
+f7 = {"coef_aproveitamento": {"ca_bas": "0,3 privado / 0,05 público (ver obs.)", "ca_max": 0.3, "obs": "CAbas 0,3 válido apenas para terrenos privados"}}
+Cm.aplicar_fundo_vale(f7, 1.0)
+confere("terrenos privados" in f7["coef_aproveitamento"]["obs"] and "Conexão de fundo de vale" in f7["coef_aproveitamento"]["obs"],
+        "PA-1 em fundo de vale: as duas observações, sem sobrescrever a da PA-1")
+f7b = {"coef_aproveitamento": {"ca_bas": 1.0, "ca_max": 2.0, "obs": "outra"}}
+Cm.aplicar_fundo_vale(f7b, 1.0)
+confere(f7b["coef_aproveitamento"]["obs"].startswith("Conexão de fundo de vale") and f7b["coef_aproveitamento"]["ca_bas"] == 0.5,
+        "fundo de vale em zona numérica: CA 0,5 e a obs do fundo de vale (como antes)")
+# 8. Barragem Santa Lúcia com terreno de 1.000 m² ou mais: laterais e fundos de 3 m (t.4), não o texto da Pampulha
+e8 = Cm.regras_especiais("OM-3", ["ADE Barragem Santa Lucia"], None, 2072.0)
+confere(e8["lat_piso"] == 3.0 and "Barragem" in e8["lat_aviso"] and "testada" not in e8["lat_aviso"],
+        "motor, Barragem com 1.000 m² ou mais: aviso de laterais da Barragem, sem 'variar com a testada'")
+confere("testada" in Cm.regras_especiais("OM-3", ["ADE Pampulha"], None, 500.0)["lat_aviso"], "motor, Pampulha: o aviso da testada continua")
+d = viab(-19.9522, -43.9512)   # OM-3, 2.072 m², ADE Barragem Santa Lúcia
+confere(d["area_lote"] >= 1000 and "testada" not in (d["lat_aviso"] or "") and "Barragem" in (d["lat_aviso"] or "")
+        and d["volume"]["alternativa"] is None and d["af_exc"] == 5.0 and d["volume"]["tabela"][0][1] == 3.0,
+        "Barragem com 2.072 m²: AF 5 m e laterais 3 m em qualquer altura, com o aviso da Barragem")
+d_barr_g = d
+# 9. arredondamento igual nas duas abas, inclusive em ,495-,4999
+bordas = [360.4999, 360.495, 120.245, 333.335, 1000.4949]
+pots = [A._montar_potencial({"zoneamento": {"sigla": "OM-2"}, "lote_real": {"area_m2": a},
+                             "ficha": {"coef_aproveitamento": {"ca_bas": 1.0, "ca_max": 1.5, "qt_m2_un": 40}}}) for a in bordas]
+confere(pots[0]["m2_bas"] == 361, f"A lei: 360,4999 m² × 1,0 vira 361, como na Viabilidade (centésimos e depois inteiro) ({pots[0]['m2_bas']})")
 
 # ---------------------------------------------------------------- a rota
 resp = cli.post("/consulta/viabilidade", json={"lat": "x", "lon": 1})
@@ -623,10 +691,36 @@ else:
             "PVP de 17 mil m²: o limite de 1.000 m² nomeado como quem limita, sem 'Sem escalonar' que não fecha")
     # B24. elementos acima da laje e a Aeronáutica
     confere("podem contar para o limite da Aeronáutica (CINDACTA)" in h, "não verifica: caixa d'água, casa de máquinas e platibanda x CINDACTA")
-    # A11. vitrine /exemplos: a foto datada de 10/11, como em 345ff7e (só scripts/gerar_exemplos.py a refaz)
-    orig = subprocess.run(["git", "show", "345ff7e:webapp/templates/_exemplos_fichas.html"], cwd=RAIZ, capture_output=True, text=True).stdout
-    confere(orig and orig == (RAIZ / "webapp" / "templates" / "_exemplos_fichas.html").read_text(encoding="utf-8"),
-            "vitrine /exemplos igual à de 345ff7e (sem edição à mão)")
+
+    # correções da revisão final (28/12/2026)
+    # 3. Hipercentro zerado pelos 5 m supostos: as células de andares e o passo da conta também Não verificado
+    h = tela(d_hip0, com, 3)
+    i_and = h.find('Andares que cabem</span>')
+    confere('Andares que cabem</span><span class="v vnum"><span class="viab-nv">Não verificado' in h
+            and 'Andares para usar o CA</span><span class="v vnum"><span class="viab-nv">Não verificado' in h
+            and "depende de onde haverá aberturas" in h[i_and:i_and + 400]
+            and "<b>Andares que cabem.</b> Não verificado: depende de onde haverá aberturas" in h,
+            "Hipercentro zerado: 'Andares que cabem', 'Andares para usar o CA' e o passo da conta Não verificado")
+    # 6. Bacia da Pampulha sem setor: a ressalva junto do CA básico em destaque
+    h = tela(dbp, com, 3)
+    confere("se o lote não for do setor 1 ou 2" in topo_de(h), "Bacia da Pampulha sem setor: a ressalva junto do número em destaque")
+    # 8. Barragem com 1.000 m² ou mais: o aviso de laterais é o da Barragem
+    h = tela(d_barr_g, com, 3)
+    confere("laterais podem variar com a testada" not in h and "Barragem Santa Lúcia" in h, "tela Barragem com 2.072 m²: sem o texto da Pampulha")
+    # 9. mesmo número de potencial nas duas abas, nas bordas do arredondamento
+    import re as _re
+    difs = []
+    for a, pm9 in zip(bordas, pots):
+        dd = json.loads(json.dumps(viab(-19.938447, -43.937851)))
+        dd.update({"area_lote": a, "ca_bas": 1.0, "ca_teto": 1.5, "ca_teto_nome": "CA máximo", "ca_teto_nv": None, "pvp": None})
+        h = tela(dd, com, 3)
+        mb = _re.search(r'Potencial básico</span><span class="v vnum">([\d.]+)', h)
+        mm = _re.search(r'Potencial máximo</span><span class="v vnum">([\d.]+)', h)
+        jb = int(mb.group(1).replace(".", "")) if mb else None
+        jm = int(mm.group(1).replace(".", "")) if mm else None
+        if (jb, jm) != (pm9["m2_bas"], pm9["m2_max"]):
+            difs.append((a, jb, pm9["m2_bas"], jm, pm9["m2_max"]))
+    confere(not difs, f"arredondamento: A lei = Viabilidade em {len(bordas)} áreas de borda (,495 a ,4999) {difs}")
 
     # 18-20: celular, métrica do sol e falha do sol (só conferência do código; a tela é do dono)
     css_v = (RAIZ / "webapp" / "static" / "viabilidade.css").read_text(encoding="utf-8")

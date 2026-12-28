@@ -45,7 +45,7 @@ from db_lotes import (
     lotes_na_caixa,
 )
 from cindacta import consultar_altimetria_aero, CindactaError
-from viabilidade import areas_por_h, arestas_de_fundos, parametros_ca
+from viabilidade import _r, areas_por_h, arestas_de_fundos, parametros_ca, testadas_em_esquina
 
 app = Flask(__name__)
 
@@ -648,13 +648,19 @@ def _montar_potencial(res: dict) -> dict | None:
     h_max = max(PISO, ALTURA_MAX * ca_max / ca_ref) if ca_max else None
 
     def m2(ca):
-        return _meio_acima(min(area * ca, area_max) if area_max else area * ca) if (area and ca) else None
+        # como a Viabilidade (viabilidade.js, confronto): centésimos meio para cima, o teto do PVP, depois o inteiro
+        if not (area and ca):
+            return None
+        pot = _r(area * ca, 2)
+        return _meio_acima(min(pot, area_max) if area_max else pot)
     return {
         "area": area,
         "area_int": _meio_acima(area) if area else None,   # arredondada como na Viabilidade (Math.round do navegador)
         "ca_bas": ca_bas,
         "ca_max": ca_max,
         "ca_max_nome": p["ca_teto_nome"],
+        "ca_max_nv": p["ca_teto_nv"],   # teto com número na lei, mas não aplicável aqui (Bacia da Pampulha sem setor...)
+        "ca_bas_ressalva": p["ca_bas_ressalva"],
         "quota": quota,
         "quota_sem_limite": quota_sem_limite,
         "m2_bas": m2(ca_bas),
@@ -1515,24 +1521,36 @@ def _montar_viabilidade(lat: float, lon: float) -> dict:
         out["area_lote"], out["area_fonte"] = round(area_d, 2), "desenho"
     af_exc, lat_piso = estudo.get("af_exc"), estudo.get("lat_piso")
     out["lat_seguro"] = None   # frase "suposição do lado seguro… pode caber mais" da resposta, só quando é verdade
-    # ADE Cidade Jardim (t.3.1): AF de 5 m em lote de esquina, 10 m nos demais. Com 2 ou mais testadas a conta trata o lote
-    # como de esquina (só aqui; a ficha e a planta seguem com 10 m, o valor mais exigente)
-    if "ADE Cidade Jardim" in ades and len(testadas) >= 2 and af_exc == 10.0:
+    # ADE Cidade Jardim (t.3.1): AF de 5 m em lote de esquina, 10 m nos demais. Com 2 testadas que formam ângulo de mais de
+    # 45° a conta trata o lote como de esquina (só aqui; a ficha e a planta seguem com 10 m, o valor mais exigente). Frentes
+    # paralelas (lote que atravessa a quadra) não são esquina: ficam os 10 m
+    if "ADE Cidade Jardim" in ades and len(testadas) >= 2 and af_exc == 10.0 and testadas_em_esquina(poly_d, testadas):
         af_exc = 5.0   # ADE Pampulha e ADE Trevo, se sobrepostas, também pedem 5 m
         out["af_exc"] = af_exc
         out["atencao"] = [a for a in out["atencao"] if not a.startswith("Afastamento frontal: ADE Cidade Jardim")]
-        out["atencao"].append("ADE Cidade Jardim: o lote tem " + str(len(testadas)) + " frentes, e a conta o trata como lote de "
-                              "esquina, com afastamento frontal de 5 m (Anexo XII, t.3.1). Confira se é esquina: se não for, "
-                              "são 10 m e cabe menos.")
+        out["atencao"].append("ADE Cidade Jardim: o lote tem " + str(len(testadas)) + " frentes em ângulo, e a conta o trata como "
+                              "lote de esquina, com afastamento frontal de 5 m (Anexo XII, t.3.1). Confira se é esquina: se não "
+                              "for, são 10 m e cabe menos.")
     # ADE Pampulha e ADE Cidade Jardim (t.4, regra própria, prevalece sobre a geral em qualquer altura): laterais pela
     # testada (< 12 m: 1,5; de 12 a 15 m: 2,3; 15 m ou mais: 3,0) e fundos de 3,0 m. O motor e a planta usam 3,0 m em todos
     # os lados (lado seguro); a viabilidade, que conhece a testada, separa os dois
     lat_fixo_ade, fundos_m, idx_fundos = None, None, None
     ades_lat = [a for a in ("ADE Pampulha", "ADE Cidade Jardim") if a in ades]
-    if ades_lat and "ADE Barragem Santa Lucia" not in ades:
+    idx_ade = arestas_de_fundos(poly_d, testadas) if ades_lat and "ADE Barragem Santa Lucia" not in ades else set()
+    if ades_lat and not idx_ade and "ADE Barragem Santa Lucia" not in ades:
+        # nenhuma divisa parece fundo (triângulo, fundo inclinado mais de 45°): fica o lado seguro do motor, 3,0 m em todas as
+        # divisas que não são frente (lat_piso da ficha), sem separar laterais e fundos
+        testada = max(t["comprimento_m"] for t in testadas)
+        out["lat_aviso"] = (" e ".join(ades_lat) + ": fundos de 3,0 m e laterais pela testada, em qualquer altura (Anexo XII, "
+                            "t.4, regra da ADE). A conta não identificou qual divisa é o fundo neste formato de lote e usa "
+                            "3,0 m em todas as divisas que não são frente (lado seguro): confira no levantamento.")
+        if (1.5 if testada < 12 else 2.3 if testada < 15 else 3.0) < 3.0:
+            out["lat_seguro"] = (" Laterais e fundos com 3,0 m em todos os lados: suposição do lado seguro (veja Atenção), "
+                                 "então pode caber mais.")
+    if ades_lat and idx_ade:
         testada = max(t["comprimento_m"] for t in testadas)
         lat_fixo_ade = 1.5 if testada < 12 else 2.3 if testada < 15 else 3.0
-        fundos_m, idx_fundos, lat_piso = 3.0, arestas_de_fundos(poly_d, testadas), None
+        fundos_m, idx_fundos, lat_piso = 3.0, idx_ade, None
         out["lat_piso"] = None
         out["lat_ade"] = {"ades": " e ".join(ades_lat), "lateral": lat_fixo_ade, "fundos": fundos_m,
                           "testada": round(testada, 2)}
@@ -1552,7 +1570,9 @@ def _montar_viabilidade(lat: float, lon: float) -> dict:
     # regras que dependem da altura TOTAL da edificação (engine/viabilidade.py, resumir_regimes): a tabela principal vale
     # para qualquer altura e a "alternativa" só para edificação de até ate_m metros
     alternativa = None
-    barragem = "ADE Barragem Santa Lucia" in ades and not lat_piso   # lat_piso 3,0 já vem quando o terreno tem 1.000 m² ou mais
+    # lat_piso 3,0 já vem quando o terreno tem 1.000 m² ou mais: a Barragem entra assim mesmo (o aviso de laterais é o dela, t.4,
+    # não o da Pampulha/Cidade Jardim); com uma dessas ADEs sobreposta, fica o lado seguro de 3,0 m do motor
+    barragem = "ADE Barragem Santa Lucia" in ades and (not lat_piso or not ades_lat)
     if zeis or aeis:
         # t.3.1, nota 1: nas Zeis o AF é dispensado até 13 m; nota 2: nas Aeis, enquanto não houver PRU, o mesmo critério.
         # t.4: Zeis até 13 m, laterais e fundos de 0,9 m (célula única para os dois); acima de 13 m, a regra geral até o
@@ -1611,9 +1631,10 @@ def _montar_viabilidade(lat: float, lon: float) -> dict:
     # os lados; se isso zera o térreo e, com os laterais dispensados, sobraria área, a resposta é Não verificado (a conta
     # não sabe onde haverá aberturas). Só nesse caso, e com um H só
     out["hiper_nv"] = False
-    if hiper and vol["tabela"] and vol["tabela"][0][2] < 1.0:
+    idx_hiper = arestas_de_fundos(poly_d, testadas) if hiper else set()
+    if hiper and idx_hiper and vol["tabela"] and vol["tabela"][0][2] < 1.0:   # sem divisa que pareça fundo: fica o lado seguro
         melhor = areas_por_h(poly_d, testadas, af_por_rua, af_exc, estudo["fator_b"], to_m2, tp_m2, h_max=1, lat_fixo=0.0,
-                             fundos_m=lat_piso, idx_fundos=arestas_de_fundos(poly_d, testadas))
+                             fundos_m=lat_piso, idx_fundos=idx_hiper)
         out["hiper_nv"] = bool(melhor["tabela"]) and melhor["tabela"][0][2] >= 1.0
     if alternativa:
         # o aviso do AF da ficha ("dispensado até 13 m", "5 m se passar de 15 m") vira a linha da regra usada na resposta

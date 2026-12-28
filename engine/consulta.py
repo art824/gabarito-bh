@@ -306,6 +306,8 @@ def regras_especiais(sigla, ades, setor, area_m2=None):
         out["lat_piso"] = 3.0
         out["lat_aviso"] = ("Regra de ADE: fundos com 3,0 m no mínimo; laterais podem variar com a testada. "
                             "O estudo usa 3,0 m em todos os lados (lado seguro).")
+        if "ADE Pampulha" not in ades and "ADE Cidade Jardim" not in ades:   # só a Barragem, terreno de 1.000 m² ou mais (t.4)
+            out["lat_aviso"] = "ADE Barragem Santa Lúcia, terreno de 1.000 m² ou mais: laterais e fundos de 3,0 m no mínimo."
     elif barragem:
         out["lat_aviso"] = "ADE Barragem Santa Lúcia: 3,0 m se a edificação passar de 15 m ou o terreno tiver 1.000 m² ou mais."
     elif zeis:
@@ -417,7 +419,11 @@ def aplicar_fundo_vale(ficha: dict, fracao: float) -> str | None:
             ca["ca_bas"] = min(bas, 0.5)
         elif "0,05" not in str(bas):  # PA-1 ("0,3 privado / 0,05 público") já é menor que 0,5: fica o texto dela
             ca["ca_bas"] = 0.5
-        ca["obs"] = "Conexão de fundo de vale: CAbas restrito a 0,5; não se aplicam CAmin, CAmax nem CAcent até o PEA."
+        obs_vale = "Conexão de fundo de vale: CAbas restrito a 0,5; não se aplicam CAmin, CAmax nem CAcent até o PEA."
+        # o texto da PA-1 ficou: a obs dela (privado / público) continua junto, não é sobrescrita
+        manteve = not isinstance(bas, (int, float)) and "0,05" in str(bas)
+        antiga = str(ca.get("obs") or "").strip()
+        ca["obs"] = (antiga.rstrip(".") + ". " + obs_vale) if (manteve and antiga) else obs_vale
         ficha["coef_aproveitamento"] = ca
     ficha["fundo_vale"] = True
 

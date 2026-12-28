@@ -14,6 +14,7 @@
     return fracao <= 0.5 + EPS ? inteiro : inteiro + 1;
   }
   function r1(v) { return Math.round(v * 10) / 10; }
+  function r2(v) { return Math.round(v * 100) / 100; }   /* centésimos meio para cima, como _r(v, 2) e a aba A lei */
   function resumir(tabela, pe, teto, area, caBas, caTeto, areaMax) {
     var porH = {}, hUltimo = 0, i;
     for (i = 0; i < tabela.length; i++) { porH[tabela[i][0]] = tabela[i]; hUltimo = Math.max(hUltimo, tabela[i][0]); }
@@ -34,7 +35,7 @@
     var nVol = andares.length, volume = r1(acumulado);
     function confronto(ca) {
       if (ca == null || area == null) return null;
-      var pot = Math.round(area * ca * 100) / 100;
+      var pot = r2(area * ca);
       if (areaMax != null) pot = Math.min(pot, areaMax);   // PVP: área total edificada até 1.000 m² (t.10)
       if (!nVol) return { ca: ca, potencial: pot, area: 0, andares: 0, limitante: "volume", cabe_todo: false, sobra_ca: pot };
       if (volume + EPS >= pot) {
@@ -44,7 +45,7 @@
       return { ca: ca, potencial: pot, area: volume, andares: nVol, limitante: "volume", cabe_todo: false, sobra_ca: r1(pot - volume) };
     }
     /* o mesmo lote sem escalonar: N andares iguais, com o afastamento do último; o melhor N, até o potencial mais alto */
-    var tetoCa = caTeto != null ? caTeto : caBas, potR = tetoCa == null || area == null ? null : Math.round(area * tetoCa * 100) / 100;
+    var tetoCa = caTeto != null ? caTeto : caBas, potR = tetoCa == null || area == null ? null : r2(area * tetoCa);
     if (potR != null && areaMax != null) potR = Math.min(potR, areaMax);
     var reto = null, melhor = 0;
     andares.forEach(function (a) {
@@ -303,7 +304,9 @@
     var c = "<b>Andares que cabem.</b> ";
     var depois = r.fim === "afastamentos" ? "no " + (n + 1) + "º andar, com laje a " + g((n + 1) * pe) + " m, os afastamentos já não deixam área"
       : r.fim === "limite_calculo" ? (vol.completo === false ? "o cálculo parou pelo tempo em " + vol.h_calculado + " m (acima, Não verificado)" : "o cálculo vai até 100 m") : "";
-    if (teto) {
+    if (D.hiper_nv && !n && r.fim !== "teto") {
+      c += "Não verificado: depende de onde haverá aberturas nas laterais (Hipercentro, t.4). Com 5 m em todos os lados, a suposição do lado seguro, nenhum andar cabe.";
+    } else if (teto) {
       var nTeto = 0;
       while (Math.round((nTeto + 1) * pe * 10000) / 10000 <= teto.m + EPS && nTeto < 400) nTeto++;
       c += (teto.regime ? "A regra usada vale até " + g(teto.m) + " m (acima disso, vale a outra regra): " + g(teto.m) + " m" : "Teto de " + g(teto.m) + " m (" + esc(teto.curto) + ")") +
@@ -372,8 +375,8 @@
     function umPav(x) { return Math.min(r.terreo_area, x.potencial); }
     var semGanho = !!(r && r.maximo && r.basico && (hz ? umPav(r.maximo) <= umPav(r.basico) + 0.5 : r.maximo.area <= r.basico.area + 0.5));
     var princ = r ? (semGanho ? r.basico : (r.maximo || r.basico)) : null, mostraMax = temMax && !semGanho;
-    var potMax = area != null && temMax ? Math.min(area * D.ca_teto, aMax == null ? Infinity : aMax) : null;
-    var potBas = area != null && D.ca_bas != null ? Math.min(area * D.ca_bas, aMax == null ? Infinity : aMax) : null;
+    var potMax = area != null && temMax ? Math.min(r2(area * D.ca_teto), aMax == null ? Infinity : aMax) : null;
+    var potBas = area != null && D.ca_bas != null ? Math.min(r2(area * D.ca_bas), aMax == null ? Infinity : aMax) : null;
     var anuncio, destaque = null;   // destaque: o número em m² da resposta (null = Não verificado)
     /* a linha da tabela do térreo para este pé-direito: a projeção dele mesmo quando o teto não deixa nenhum andar */
     var linhaT = null;
@@ -386,7 +389,7 @@
     var pvpLimita = !!(princ && aMax != null && area != null && area * princ.ca > aMax + 0.005);   // os 1.000 m² do PVP, não o CA
     /* 1. a resposta */
     var h = '<div class="viab-resposta">';
-    h += '<span class="viab-k">' + (mostraMax ? "Com potencial adicional (outorga onerosa, TDC…) · " + esc(D.ca_teto_nome) + " " + ca(D.ca_teto) : "Pelo CA básico" + (D.ca_bas != null ? " " + ca(D.ca_bas) : "")) + "</span>";
+    h += '<span class="viab-k">' + (mostraMax ? "Com potencial adicional (outorga onerosa, TDC…) · " + esc(D.ca_teto_nome) + " " + ca(D.ca_teto) : "Pelo CA básico" + (D.ca_bas != null ? " " + ca(D.ca_bas) : "") + (D.ca_bas_ressalva ? ", " + esc(D.ca_bas_ressalva) : "")) + "</span>";
     if (hiperNV) {
       h += '<p class="viab-grande viab-grande-nv">' + NV + '</p><p class="viab-andares">depende de onde haverá aberturas nas laterais</p>';
       anuncio = "área não verificada";
@@ -476,13 +479,16 @@
         : tA >= AREA_MIN ? lt + ". Com este pé-direito nenhum andar cabe sob o teto." : hiperNV ? "com 5 m em todos os lados (suposição)" : "o recuo não deixa área");
     } else c += cel("Projeção máxima (térreo)", NV, "sem o desenho dos afastamentos");
     var capPvp = aMax != null ? "; no PVP, até " + n0(aMax) + " m² de área total edificada" : "";
-    c += cel("Potencial básico", potBas != null ? m2(potBas) : NV, D.ca_bas != null ? "CA " + ca(D.ca_bas) + " × área, sem contrapartida" + capPvp : "CA da zona: " + esc(D.ca_bas_txt || "sem número"));
+    c += cel("Potencial básico", potBas != null ? m2(potBas) : NV, D.ca_bas != null ? "CA " + ca(D.ca_bas) + " × área, sem contrapartida" + capPvp + (D.ca_bas_ressalva ? "; " + esc(D.ca_bas_ressalva) : "") : "CA da zona: " + esc(D.ca_bas_txt || "sem número"));
     c += cel("Potencial máximo", temMax ? (potMax != null ? m2(potMax) : NV) : D.ca_teto_nv ? NV : "—",
       temMax ? (esc(D.ca_teto_nome) + " " + ca(D.ca_teto) + " × área, com potencial adicional (outorga onerosa, TDC…)") :
       D.ca_teto_nv ? "Anexo XII, t.10: " + esc(D.ca_teto_nv) : D.pvp ? "não se aplica CAmax nem CAcent no Projeto Viário Prioritário (t.10)" : "sem CA acima do básico para este lote");
     if (r) {
       var fimTxt = r.fim === "teto" ? (teto.regime ? "até onde vale a regra usada (acima, vale a outra regra)" : "pelo teto de " + g(teto.m) + " m, " + teto.nome) : r.fim === "afastamentos" ? "pelos afastamentos" : "até onde foi calculado";
-      if (hz) {
+      if (hiperNV) {
+        c += cel("Andares que cabem", NV, "depende de onde haverá aberturas nas laterais (Hipercentro, t.4): com 5 m em todos os lados, nenhum");
+        c += cel("Andares para usar o CA", NV, "depende de onde haverá aberturas nas laterais");
+      } else if (hz) {
         c += cel("Andares que cabem", NV, "a " + esc(D.horizontal) + " admite apenas edificação horizontal (t.12); pelos afastamentos" + (r.fim === "teto" ? " e o teto" : "") + ", " + (r.n_volume ? and(r.n_volume) : "nenhum"));
         c += cel("Andares para usar o CA", NV, "a lei não diz quantos andares uma edificação horizontal pode ter");
       } else {

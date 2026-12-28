@@ -709,13 +709,19 @@
             <div class="pot-card">
               <span class="pot-k">Potencial básico</span>
               <b class="pot-v">{% if potencial.m2_bas %}{{ '{:,.0f}'.format(potencial.m2_bas).replace(',', '.') }} <i>m²</i>{% else %}{{ '%g'|format(potencial.ca_bas) }}× a área{% endif %}</b>
-              <span class="pot-nota">sem contrapartida</span>
+              <span class="pot-nota">sem contrapartida{% if potencial.ca_bas_ressalva %}, {{ potencial.ca_bas_ressalva }}{% endif %}</span>
             </div>
             {% if potencial.ca_max and potencial.ca_max > potencial.ca_bas %}
             <div class="pot-card pot-card-destaque">
               <span class="pot-k">Potencial máximo</span>
               <b class="pot-v">{% if potencial.m2_max %}{{ '{:,.0f}'.format(potencial.m2_max).replace(',', '.') }} <i>m²</i>{% else %}{{ '%g'|format(potencial.ca_max) }}× a área{% endif %}</b>
               <span class="pot-nota">{% if potencial.ca_max_nome == 'CA de centralidade' %}CA de centralidade, {% endif %}com potencial adicional</span>
+            </div>
+            {% elif potencial.ca_max_nv %}
+            <div class="pot-card">
+              <span class="pot-k">Potencial máximo</span>
+              <b class="pot-v">Não verificado</b>
+              <span class="pot-nota">Anexo XII, t.10: {{ potencial.ca_max_nv }}</span>
             </div>
             {% endif %}
             {% if potencial.unidades is not none %}
