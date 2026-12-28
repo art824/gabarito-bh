@@ -525,9 +525,17 @@
         return Promise.race([pre.listas, new Promise(function (ok) { setTimeout(function () { ok(null); }, 2500); })]).then(function (r) { prontas = r; ligar(); });
       }).catch(function () { desmontar("falha"); });
     function ligar() {
-      // o download do entorno já fica disponível, liguem ou não os prédios na tela. Espera o navegador folgar (até 4 s):
-      // os 70 KB do script não disputam a CPU com a câmera inclinando para o 3D. O botão diz "Carregando o 3D…" até lá
-      if (window.requestIdleCallback) requestIdleCallback(exportador, { timeout: 4000 }); else setTimeout(exportador, 1200);
+      // o download do entorno já fica disponível, liguem ou não os prédios na tela. Na aba "A lei" espera o navegador folgar
+      // (até 1,5 s): os 70 KB do script não disputam a CPU com a câmera inclinando para o 3D. Já em Estudos ou Baixar (que usam
+      // o 3D), ou ao apontar para essas abas, vem na hora.
+      var fichaAba = document.querySelector(".ficha[data-aba]"), aba = fichaAba && fichaAba.getAttribute("data-aba");
+      if ((aba && aba !== "lei" && aba !== "mercado") || /^#(estudar|levar)/.test(location.hash)) exportador();
+      else {
+        [].forEach.call(document.querySelectorAll('[data-aba="estudar"], [data-aba="levar"]'), function (b) {
+          ["pointerenter", "pointerdown", "focus"].forEach(function (t) { b.addEventListener(t, exportador, { once: true, passive: true }); });
+        });
+        if (window.requestIdleCallback) requestIdleCallback(exportador, { timeout: 1500 }); else setTimeout(exportador, 600);
+      }
       if (map.getZoom() < ZOOM_MINIMO) {
         if (!op.chegada || morto) return evento("longe");
         // a câmera ainda está descendo (aparelho ou rede lentos): os prédios esperam ela chegar perto, em vez de desistir

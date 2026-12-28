@@ -240,15 +240,22 @@ def _asset_versioning():
         par = None if app.debug else _VERSOES.get(filename)
         if par is None:
             par = (filename, "0")
-            caminho = Path(app.static_folder) / filename
+            pasta = Path(app.static_folder)
             try:
-                dados = caminho.read_bytes()
-                if filename.endswith(".css") and not app.debug:
-                    leve = _css_sem_comentarios(filename, dados)
+                h = hashlib.sha1()
+                if filename.endswith(".css"):
+                    dados = (pasta / filename).read_bytes()
+                    leve = None if app.debug else _css_sem_comentarios(filename, dados)
                     if leve:
-                        filename_leve, dados = leve
-                        par = (filename_leve, "0")
-                par = (par[0], hashlib.sha1(dados).hexdigest()[:10])
+                        par = (leve[0], "0")
+                        dados = leve[1]
+                    h.update(dados)
+                else:
+                    _hash_arquivo(h, pasta / filename)   # aos poucos: um vídeo de 3 MB não entra inteiro na memória
+                # scripts que montam o endereço de outro arquivo a partir do próprio (com o mesmo ?v=): o derivado entra no hash
+                for d in _DERIVADOS.get(filename, ()):
+                    _hash_arquivo(h, pasta / d)
+                par = (par[0], h.hexdigest()[:10])
             except OSError:
                 pass
             _VERSOES[filename] = par
@@ -257,6 +264,18 @@ def _asset_versioning():
 
 
 _VERSOES: dict = {}   # arquivo -> (arquivo servido, versão); alguns KB
+# quem carrega estes arquivos repete o próprio ?v= (mapa-3d.js troca o nome por mapa-exportar.js etc.)
+_DERIVADOS = {
+    "mapa-3d.js": ("mapa-exportar.js", "predios-vizinhos.js", "cena-worker.js"),
+    "onde-v6.js": ("onde-mapa.css",),
+    "sol.js": ("estudo3d.css",),
+}
+
+
+def _hash_arquivo(h, caminho):
+    with open(caminho, "rb") as f:
+        for bloco in iter(lambda: f.read(65536), b""):
+            h.update(bloco)
 
 
 def _tirar_comentarios_css(texto):
@@ -289,17 +308,6 @@ def _css_sem_comentarios(filename, dados):
     Qualquer falha devolve None e a página usa o original."""
     try:
         leve = _tirar_comentarios_css(dados.decode("utf-8")).encode("utf-8")
-        destino = Path(app.static_folder) / "_leve" / filename
-        destino.parent.mkdir(parents=True, exist_ok=True)
-        if not destino.is_file() or destino.read_bytes() != leve:
-            tmp = destino.with_name(destino.name + f".{os.getpid()}.tmp")
-            tmp.write_bytes(leve)
-            os.replace(tmp, destino)
-        return "_leve/" + filename, leve
-    except Exception:
-        return None
-        leve = re.sub(r"/\*.*?\*/", "", texto, flags=re.S)
-        leve = re.sub(r"\n[ \t]*\n+", "\n", leve).encode("utf-8")
         destino = Path(app.static_folder) / "_leve" / filename
         destino.parent.mkdir(parents=True, exist_ok=True)
         if not destino.is_file() or destino.read_bytes() != leve:

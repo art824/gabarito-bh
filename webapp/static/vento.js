@@ -596,16 +596,20 @@
       if (!gl) return;
       var p = vista.linhas, ini = vista.ini, v = [], trechos = [];
       for (var q = 0; q + 1 < ini.length; q++) {
-        var a = ini[q], b = ini[q + 1], primeiro = v.length / 10, fase = (q * 0.618) % 1;
+        var a = ini[q], b = ini[q + 1], primeiro = v.length / 10, fase = (q * 0.618) % 1, emenda = primeiro > 0;
         for (var i = a; i < b; i++) {
           var o0 = i * 6, o1 = Math.min(b - 1, i + 1) * 6, ob = Math.max(a, i - 1) * 6;
           var x = p[o0], y = p[o0 + 1], z = p[o0 + 2];
           var nx = x + p[o1] - p[ob], ny = y + p[o1 + 1] - p[ob + 1], nz = z + p[o1 + 2] - p[ob + 2];
+          // emenda com a linha anterior: repete o último vértice dela e o primeiro desta (triângulos de área zero, não aparecem)
+          if (emenda) { v.push.apply(v, v.slice(v.length - 10)); v.push(x, y, z, nx, ny, nz, -1, p[o0 + 3], p[o0 + 4], p[o0 + 5] + fase * 34); emenda = false; }
           for (var s = -1; s <= 1; s += 2) v.push(x, y, z, nx, ny, nz, s, p[o0 + 3], p[o0 + 4], p[o0 + 5] + fase * 34);
         }
         trechos.push([primeiro, (b - a) * 2]);
       }
-      solta(gl, G.f); G.f = malha(gl, v, [3, 3, 4]); G.trechos = trechos;
+      // todas as linhas numa tira só: uma chamada de desenho por quadro em vez de uma por linha (cada linha tem nº par de
+      // vértices e a emenda soma 2, então a face de cada triângulo fica igual)
+      solta(gl, G.f); G.f = malha(gl, v, [3, 3, 4]); G.trechos = v.length ? [[0, v.length / 10]] : [];
       /* corte de velocidade */
       var n = vista.n, c = new Uint8Array(n * n * 4), cr = vista.corte;
       for (var k = 0; k < n * n; k++) {

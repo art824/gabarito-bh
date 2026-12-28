@@ -1,8 +1,8 @@
 /* Chegada ao lote, parte 1 (qualquer página com busca): ao clicar em "Consultar", a tela se cobre NA HORA com um mapa de
    Belo Horizonte visto de longe, que já começa a descer devagar enquanto a ficha é calculada; embaixo, o aviso de consulta.
 
-   Na página inicial o mapa é montado em segundo plano logo depois de a página carregar (escondido), para o clique não esperar
-   nada. Na ficha (que já tem o mapa dela) ele nasce no clique.
+   Na página inicial o mapa é montado em segundo plano (escondido) quando a pessoa chega perto do campo de busca ou o navegador
+   folga depois de carregar, para o clique não esperar nada. Na ficha (que já tem o mapa dela) ele nasce no clique.
 
    A parte 2 está em mapa.js (página da ficha): a página nova abre com o mesmo mapa e a mesma câmera, continua descendo até o
    lote, acelera se a ficha e o 3D ficarem prontos antes, e a ficha sobe de baixo. A câmera passa de uma página para a outra
