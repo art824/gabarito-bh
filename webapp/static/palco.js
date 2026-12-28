@@ -177,7 +177,8 @@
     carregarSol().catch(function () {});
     if (!soSol) cena(300, "circulo").catch(function () {});   // a cena do palco serve à aba Baixar; Estudos monta a dela (v2.js)
   }
-  [].forEach.call(ficha.querySelectorAll('.abas [data-aba="estudar"], .abas [data-aba="levar"]'), function (b) {
+  /* Estudos abre na Viabilidade (28/12): o sol.js é adiantado quando o mouse chega no botão Sol (v2.js), não na aba */
+  [].forEach.call(ficha.querySelectorAll('.abas [data-aba="levar"]'), function (b) {
     var soSol = b.getAttribute("data-aba") === "estudar";
     ["pointerenter", "pointerdown", "focus"].forEach(function (ev) { b.addEventListener(ev, function () { adiantar(soSol); }); });
   });
@@ -377,7 +378,7 @@
   var solUsado = false, abaSol = ficha.querySelector(":scope > .aba-estudar");
   if (abaSol) ["click", "input"].forEach(function (t) {
     abaSol.addEventListener(t, function (e) {
-      if (solUsado || !e.isTrusted || !e.target.closest("button, input, select") || e.target.closest("[data-baixar-estudo], [data-abre-sol]")) return;
+      if (solUsado || !e.isTrusted || !e.target.closest("button, input, select") || e.target.closest("[data-baixar-estudo], [data-abre-sol], .viab-painel, [data-estudo=\"viab\"]")) return;   // a viabilidade não é o sol
       solUsado = true; try { if (window.gtag) window.gtag("event", "estudo_sol_usado"); } catch (x) {}
     }, true);
   });

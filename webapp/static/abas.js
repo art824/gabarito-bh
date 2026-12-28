@@ -22,7 +22,7 @@
     var enviar = caixa.querySelector('button[type="submit"]');
     var campoEnd = caixa.querySelector("#busca-input, #campo-endereco");
     var exemplo = campoEnd ? campoEnd.getAttribute("placeholder") : "";
-    var textos = { lei: ["Consultar", exemplo], estudar: ["Estudar", "Endereço para ver o sol"], levar: ["Baixar", "Endereço do lote para baixar"], mercado: ["Comparar", "Endereço do lote"] };
+    var textos = { lei: ["Consultar", exemplo], estudar: ["Estudar", "Endereço do lote para estudar"], levar: ["Baixar", "Endereço do lote para baixar"], mercado: ["Comparar", "Endereço do lote"] };
     function escolher(aba, gesto) {
       botoes.forEach(function (b) {
         var on = b.getAttribute("data-aba") === aba;

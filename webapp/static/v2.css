@@ -242,3 +242,13 @@ html.lado #mapa-lote > button, html.lado #mapa-lote > a, .no-estudo #mapa-lote >
 .mkf-texto p:last-child { margin-bottom: 0; }
 .mkf-texto p b { color: var(--tinta); }
 :root[data-tema="escuro"] .mkf-caixa { border-color: var(--borda-suave); }
+
+/* 28/12: Viabilidade | Sol | Vento. A viabilidade (viabilidade.css, carregado com ela) não usa o mapa 3D: o sol e o vento ficam
+   escondidos por baixo, se já tinham sido abertos */
+.estudo-tipos.estudo-tipos-3 { grid-template-columns: repeat(3, 1fr); }
+.estudo-painel.so-viab > :not(.estudo-tipos):not(.viab-painel):not(.viab-falhou), .estudo-painel.so-vento > .estudo-espera { display: none; }
+.estudo-painel:not(.so-viab) > .viab-painel, .estudo-painel:not(.so-viab) > .viab-falhou { display: none; }
+.mapa-lote.com-viab .sol-lado, .mapa-lote.com-viab .vento-lado { visibility: hidden; }
+@media (max-width: 560px) { .estudo-tipos.estudo-tipos-3 button { font-size: 15.5px; } }
+/* no celular a viabilidade é número, não mapa: o mapa encolhe para a resposta subir (o sol e o vento seguem com 58vh) */
+@media (max-width: 899px) { .no-estudo #mapa-lote.com-viab { height: 34vh !important; min-height: 200px; } }

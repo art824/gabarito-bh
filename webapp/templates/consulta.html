@@ -135,7 +135,7 @@
     <div class="abas" role="tablist" aria-label="O que fazer com este lote">
       <button type="button" role="tab" id="aba-lei" aria-selected="true" data-aba="lei"><svg class="aba-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM15 3v4h4M9 12h7M9 16h7"/></svg><b>A lei</b><small>o que pode</small></button>
       <button type="button" role="tab" id="aba-mercado" aria-selected="false" tabindex="-1" data-aba="mercado"><svg class="aba-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11M10 20V4M16 20v-7M22 20H2"/></svg><b>Mercado</b><small>R$ no bairro</small></button>
-      <button type="button" role="tab" id="aba-estudar" aria-selected="false" tabindex="-1" data-aba="estudar"><svg class="aba-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg><b>Estudos</b><small>sol e vento</small></button>
+      <button type="button" role="tab" id="aba-estudar" aria-selected="false" tabindex="-1" data-aba="estudar"><svg class="aba-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg><b>Estudos</b><small>m², sol e vento</small></button>
       <button type="button" role="tab" id="aba-levar" aria-selected="false" tabindex="-1" data-aba="levar"><svg class="aba-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0l-4-4m4 4l4-4M5 20h14"/></svg><b>Baixar</b><small>3D, CAD, link</small></button>
     </div>
     {% endif %}
@@ -739,7 +739,7 @@
         </div>
       </div>
 
-      <p class="pot-aviso">Potencial teórico pelo coeficiente da zona{% if potencial.area %} e pela área do lote{% endif %}. O que cabe de fato depende de afastamentos, permeabilidade e altura — <span class="txt-pc">veja no estudo interativo, na planta do lote abaixo.</span><span class="txt-cel">o estudo interativo, no computador, calcula isso na planta do lote.</span></p>
+      <p class="pot-aviso">Potencial teórico pelo coeficiente da zona{% if potencial.area %} e pela área do lote{% endif %}. O que cabe de fato depende de afastamentos, permeabilidade e altura: a <button type="button" class="link-btn" data-ir-viab>Viabilidade, na aba Estudos</button>, calcula quantos m² e andares cabem.</p>
       </div>
 
       {% call fontes() %}
@@ -763,9 +763,12 @@
     {% endif %}
 
     {% if resultado.zoneamento %}
-    <div class="aba-painel aba-estudar" role="tabpanel" aria-labelledby="aba-estudar">
-      {# sol.js monta os controles aqui (GabaritoSol.montar) e leva os botões para a última coluna #}
-      <div class="estudo-painel"><p class="estudo-espera">Preparando o estudo de sol…</p></div>
+    <div class="aba-painel aba-estudar" role="tabpanel" aria-labelledby="aba-estudar" data-viab-js="{{ asset('viabilidade.js') }}" data-viab-css="{{ asset('viabilidade.css') }}">
+      {# v2.js monta aqui o seletor Viabilidade | Sol | Vento; a viabilidade (viabilidade.js) é a primeira e não precisa de 3D;
+         sol.js monta os controles do sol quando ele é escolhido #}
+      <div class="estudo-painel"><p class="estudo-espera">Preparando os estudos…</p></div>
+      {# tetos de altura já consultados nesta ficha (com o estado de cada fonte) e a área do IPTU, para a viabilidade #}
+      <script type="application/json" id="dados-viab">{{ {"tetos": (estudo.tetos if estudo else {}), "iptu_area": (estudo.iptu_area if estudo else none)}|tojson }}</script>
       <div class="estudo-acoes">
         <button type="button" class="botao botao-mini estudo-baixar" data-baixar-estudo>Quer baixar este estudo?</button>
         <button type="button" class="botao botao-mini estudo-mais" data-abre-sol data-sol-js="{{ asset('sol.js') }}" title="Imagens, vídeo e horas de sol no chão" disabled>Vídeo e horas de sol</button>

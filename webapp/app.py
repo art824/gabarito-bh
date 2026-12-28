@@ -44,6 +44,7 @@ from db_lotes import (
     lotes_na_caixa,
 )
 from cindacta import consultar_altimetria_aero, CindactaError
+from viabilidade import areas_por_h, parametros_ca
 
 app = Flask(__name__)
 
@@ -191,11 +192,12 @@ def _ponto_em_bh(lat, lon) -> bool:
 # memória é o acúmulo de fichas calculadas, não a simultaneidade (ver CLAUDE.md).
 _TETO_POR_MIN = {"/consulta": 60, "/consulta/estudo": 300, "/consulta/dxf": 30,
                  "/consulta/mapa": 120,
+                 "/consulta/viabilidade": 30,   # um pedido por ficha aberta em Estudos (o pé-direito é conta do navegador)
                  "/busca/indice.bin": 10}   # 5,8 MB por pedido: banda do Render
 
 
 def _e_pedido_pesado() -> bool:
-    if request.path in ("/consulta/estudo", "/consulta/dxf", "/consulta/mapa", "/busca/indice.bin"):
+    if request.path in ("/consulta/estudo", "/consulta/dxf", "/consulta/mapa", "/consulta/viabilidade", "/busca/indice.bin"):
         return True
     if request.path == "/consulta":
         # formulário vazio é barato; só conta quando há conta de verdade a fazer
@@ -1190,6 +1192,23 @@ def consulta_page():
         for fr in contexto["frentes"] or []:
             fr["af"] = max(fr["af"] or 0, esp["af_piso"])
     contexto["potencial"] = _montar_potencial(res)
+    if estudo is not None:
+        # estudo de viabilidade (aba Estudos): os tetos de altura já consultados para ESTA ficha, com o
+        # estado de cada fonte, para o navegador nunca tratar "não consultado" como "sem limite". A rota
+        # /consulta/viabilidade não faz rede: o que vem da PBH chega por aqui.
+        cin = contexto["cindacta"] or {}
+        estudo["tetos"] = {
+            "cindacta": ("ok" if cin.get("disponivel") else "sem_restricao" if cin.get("disponivel") is False
+                         else "sem_valor" if cin.get("sem_valor") else "nao_verificado"),
+            "cindacta_m": cin.get("atual_m") if cin.get("disponivel") else None,
+            "patrimonio": ("nao_verificado" if not (alt or {}).get("ok") else "ok" if alt.get("max_m")
+                           else "cota" if alt.get("cota") else "texto" if alt.get("registro") else "sem_registro"),
+            "patrimonio_m": (alt or {}).get("max_m"),
+            "ade_m": esp.get("alt_max"),
+            "ade_aviso": esp.get("alt_aviso"),
+        }
+        iptu = (contexto["existente"] or {}).get("iptu")
+        estudo["iptu_area"] = iptu["area_construida_m2"] if iptu else None
     for exc in ficha.get("excecoes_incidentes", []):
         exc["regra"] = _texto_regra(exc["regra"])
     return render_template("consulta.html", **contexto)
@@ -1326,6 +1345,94 @@ def consulta_estudo():
     if desenho is None:
         return jsonify({"erro": "lote não identificado ou geometria complexa demais"}), 422
     return jsonify(desenho)
+
+
+def _montar_viabilidade(lat: float, lon: float) -> dict:
+    """Dados do estudo de viabilidade (engine/viabilidade.py): CA, quota e a área que cabe em cada
+    andar pelos afastamentos + TO + TP, para H inteiro. Mesma geometria de _calcular_desenho (contorno
+    real, testadas, AF por rua, envelope), sem rede e sem camada nova. Os tetos de altura que
+    vêm da PBH (CINDACTA, patrimônio) já estão na página da ficha; o navegador junta os dois."""
+    res = consultar(lat, lon, ZON, ADE, VIA, EXTRAS)
+    if not res.get("zoneamento"):
+        return {"ok": False, "motivo": "Sem zoneamento identificado neste ponto: não há parâmetros da lei para estudar."}
+    estudo = _montar_estudo(res)
+    lote_real = res.get("lote_real") or {}
+    area_lote = _valor(lote_real.get("area_m2"))
+    out = {
+        "ok": True, "sigla": estudo["sigla"], "area_lote": area_lote,
+        "to_pct": estudo["to_pct"], "tp_pct": estudo["tp_pct"],
+        "to_txt": estudo["to_txt"], "tp_txt": estudo["tp_txt"],
+        "fator_b": estudo["fator_b"], "fator_b_real": estudo["fator_b_real"],
+        "lat_piso": estudo.get("lat_piso"), "lat_aviso": estudo.get("lat_aviso"),
+        "af_exc": estudo.get("af_exc"), "af_exc_ade": estudo.get("af_exc_ade"),
+        "ades": res.get("ades") or [],
+        "volume": None, "motivo_volume": None,
+        **parametros_ca(res, area_lote),
+    }
+    sigla = (estudo["sigla"] or "").upper()
+    if sigla.startswith(("ZEIS", "AEIS")):
+        out["avisos_ca"].append("Zeis e Aeis têm afastamentos, altura na divisa e parâmetros próprios (Anexo XII, t.4, t.5 "
+                                "e t.10, plano específico da área). Aqui vale só a regra geral: Não verificado.")
+
+    ponto = gpd.GeoSeries([Point(lon, lat)], crs="EPSG:4326").to_crs(CRS_DADOS).iloc[0]
+    achado = localizar_lote(ponto, EXTRAS.get("lote_ctm"))
+    if achado is None or not lote_real:
+        out["motivo_volume"] = ("Lote não identificado no cadastro: sem o contorno não dá para calcular "
+                                "afastamentos nem andares, e a área do lote fica Não verificado.")
+        return out
+    poly = achado["poly"]
+    if poly.geom_type == "MultiPolygon":
+        poly = max(poly.geoms, key=lambda g: g.area)
+    testadas = calcular_testadas(poly, VIA)["testadas"]
+    if not testadas:
+        out["motivo_volume"] = ("Não identificamos a rua de frente deste lote, então os afastamentos e o número de "
+                                "andares não podem ser calculados (Não verificado). O potencial pelo CA continua valendo.")
+        return out
+    if len(poly.exterior.coords) - 1 > _MAX_VERTICES_ESTUDO:
+        out["motivo_volume"] = ("O formato deste lote é complexo demais para o cálculo automático dos afastamentos: "
+                                "andares e projeção ficam Não verificado. O potencial pelo CA continua valendo.")
+        return out
+    poly_d, _angulo = orientar_para_desenho(poly, testadas)
+    af_por_rua = {t["rua"]: _resolver_af_regra_geral(t.get("classificacao")) for t in testadas}
+    # TO e TP sobre a área do contorno desenhado, como na planta (_calcular_desenho); a TP entra como área
+    # (engine/viabilidade.py explica por que não como a faixa ilustrativa da planta)
+    area_d = poly_d.area
+    to_m2 = area_d * estudo["to_pct"] / 100 if estudo.get("to_pct") is not None else None
+    tp_m2 = area_d * estudo["tp_pct"] / 100 if estudo.get("tp_pct") is not None else None
+    vol = areas_por_h(poly_d, testadas, af_por_rua, estudo.get("af_exc"), estudo["fator_b"],
+                      to_m2, tp_m2, lat_piso=estudo.get("lat_piso"))
+    out["volume"] = {
+        **vol,
+        "area_desenho": round(area_d, 1),
+        "to_m2": round(to_m2, 1) if to_m2 is not None else None,
+        "tp_m2": round(tp_m2, 1) if tp_m2 is not None else None,
+        "frentes": [{"rua": t["rua"], "classificacao": t.get("classificacao"),
+                     "comprimento_m": t.get("comprimento_m"),
+                     "af": estudo.get("af_exc") if estudo.get("af_exc") is not None else af_por_rua.get(t["rua"]),
+                     "estimada": bool(t.get("estimada"))} for t in testadas],
+        "testada_m": max(t["comprimento_m"] for t in testadas),
+    }
+    return out
+
+
+@app.route("/consulta/viabilidade", methods=["POST"])
+def consulta_viabilidade():
+    """Estudo de viabilidade da aba Estudos: uma chamada por ficha. Sem rede, sem camada nova; o peso é
+    o mesmo de uma chamada de /consulta/estudo (consultar + uma varredura de alturas com orçamento de
+    tempo). No freio por visitante (_TETO_POR_MIN)."""
+    dados = request.get_json(silent=True) or {}
+    try:
+        lat = float(dados.get("lat"))
+        lon = float(dados.get("lon"))
+    except (TypeError, ValueError):
+        return jsonify({"ok": False, "erro": "parâmetros inválidos"}), 400
+    if not _ponto_em_bh(lat, lon):
+        return jsonify({"ok": False, "erro": "parâmetros fora do intervalo aceito"}), 400
+    try:
+        return jsonify(_montar_viabilidade(lat, lon))
+    except Exception:  # noqa: BLE001 — a ficha continua; o painel diz que não conseguiu
+        app.logger.exception("viabilidade falhou em %.6f, %.6f", lat, lon)
+        return jsonify({"ok": False, "erro": "Não consegui calcular a viabilidade deste lote agora."}), 500
 
 
 _PARA_WGS84 = None  # transformador UTM 23S -> lat/lon, criado na 1ª chamada do mapa
