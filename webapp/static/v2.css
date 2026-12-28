@@ -90,7 +90,7 @@ html.lado #mapa-lote { --faixa-t: 0px !important; --faixa-b: 0px !important; --b
 .mkf-barras li > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 560px) { .mkf-topo { padding: 16px 16px 0; } .mkf-barras li { grid-template-columns: 92px 1fr auto; gap: 7px; } }
 /* sai a regra de "uma tela só" do Mercado: o rodapé e o apoio voltam */
-@media screen { body:has(.ficha[data-aba="mercado"]) footer { display: revert !important; } .ficha[data-aba="mercado"] { margin-bottom: 24px; } }
+@media screen { body:has(.ficha[data-aba="mercado"]) footer, body:has(.ficha[data-aba="mercado"]) .doacao-cartao { display: revert !important; } .ficha[data-aba="mercado"] { margin-bottom: 24px; box-shadow: var(--sombra3d, 10px 10px 0 rgba(20,32,44,.12)); } }
 
 /* pedido de 26/12: a ficha ao lado é um cartão solto, e o mapa se desmancha no papel por trás dela, como na aba da lei */
 @media screen and (min-width: 900px) {
@@ -123,13 +123,15 @@ html.lado #mapa-lote > button, html.lado #mapa-lote > a, .no-estudo #mapa-lote >
 /* troca entre as duas formas da ficha */
 .ficha, .consulta-topo > .modos, .consulta-topo > .caixa-busca { transition: opacity .45s ease, translate .55s cubic-bezier(.2,.7,.2,1); }
 #mapa-lote { transition: opacity .45s ease; }
+/* o id acima vencia a regra do palco (palco.css) e a altura do mapa pulava em vez de crescer nas trocas que mudam a altura */
+#mapa-lote.palco-anima { transition: opacity .5s ease, height .9s cubic-bezier(.45,.05,.25,1), --veu-cima 1.6s ease, --veu-baixo 1.6s ease, --veu-lado 1.6s ease; }
 /* 27/12: a troca não apaga mais a tela. O mapa voa de um lugar ao outro (v2.js, gabTroca); estas regras só servem ao voo */
 .mapa-lote.sem-transicao { transition: none !important; }
 /* a película que desmancha o mapa no papel muda de forma com a vista: some no voo e volta devagar */
 .mapa-lote::after { transition: opacity .5s ease; }
-.mapa-lote.voando::after { opacity: 0 !important; transition: none; }
+.mapa-lote.voando::after { opacity: 0 !important; transition: opacity .15s ease; }
 /* os botões do mapa e do estudo esperam o voo acabar */
-.mapa-lote.voando > button, .mapa-lote.voando > a, .mapa-lote.voando .maplibregl-control-container, .mapa-lote.voando .mapa-endereco { opacity: 0 !important; }
+.mapa-lote.voando > button, .mapa-lote.voando > a, .mapa-lote.voando .maplibregl-control-container, .mapa-lote.voando .mapa-endereco { opacity: 0 !important; transition: opacity .15s ease; }
 /* o estudo de sol (e o vento) entram por cima do mapa que já chegou */
 .mapa-lote .sol-lado .sol-palco > *, .mapa-lote .vento-lado { transition: opacity .55s ease; }
 .mapa-lote.sol-oculto .sol-lado .sol-palco > *, .mapa-lote.sol-oculto .vento-lado { opacity: 0 !important; transition: none; }
@@ -228,7 +230,10 @@ html.lado #mapa-lote > button, html.lado #mapa-lote > a, .no-estudo #mapa-lote >
 .mkf { padding-bottom: 6px; }
 .mkf .fsec:first-of-type { margin-top: 26px; }
 .mkf-caixa { border: 1.5px solid var(--tinta); background: var(--papel-vivo); padding: 10px 15px 12px; }
-.subcard-titulo + .mkf-caixa { margin-top: 8px; }
+.subcard-titulo + .mkf-caixa { margin-top: 0; }   /* encostado no subtítulo, como .subcard-titulo + .celulas na ficha da lei */
+.mkf-espera { margin: 0; padding: 28px 24px; }
+/* a caixa do "i" aberta entra entre o cabeçalho e as células, que perdiam a linha de cima */
+.fsec-cab + .porque-caixa.aberta + .celulas { border-top-style: solid; border-top-width: 1.5px; }
 .mkf-caixa .mkf-nota { margin: 8px 0 0; }
 .mkf-texto { padding: 15px 18px; }
 .mkf-texto p { margin: 0 0 8px; font-size: 13px; line-height: 1.55; color: var(--tinta-2); }

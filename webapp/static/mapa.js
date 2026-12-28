@@ -517,7 +517,7 @@
   /* depois de enquadrar: o zoom não afasta além da visão padrão até a vizinhança larga chegar; só então libera 2 níveis a mais */
   function posEnquadramento(map, dados, zd) {
     window.addEventListener("resize", function () {
-      if (el.classList.contains("cheio") || el.classList.contains("palco-vai") || el.classList.contains("voando") || html.classList.contains("lado")) return;   // ao lado, a câmera é da vista lateral   // nas abas Estudar/Levar a câmera é do estudo
+      if (el.classList.contains("cheio") || el.classList.contains("palco-vai") || el.classList.contains("voando") || html.classList.contains("lado") || window.gabTrocando) return;   // ao lado, a câmera é da vista lateral   // nas abas Estudar/Levar a câmera é do estudo
       var f = faixa(), p = map.getPadding();
       if (p.top !== f.t || p.bottom !== f.b) map.setPadding({ top: f.t, bottom: f.b, left: 0, right: 0 });   // a barra do celular dispara "resize" à toa
     });

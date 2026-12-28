@@ -377,18 +377,19 @@
     if (modoCamera === "cidade") z += 0.35;   // BH é alta e estreita: deixa as pontas passarem um pouco para não virar um selo
     z = Math.max(9, Math.min(14.6, z));
     var ym = (mercY(cx[1]) + mercY(cx[3])) / 2 - (cima - baixo) / 2 / (512 * Math.pow(2, z));
-    var p = m.getPadding();
-    if (p.top || p.bottom || p.left || p.right) {
-      var el = m.getContainer(), c = m.unproject([el.clientWidth / 2, el.clientHeight / 2]);
+    var p = m.getPadding(), alvoCam = { center: [(cx[0] + cx[2]) / 2, latDe(ym)], zoom: z, pitch: 0, bearing: 0, duration: ms, easing: suave, essential: true };
+    if (window.gabVoo) alvoCam.padding = { top: 0, bottom: 0, left: 0, right: 0 };   // caixa voando: a folga muda junto, senão o ponto de apoio da câmera fica preso no tamanho antigo
+    else if (p.top || p.bottom || p.left || p.right) {
+      var t = m.transform, c = m.unproject([t.width / 2, t.height / 2]);   // o tamanho da tela desenhada (a caixa pode já ter mudado)
       m.jumpTo({ center: c, padding: { top: 0, bottom: 0, left: 0, right: 0 } });
     }
     m.setMinZoom(9);
-    m.easeTo({ center: [(cx[0] + cx[2]) / 2, latDe(ym)], zoom: z, pitch: 0, bearing: 0, duration: ({ matches: false }).matches ? 0 : ms, easing: suave, essential: true });
+    m.easeTo(alvoCam);
   }
   /* 27/12 (pedido do Arthur): entrar no Mercado é um zoom out de verdade, do lote até os bairros, e sair é o zoom in de volta.
      Os bairros aparecem sozinhos com o zoom (a opacidade deles depende do zoom, ver COR); linhas, nomes e o ponto do lote entram e
      saem por fade. A troca por foto (fotografar/revelar) continua só para mudar a cor ou o recorte com o mapa parado. */
-  var ENTRA_MS = 1500, SAI_MS = 1300, sumir = 0;
+  var ENTRA_MS = 1500, SAI_MS = 1100, sumir = 0, relogioRedim = 0;   // SAI_MS antes do limite de zoom que o palco devolve aos 1150 ms
   function suave(t) { return t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
   function realce(m, on, ms) {
     var tr = { duration: ms, delay: 0 };
@@ -401,32 +402,34 @@
     var m = gl();
     if (!m || !geo || !aberto) return;
     clearTimeout(sumir);
-    var nova = camadasEm !== m;
+    var nova = camadasEm !== m, v = vezCamera, ms = window.gabTrocando ? 1000 : ENTRA_MS;   // junto com o voo da caixa, a câmera não fica andando depois dela
     if (nova) criarCamadas(m); else atualizarMapa();
     if (nova || m.getLayoutProperty("mk-fill", "visibility") === "none") realce(m, false, 0);
     mostrar(true); desenharLegenda();
     /* o contorno do lote e dos vizinhos fica até a câmera se afastar (de longe eles viram mancha) */
     ["vizinhos-linha", "lote-preenchimento", "lote-contorno"].forEach(function (id) { if (m.getLayer(id)) m.setLayoutProperty(id, "visibility", "visible"); });
-    setTimeout(function () { if (aberto) ["vizinhos-linha", "lote-preenchimento", "lote-contorno"].forEach(function (id) { if (m.getLayer(id)) m.setLayoutProperty(id, "visibility", "none"); }); }, ENTRA_MS * 0.45);
-    enquadrar(ENTRA_MS);
-    setTimeout(function () { if (aberto) realce(m, true, 600); }, ENTRA_MS * 0.35);
-    setTimeout(function () { if (aberto && sobre) sobre.classList.add("visivel"); }, ENTRA_MS * 0.6);   // legenda e botão chegam com o mapa dos bairros
+    function ainda() { return aberto && v === vezCamera; }   // timers de uma entrada antiga não mexem na nova
+    setTimeout(function () { if (ainda()) ["vizinhos-linha", "lote-preenchimento", "lote-contorno"].forEach(function (id) { if (m.getLayer(id)) m.setLayoutProperty(id, "visibility", "none"); }); }, ms * 0.45);
+    enquadrar(ms);
+    setTimeout(function () { if (ainda()) realce(m, true, 600); }, ms * 0.35);
+    setTimeout(function () { if (ainda() && sobre) sobre.classList.add("visivel"); }, ms * 0.6);   // legenda e botão chegam com o mapa dos bairros
   }
   /* sair: a mesma troca ao contrário, direto para a câmera de onde a pessoa veio */
   function deixarMapa(d) {
     var pose = d.pose, m = gl(); if (!m || camadasEm !== m || m.getLayoutProperty("mk-fill", "visibility") === "none") return;
     var v = vezCamera;
     realce(m, false, 350);
-    /* o lote e os vizinhos voltam já (estão embaixo dos bairros, que somem sozinhos com o zoom); os bairros saem no fim */
-    ["vizinhos-linha", "lote-preenchimento", "lote-contorno"].forEach(function (id) { if (m.getLayer(id)) m.setLayoutProperty(id, "visibility", "visible"); });
+    /* o lote e os vizinhos voltam no meio do zoom in (antes disso, de longe, eram só uma mancha); os bairros saem no fim */
+    var dur = window.gabTrocando ? 1000 : SAI_MS;
+    setTimeout(function () { if (v === vezCamera) ["vizinhos-linha", "lote-preenchimento", "lote-contorno"].forEach(function (id) { if (m.getLayer(id)) m.setLayoutProperty(id, "visibility", "visible"); }); }, pose ? dur * 0.5 : 0);
     if (pose) {
       var p = m.getPadding();
-      if (p.top || p.bottom || p.left || p.right) { var el = m.getContainer(); m.jumpTo({ center: m.unproject([el.clientWidth / 2, el.clientHeight / 2]), padding: { top: 0, bottom: 0, left: 0, right: 0 } }); }
-      m.easeTo({ center: pose.center, zoom: pose.zoom, pitch: pose.pitch, bearing: pose.bearing || 0, padding: pose.padding, duration: SAI_MS, easing: suave, essential: true });
+      if (!window.gabVoo && (p.top || p.bottom || p.left || p.right)) { var t = m.transform; m.jumpTo({ center: m.unproject([t.width / 2, t.height / 2]), padding: { top: 0, bottom: 0, left: 0, right: 0 } }); }
+      m.easeTo({ center: pose.center, zoom: pose.zoom, pitch: pose.pitch, bearing: pose.bearing || 0, padding: pose.padding, duration: dur, easing: suave, essential: true });
       d.pronto = true;
     }
     clearTimeout(sumir);
-    sumir = setTimeout(function () { if (v === vezCamera && !aberto) mostrar(false); }, pose ? SAI_MS + 60 : 0);
+    sumir = setTimeout(function () { if (v === vezCamera && !aberto) mostrar(false); }, pose ? dur + 60 : 0);
   }
   function selecionar(k) {
     if (!porChave[k] && k !== meu) return;
@@ -466,7 +469,7 @@
       return;
     }
     altoMapa = d.alto;
-    if (d.tipo === "redimensionar") return void setTimeout(function () { enquadrar(300); pintar(false); }, 320);
+    if (d.tipo === "redimensionar") { clearTimeout(relogioRedim); relogioRedim = setTimeout(function () { enquadrar(300); pintar(false); }, 320); return; }   // vários resize seguidos: uma conta só
     aberto = true; vezCamera++;
     montarSobre(d.palco);
     mapaEl.classList.add("com-mercado");

@@ -417,6 +417,8 @@
     function pintar() {
       fila = 0;
       if (!raizEl || !cena || gravando) return;
+      /* escondido, ou com a caixa voando entre as vistas (v2.js) e o desenho coberto: não refaz a tela a cada quadro; o resize do fim do voo pede de novo */
+      if (emb && (!tela.clientWidth || tela.closest(".voando"))) return;
       var dpr = Math.min(2, window.devicePixelRatio || 1), l = Math.max(2, Math.round(tela.clientWidth * dpr)), a = Math.max(2, Math.round(tela.clientHeight * dpr));
       if (tela.width !== l || tela.height !== a) { tela.width = l; tela.height = a; }
       var r = desenhar(l, a);
@@ -685,6 +687,7 @@
     function parar() { est.tocando = false; $("[data-tocar]").textContent = "▶ Passar o dia"; }
     function andar(t) {
       if (!est.tocando || !raizEl) return;
+      if (emb && !tela.clientWidth) return parar();   // saiu da aba Estudos: o dia para de passar
       var dt = antes ? Math.min(100, t - antes) : 16; antes = t;
       relogio += dt * 0.06;                                   // ~1 hora de sol por segundo
       if (relogio >= 2) { est.min += Math.round(relogio); relogio = 0; if (est.min > 1110) est.min = 360; $('[data-k="min"]').value = est.min; rotulos(); pedir(); }
@@ -1033,7 +1036,7 @@
       if (v.giro !== null) j.bearing = v.giro0 + v.giro * s;
       map.jumpTo(j);
       /* termina quando a câmera E a caixa chegaram */
-      if (f >= 1 && voo === v && !map.getContainer().classList.contains("palco-anima")) { voo = null; soltarTela(); margem = null; sobrepor(); }
+      if (f >= 1 && voo === v && !map.getContainer().classList.contains("palco-anima")) { voo = null; soltarTela(); margem = null; sobrepor(); if (dentroDoMapa && map.getMinZoom() < 13.5) try { map.setMinZoom(Math.min(13.5, map.getZoom())); } catch (e) {} }
       else try { map.redraw(); } catch (e) {}
       return !!voo;
     }
@@ -1553,7 +1556,7 @@
         ligarCamada();
         raiz.classList.remove("e3d-fora");
         try { map.touchZoomRotate.enable(); } catch (e) {}
-        map.setMinZoom(13.5);
+        map.setMinZoom(Math.min(13.5, map.getZoom()));   // vindo de longe (Mercado), o limite não dá um pulo de zoom; volta a 13,5 no fim do movimento
         ajustarMapa(); para("k", 1, ms); mover(ms, alto); pedir();
       },
       /* para um movimento em andamento onde ele está: quem for mandar na câmera agora (o Mercado, a "A lei") não é atropelado */

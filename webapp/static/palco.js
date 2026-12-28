@@ -37,7 +37,8 @@
   /* altura do palco: a tela menos a barra do topo e as abas, que ficam à vista logo abaixo */
   var altoLei = mapa.offsetHeight;   // o Mercado usa o mapa do tamanho do da lei, com a ficha logo abaixo
   function medir() {
-    if (aba === "mercado") { mapa.style.setProperty("--palco-h", altoLei + "px"); return altoLei; }
+    /* a altura da lei de verdade: mapa.js estica o bloco até a barra do topo (altura em linha) depois que este arquivo já rodou */
+    if (aba === "mercado") { var al = parseFloat(mapa.style.height); if (al) altoLei = al; mapa.style.setProperty("--palco-h", altoLei + "px"); return altoLei; }
     var n = nav ? nav.offsetHeight : 62, b = ficha.querySelector(".abas").offsetHeight || 64;
     /* o pé do bloco continua por baixo da ficha, como no mapa: a parte à vista é "alto" */
     var pe = parseFloat(mapa.style.getPropertyValue("--faixa-b")) || 0;
@@ -378,6 +379,7 @@
   });
   new MutationObserver(function () { mudou(); }).observe(ficha, { attributes: true, attributeFilter: ["data-aba"] });
   window.addEventListener("resize", function () {
+    if (window.gabTrocando) return;   // no meio da troca de vista (v2.js) a aba ainda é a antiga: medir aqui moveria a câmera à toa
     if (aba !== "lei" && palco && mapa.classList.contains("com-palco") && !mapa.classList.contains("palco-anima")) { var a = medir(); if (aba === "mercado") mercado("redimensionar", a); else if (h) h.redimensionar(a); }
   });
   window.GabaritoEnvelope = envelope;

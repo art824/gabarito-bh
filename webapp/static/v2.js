@@ -12,7 +12,7 @@
     setTimeout(function () {
       alvo.scrollIntoView({ behavior: "smooth", block: "nearest" });
       alvo.classList.add("apontado"); setTimeout(function () { alvo.classList.remove("apontado"); }, 1600);
-    }, 700);
+    }, 1100);   // depois do voo do mapa e da entrada da ficha (~0,9 s)
   }
   /* antes de quem abre as janelas antigas: na "A lei", pedir um arquivo leva para a aba Baixar, já no item certo */
   document.addEventListener("click", function (e) {
@@ -30,13 +30,18 @@
   var ficha = document.querySelector(".ficha"), mapa = document.getElementById("mapa-lote"), html = document.documentElement;
   if (!ficha || !mapa || !ficha.querySelector(".abas")) return;
   var largo = window.matchMedia("(min-width: 900px)");
-  var solCaixa = null, solFeito = false, trocando = false, fazendo = false, estudoAntes = null;
+  var semCena = 0, solCaixa = null, solFeito = false, trocando = false, fazendo = false, estudoAntes = null;
   function deLado(a) { return largo.matches && (a === "estudar" || a === "levar"); }
   function aba() { return ficha.getAttribute("data-aba") || "lei"; }
 
   function montarSol() {
     if (solFeito || aba() !== "estudar") return;
     var c = window.GabaritoCena, host = ficha.querySelector(":scope > .aba-estudar .estudo-painel");
+    if (!c && !semCena) semCena = setTimeout(function () {   // sem WebGL o 3D nunca chega: diz isso em vez de "Preparando…" para sempre
+      if (window.GabaritoCena && !mapa.classList.contains("mapa-falhou")) return;
+      var e = ficha.querySelector(":scope > .aba-estudar .estudo-espera");
+      if (e) e.textContent = "O estudo de sol precisa do mapa em 3D, que não carregou neste aparelho.";
+    }, 20000);
     if (!c || !host) return;
     solFeito = true;
     host.innerHTML = '<div class="estudo-tipos" role="group" aria-label="Qual estudo"><button type="button" aria-pressed="true">Sol</button><button type="button" disabled>Vento <small>em breve</small></button></div>';
@@ -64,18 +69,18 @@
     /* Estudos <-> Baixar, os dois ao lado: o estudo de sol se desfaz por cima (cópia do último quadro) ou entra por fade */
     var entreLados = estudoAntes !== null && estudoAntes !== estudoAgora && agora && antes && !trocando;
     if (entreLados && !estudoAgora) fantasma(copiarSol, "none", 420, 39);
-    if (agora && !antes) window.scrollTo(0, 0);
+    if (agora && !antes) window.scrollTo({ top: 0, behavior: "instant" });
     html.classList.toggle("lado", agora);
     html.classList.toggle("no-estudo", estudoAgora);
-    montarSol();
+    if (!trocando) montarSol();   // no meio do voo, não: montar o estudo pesa (o fim do voo chama)
     if (antes !== agora && !trocando) setTimeout(function () { window.dispatchEvent(new Event("resize")); }, 60);
     if (entreLados && estudoAgora) { mapa.classList.add("sol-oculto"); requestAnimationFrame(function () { requestAnimationFrame(function () { mapa.classList.remove("sol-oculto"); }); }); }
     estudoAntes = estudoAgora;
   }
   /* entre a ficha embaixo e a vista lateral (27/12): nada se apaga. A caixa do mapa voa do lugar antigo para o novo (o MapLibre se
      redesenha a cada quadro, mapa.js "voando"), a câmera anda junto, a ficha antiga se desfaz por cima e a nova entra deslizando. */
-  var VOO = 820, CURVA = "cubic-bezier(.62,0,.22,1)", PROPS = ["position", "left", "top", "right", "bottom", "width", "height", "margin-top", "margin-bottom", "margin-left", "margin-right", "transition", "transform"];
-  var pendente = null;
+  var VOO = 820, CURVA = "cubic-bezier(.65,0,.35,1)", PROPS = ["position", "left", "top", "right", "bottom", "width", "height", "margin-top", "margin-bottom", "margin-left", "margin-right", "transition", "transform"];
+  var pendente = null, contaTroca = 0, acabarVoo = null;
   function suave(t) { return t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
   function navBaixo() { var n = document.querySelector("nav"); return n ? n.getBoundingClientRect().bottom : 0; }
   function caixa(r) { return { left: r.left, top: r.top, width: r.width, height: r.height }; }
@@ -136,7 +141,7 @@
     a.onfinish = tirar; setTimeout(tirar, (ms || 380) + 400);
   }
   function mapaGL() { return window.GabaritoMapa || (window.GabaritoCena && window.GabaritoCena.map) || null; }
-  function pose(m) { var c = m.getCenter(), p = m.getPadding(); return { center: [c.lng, c.lat], zoom: m.getZoom(), pitch: m.getPitch(), bearing: m.getBearing(), padding: { top: p.top, bottom: p.bottom, left: p.left, right: p.right }, minZoom: m.getMinZoom() }; }
+  function pose(m) { var c = m.getCenter(), p = m.getPadding(); return { center: [c.lng, c.lat], zoom: m.getZoom(), pitch: Math.max(m.getPitch(), mapa.classList.contains("mapa-3d") ? (window.innerWidth <= 780 ? 50 : 55) : 0), bearing: m.getBearing(), padding: { top: p.top, bottom: p.bottom, left: p.left, right: p.right }, minZoom: m.getMinZoom() }; }
   /* a caixa do mapa de r0 até onde ela fica (r1), redimensionando de verdade; no fim volta a obedecer ao CSS sem mudar de tamanho */
   function voar(r0, r1, fim) {
     var guardado = PROPS.map(function (k) { return [k, mapa.style.getPropertyValue(k), mapa.style.getPropertyPriority(k)]; });
@@ -144,7 +149,10 @@
       [["left", b.left], ["top", b.top], ["width", b.width], ["height", b.height]].forEach(function (x) { mapa.style.setProperty(x[0], x[1] + "px", "important"); });
     }
     mapa.classList.add("voando", "sol-oculto");
-    window.gabVoo = r1;   // quem calcula câmera durante o voo (mercado.js) usa o tamanho de destino
+    window.gabVoo = r1;
+    /* durante o voo o mapa redesenha a cada quadro: com menos pixels pesa bem menos e, em 0,8 s, não se vê a diferença */
+    var mv = mapaGL(), dprAntes = null;
+    try { if (mv && mv.getPixelRatio() > 1.25) { dprAntes = mv.getPixelRatio(); mv.setPixelRatio(1.25); } } catch (e) {}   // quem calcula câmera durante o voo (mercado.js) usa o tamanho de destino
     mapa.style.setProperty("position", "fixed", "important");
     ["right", "bottom"].forEach(function (k) { mapa.style.setProperty(k, "auto", "important"); });
     ["margin-top", "margin-bottom", "margin-left", "margin-right"].forEach(function (k) { mapa.style.setProperty(k, "0", "important"); });
@@ -155,19 +163,21 @@
     mapa.style.setProperty("transition", ["left", "top", "width", "height"].map(function (k) { return k + " " + VOO + "ms " + CURVA; }).join(", ") + ", opacity .45s ease", "important");
     por(r1);
     var feito = false;
-    function acabar() {
+    function acabar(semFim) {
       if (feito) return;
-      feito = true;
+      feito = true; acabarVoo = null;
       mapa.style.setProperty("transition", "none", "important");
       guardado.forEach(function (g) { if (g[1]) mapa.style.setProperty(g[0], g[1], g[2]); else mapa.style.removeProperty(g[0]); });
       mapa.classList.remove("voando"); window.gabVoo = null;
+      if (dprAntes) try { mv.setPixelRatio(dprAntes); } catch (e) {}
       void mapa.offsetWidth;
       if (!guardado.some(function (g) { return g[0] === "transition" && g[1]; })) mapa.style.removeProperty("transition");
       window.dispatchEvent(new Event("resize"));
       conferirTela(); setTimeout(conferirTela, 300); setTimeout(conferirTela, 1200);
       requestAnimationFrame(function () { mapa.classList.remove("sol-oculto"); });
-      fim();
+      if (semFim !== true) try { fim(); } catch (e) { soltarTroca(); }
     }
+    acabarVoo = acabar;
     setTimeout(acabar, VOO + 40);
   }
   /* depois do voo a tela do mapa tem de ter o tamanho da caixa (o último quadro do voo pode ter ficado para trás) */
@@ -187,18 +197,23 @@
     var r0 = caixa(mapa.getBoundingClientRect()), topoV = navBaixo();
     if (vai && r0.top + r0.height < topoV + 40) r0 = { left: r0.left, top: topoV, width: r0.width, height: 0 };   // rolou a ficha para baixo: o mapa desce do topo
     /* a troca em si, de uma vez, por baixo */
-    fazendo = true; fazer(); fazendo = false;
+    fazendo = true; try { fazer(); } finally { fazendo = false; }
     aplicar();
-    window.scrollTo(0, 0);
+    window.scrollTo({ top: 0, behavior: "instant" });
     if (!vai) window.dispatchEvent(new Event("resize"));   // a caixa do mapa no lugar da "A lei" antes de medir onde ela vai parar
     /* depois de quem observa a aba (palco, Mercado) ter reagido: mede o destino e voa */
     Promise.resolve().then(function () {
+      try { voarDaqui(); } catch (e) { soltarTroca(); }
+    });
+    function voarDaqui() {
       mapa.classList.add("sem-transicao"); void mapa.offsetWidth;
       var r1 = caixa(mapa.getBoundingClientRect());
       mapa.classList.remove("sem-transicao");
       voar(r0, r1, function () {
         trocando = false; window.gabTrocando = false;
-        if (!vai) setTimeout(function () { window.gabPoseLei = null; }, 400);
+        var poseVelha = window.gabPoseLei;
+        if (!vai) setTimeout(function () { if (window.gabPoseLei === poseVelha) window.gabPoseLei = null; }, 400);   // um clique novo já guardou outra
+        montarSol();
         var p = pendente; pendente = null;
         if (p && p[0] !== aba()) p[1]();
       });
@@ -215,14 +230,28 @@
       if (!vai) document.querySelectorAll(".consulta-topo > .modos, .consulta-topo > .caixa-busca").forEach(function (b) {
         try { b.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420, delay: 220, easing: "ease", fill: "backwards" }); } catch (e) {}
       });
-    });
+    }
+  }
+  /* rede de segurança: se algo falhar no meio, a troca não fica presa (as abas voltariam a funcionar só recarregando) */
+  function soltarTroca() {
+    trocando = false; window.gabTrocando = false; fazendo = false; window.gabVoo = null; pendente = null;
+    var a = acabarVoo; acabarVoo = null;
+    if (a) try { a(true); } catch (e) {}   // devolve os estilos que o voo pôs na caixa
+    mapa.classList.remove("voando", "sol-oculto", "sem-transicao");
+    window.dispatchEvent(new Event("resize"));
   }
   window.gabTroca = function (nova, fazer) {
     if (fazendo) return false;
-    if (trocando) { pendente = [nova, fazer]; return true; }
+    if (trocando) {
+      pendente = [nova, fazer];
+      ficha.querySelectorAll(".abas [data-aba]").forEach(function (b) { var s = b.getAttribute("data-aba") === nova; b.setAttribute("aria-selected", s ? "true" : "false"); b.tabIndex = s ? 0 : -1; });   // a aba tocada já acende
+      return true;
+    }
     var de = aba(), vai = deLado(nova);
     if (deLado(de) === vai) return false;
     trocando = true; window.gabTrocando = true;
+    var vezTroca = ++contaTroca;
+    setTimeout(function () { if (trocando && contaTroca === vezTroca) soltarTroca(); }, VOO + 2000);
     var m = mapaGL(), saiDaLei = vai && de === "lei" && nova === "estudar" && m, voltaPraLei = !vai && de === "estudar" && nova === "lei" && m;
     if (saiDaLei) window.gabPoseLei = pose(m);
     if (vai) {
@@ -348,8 +377,9 @@ document.addEventListener("gabarito-cena", function () {
   }
   function pintar() {
     var M = window.GabaritoMercado;
-    if (!M || !M.viz.length || feito === M.meu) return;
-    feito = M.meu;
+    /* desenha assim que os números chegam (os contornos dos vizinhos, 440 KB, vêm depois e só acrescentam as barras deles) */
+    if (!M || !M.dados || feito === M.meu + ":" + M.viz.length) return;
+    feito = M.meu + ":" + M.viz.length;
     var como = "";
     if (dlg) [].forEach.call(dlg.querySelectorAll("p"), function (p) { como += p.outerHTML; });
     var resumo = '<div class="celulas">' + [["terreno", "Terreno"], ["apartamento", "Apartamento"], ["casa", "Casa"]].map(function (t) {
@@ -363,6 +393,13 @@ document.addEventListener("gabarito-cena", function () {
       preco(M, "terreno", "Terreno", 2) + preco(M, "apartamento", "Apartamento", 3) + preco(M, "casa", "Casa", 4) + obras(M, 5) +
       secao(6, "Como ler estes números", "ITBI · PBH", '<div class="celulas"><div class="cel cel-full mkf-texto">' + como + "<p>* 2026 incompleto. Sem correção da inflação.</p></div></div>");
   }
+  /* até os números chegarem, a ficha diz que está buscando; se a busca falhar, mostra o mesmo aviso do mercado.js */
+  alvo.innerHTML = '<p class="mkf-nota mkf-espera">Buscando os números do bairro…</p>';
+  var num = caixa.querySelector(".mk-numero");
+  if (num) new MutationObserver(function () {
+    var e = !feito && num.querySelector(".mk-espera"), q = alvo.querySelector(".mkf-espera");
+    if (e && q) q.textContent = e.textContent;
+  }).observe(num, { childList: true, subtree: true });
   document.addEventListener("gab:mercado-dados", pintar);
   pintar();
 })();
@@ -452,6 +489,8 @@ document.addEventListener("gabarito-cena", function () {
     });
   }
   var marcado = 0;
-  new MutationObserver(function () { if (!marcado) marcado = requestAnimationFrame(function () { marcado = 0; decorar(); }); }).observe(ficha, { childList: true, subtree: true });
+  /* só quando entra um título novo (h3/h4/legend): texto que muda a cada quadro (sliders do sol) não refaz a varredura */
+  function temTitulo(rs) { return rs.some(function (r) { return [].some.call(r.addedNodes, function (n) { return n.nodeType === 1 && (/^(H3|H4|LEGEND)$/.test(n.tagName) || (n.querySelector && n.querySelector("h3, h4, legend"))); }); }); }
+  new MutationObserver(function (rs) { if (!temTitulo(rs)) return; if (!marcado) marcado = requestAnimationFrame(function () { marcado = 0; decorar(); }); }).observe(ficha, { childList: true, subtree: true });
   decorar();
 })();
