@@ -727,10 +727,100 @@ else:
     css_2 = (RAIZ / "webapp" / "static" / "v2.css").read_text(encoding="utf-8")
     v2 = (RAIZ / "webapp" / "static" / "v2.js").read_text(encoding="utf-8")
     palco = (RAIZ / "webapp" / "static" / "palco.js").read_text(encoding="utf-8")
-    confere("margin: 12px 14px 20px; animation: aba-surge" in css_v and "estudo-cresce" in css_2 and "crescerMapa(escolhido, t)" in v2,
-            "celular: margem de 14 px, fade da seção e altura do mapa animada entre Viabilidade e Sol")
+    confere("margin: 12px 14px 20px; animation: aba-surge" in css_v and "com-viab { height" not in css_2 and "crescerMapa" not in v2,
+            "celular: margem de 14 px e fade da seção; o mapa tem a mesma altura nos três estudos (28/12)")
     confere('.viab-painel, .estudo-tipos")' in palco, "métrica: clicar no seletor de estudo não conta como uso do sol")
     confere(":not(.vento-painel)" in v2, "falha do sol não apaga o painel do vento")
+
+# ---------- 28/12: os três estudos com a mesma cara; a Viabilidade para quem não é da área ----------
+# A. as formas dos andares que vão para o mapa: dentro do lote, com a área da tabela (a TO/TP encolhe a forma), uma por lateral
+import pyproj as _pp
+from shapely.geometry import Polygon as _Poly, Point as _Pt
+import geopandas as _gpd
+_T = _pp.Transformer.from_crs(4326, A.CRS_DADOS, always_xy=True)
+for nome, (la, lo) in [("Savassi", (-19.938447, -43.937851)), ("CR 393 m²", (-19.931656, -43.969709)), ("Pampulha", (-19.855009, -43.965626)),
+                       ("Zeis", (-19.839379, -43.908996))]:
+    dd = viab(la, lo)
+    vv = dd.get("volume") or {}
+    pt = _gpd.GeoSeries([_Pt(lo, la)], crs="EPSG:4326").to_crs(A.CRS_DADOS).iloc[0]
+    lote_m = A.localizar_lote(pt, A.EXTRAS.get("lote_ctm"))["poly"]
+    for chave, tab in [("principal", vv)] + ([("alternativa", vv["alternativa"])] if vv.get("alternativa") else []):
+        fs, tb = tab.get("formas") or [], tab.get("tabela") or []
+        lats = sorted({round(x[1], 4) for x in tb if x[2] >= 1.0})
+        ok_lat = sorted(round(f[0], 4) for f in fs) == lats
+        dif, fora = 0.0, 0
+        for lat_, aneis in fs:
+            pol = [_Poly([_T.transform(*p) for p in an]) for an in aneis]
+            linha = next(x for x in tb if abs(x[1] - lat_) < 1e-6 and x[2] >= 1.0)
+            dif = max(dif, abs(sum(p.area for p in pol) - linha[2]))
+            fora += sum(1 for p in pol if not lote_m.buffer(0.05).contains(p))
+        confere(fs and ok_lat and dif < 0.6 and not fora,
+                f"mapa ({nome}, {chave}): {len(fs)} formas, uma por lateral, área da tabela (dif {dif:.2f} m²), dentro do lote ({fora} fora)")
+    confere(vv.get("mapa") and len(vv["mapa"]["centro"]) == 2 and vv["mapa"]["raio_m"] > 0, f"mapa ({nome}): centro e raio do lote para a câmera")
+
+if node:
+    # B. "Monte o seu prédio": as escolhas mudam a resposta sem mudar a conta
+    def tela_cfg(dd, ee, pe, cfg):
+        js5 = ("const V=require(process.argv[1]);const a=JSON.parse(require('fs').readFileSync(0,'utf8'));"
+               "process.stdout.write(V.html(a.d,a.e,a.p,a.c))")
+        o = subprocess.run([node, "-e", js5, str(RAIZ / "webapp" / "static" / "viabilidade.js")],
+                           input=json.dumps({"d": dd, "e": ee, "p": pe, "c": cfg}), capture_output=True, text=True, timeout=60)
+        return o.stdout
+    def bloco(h, ini, fim):
+        i = h.find(ini)
+        return h[i:h.find(fim, i)] if i >= 0 else ""
+    sav = viab(-19.938447, -43.937851)
+    com = {"tetos": {"cindacta": "ok", "cindacta_m": 46.0, "patrimonio": "sem_registro"}, "iptu_area": None}
+    h = tela_cfg(sav, com, 3, {})
+    confere("Monte o seu prédio" in h and 'id="viab-n"' in h and "Em palavras simples" in h and "O que quer dizer cada termo" in h,
+            "Savassi: Monte o seu prédio, palavras simples e termos explicados")
+    res = bloco(h, 'class="viab-res"', "</div>")
+    confere("<b>10 andares</b>" in res and "<b>2.987 m²</b>" in res and "caberiam 3.013 m² pelos afastamentos, mas o coeficiente deixa 2.987 m² no total" in res,
+            "Savassi, padrão: os mesmos 10 andares e 2.987 m² da resposta (o volume de 10 andares passa um pouco do CA)")
+    confere("Não <small>597 m²</small>" in h and "Sim, com outorga <small>2.987 m²</small>" in h, "Savassi: os botões da outorga mostram os dois números")
+    hb = tela_cfg(sav, com, 3, {"outorga": "bas"})
+    topo = bloco(hb, 'class="viab-topo"', 'class="viab-anuncio')
+    confere("Pelo CA básico 1,0" in topo and "<b>597</b>" in topo and "pagando outorga onerosa): <b>2.987 m²</b>" in topo,
+            "Savassi sem outorga: 597 m² em destaque e a com outorga embaixo")
+    confere("Somando todos os andares, a construção pode ter até 1,0 vez a área do terreno (597 m² × 1,0)" in topo, "Savassi sem outorga: palavras simples pelo coeficiente")
+    h15 = tela_cfg(sav, com, 3, {"n": 15})
+    r15 = bloco(h15, 'class="viab-res"', "</div>")
+    confere("<b>15 andares</b>" in r15 and "<b>2.987 m²</b>" in r15 and "mas o coeficiente deixa 2.987 m² no total" in r15,
+            "Savassi com 15 andares: o total continua o do coeficiente (2.987 m²), os andares ficam menores")
+    h3 = tela_cfg(sav, com, 3, {"n": 3})
+    r3 = bloco(h3, 'class="viab-res"', "</div>")
+    rr3, _ = resumir_regimes(sav["volume"], 3.0, 46.0, sav["area_lote"], sav["ca_bas"], sav["ca_teto"], None)
+    s3 = round(sum(a["area"] for a in rr3["andares"][:3]))
+    confere("<b>3 andares</b>" in r3 and f"<b>{s3:,} m²</b>".replace(",", ".") in r3 and "Ainda sobram" in r3 and "dá para subir mais" in r3,
+            f"Savassi com 3 andares: a soma dos 3 andares ({s3} m²) e o que sobra do coeficiente")
+    hc = tela_cfg(sav, com, 3, {"uso": "com"})
+    confere("a quota de terreno (que limita as moradias) não vale" in hc and "Se o uso é permitido nesta rua: <span class=\"viab-nv\">Não verificado" in hc,
+            "uso comércio: sem quota e o uso permitido fica Não verificado")
+    confere("Cabem cerca de <b>49 apartamentos</b> de 60 m²" in h, "moradia, 60 m²: 2.987 ÷ 60 = 49 apartamentos (OP-3 sem limite de quota)")
+    pa = viab(-19.855009, -43.965626)   # PA-3 na Pampulha (Setor Lagoa): QT = área do terreno, uma unidade
+    rq = bloco(tela_cfg(pa, com, 3, {"tam": 40}), 'class="viab-res"', "</div>")
+    confere(pa["unidades"] == 1 and "a quota de terreno deixa <b>uma unidade</b> neste lote" in rq,
+            "PA-3 na Pampulha: pela área caberiam vários apartamentos, mas a quota deixa uma unidade")
+    # C. dividir a área pelos andares: soma certa, nenhum andar acima do seu máximo, o mais por igual possível
+    js6 = ("const V=require(process.argv[1]);const C=JSON.parse(require('fs').readFileSync(0,'utf8'));"
+           "console.log(JSON.stringify(C.map(c=>V.encher(c[0],c[1]))))")
+    casos6 = [[[588, 588, 588], 798], [[500, 400, 120], 900], [[300, 300], 600], [[300, 280, 100], 2000], [[50], 10]]
+    o6 = subprocess.run([node, "-e", js6, str(RAIZ / "webapp" / "static" / "viabilidade.js")], input=json.dumps(casos6), capture_output=True, text=True, timeout=60)
+    r6 = json.loads(o6.stdout)
+    ok6 = all(abs(sum(x) - min(t, sum(c))) < 1e-6 and all(xi <= ci + 1e-9 for xi, ci in zip(x, c)) for (c, t), x in zip(casos6, r6))
+    confere(ok6 and r6[0] == [266, 266, 266] and r6[1] == [390, 390, 120] and r6[3] == [300, 280, 100], f"dividir a área: soma e máximo de cada andar respeitados {r6[:4]}")
+    # D. os três estudos com a mesma câmera e as mesmas peças (conferência do código; o 3D é visto no computador do dono)
+    sol_js = (RAIZ / "webapp" / "static" / "sol.js").read_text(encoding="utf-8")
+    vento_js = (RAIZ / "webapp" / "static" / "vento.js").read_text(encoding="utf-8")
+    viab_js = (RAIZ / "webapp" / "static" / "viabilidade.js").read_text(encoding="utf-8")
+    confere("window.GabaritoEstudoCamera" in v2 and "CAM.meia(rl)" in sol_js and "CAM.meia(raioLote)" in vento_js and "C.meia(v.raio_m)" in viab_js,
+            "a mesma regra de câmera (GabaritoEstudoCamera) no Sol, no Vento e na Viabilidade")
+    confere("CAM.desloc(tela)" in sol_js and "CAM.desloc(M)" in vento_js and "html.lado .vento-lado { left: 40px" not in css_2,
+            "ao lado, o lote no meio da parte que a ficha não cobre (Sol e Vento; o Vento não fica mais 40 px deslocado)")
+    confere(all(x in css_2 for x in (".sol-embutido .sol-sobre, .vento-lado .vt-selo, .viab-sobre .est-selo",
+                                     ".sol-embutido .sol-mapa-bts, .vento-lado .est-bts, .viab-sobre .est-bts",
+                                     ".sol-embutido .sol-legenda, .vento-lado .vt-escala, .viab-sobre .est-leg")),
+            "selo, norte e zoom, e legenda com a mesma regra nos três")
 
 print()
 print(f"{len(falhas)} falha(s)" if falhas else "Viabilidade ok — todas as conferências bateram.")

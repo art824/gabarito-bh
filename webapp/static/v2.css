@@ -148,7 +148,6 @@ html.lado #mapa-lote { --faixa-t: 0px !important; --faixa-b: 0px !important; --b
 @media screen and (min-width: 900px) { html.lado .vento-lado { z-index: auto; } }
 /* os botões do mapa da lei não entram por cima do estudo */
 html.lado #mapa-lote > button, html.lado #mapa-lote > a, .no-estudo #mapa-lote > button, .no-estudo #mapa-lote > a { display: none !important; }
-@media screen and (min-width: 900px) { html.lado .vento-lado { left: 40px; } }
 
 /* troca entre as duas formas da ficha */
 .ficha, .consulta-topo > .modos, .consulta-topo > .caixa-busca { transition: opacity .45s ease, translate .55s cubic-bezier(.2,.7,.2,1); }
@@ -224,9 +223,6 @@ html.lado #mapa-lote > button, html.lado #mapa-lote > a, .no-estudo #mapa-lote >
 .ct-svg { cursor: zoom-in; }
 .ct-svg.ct-grande { position: fixed; z-index: 1000; inset: 0; margin: auto; width: min(92vw, 76vh); height: min(92vw, 76vh); top: 60px; background: var(--papel); border: 1px solid var(--tinta); box-shadow: 0 0 0 100vmax rgba(20, 32, 44, .55); cursor: zoom-out; }
 
-@media screen and (min-width: 900px) { html.lado .vento-lado .vt-selo, html.lado .vento-lado .vt-pe { left: 100px; } html.lado .vento-lado .vt-selo { top: 16px; } html.lado .vento-lado .vt-pe { bottom: 26px; } }
-.no-estudo .vento-lado .vt-selo { z-index: 3; padding: 6px 9px; background: var(--papel); border: 1px solid var(--tinta); }
-@media (max-width: 899px) { .vento-lado .vt-pe { bottom: 48px; } }
 
 /* carta solar em cores (sem verde): azul = junho, laranja = março e setembro, vermelho = dezembro */
 .ct-ceu { fill: #FBE7B5; }
@@ -280,11 +276,7 @@ html.lado #mapa-lote > button, html.lado #mapa-lote > a, .no-estudo #mapa-lote >
 .estudo-painel:not(.so-viab) > .viab-painel, .estudo-painel:not(.so-viab) > .viab-falhou { display: none; }
 .mapa-lote.com-viab .sol-lado, .mapa-lote.com-viab .vento-lado { visibility: hidden; }
 @media (max-width: 560px) { .estudo-tipos.estudo-tipos-3 button { font-size: 15.5px; } }
-/* no celular a viabilidade é número, não mapa: o mapa encolhe para a resposta subir (o sol e o vento seguem com 58vh) */
-@media (max-width: 899px) { .no-estudo #mapa-lote.com-viab { height: 34vh !important; min-height: 200px; } }
-/* trocar Viabilidade <-> Sol no celular: o mapa cresce ou encolhe devagar (v2.js põe a classe só na troca e tira no fim, com o
-   resize do mapa); o seletor com a mesma margem da ficha (.fsec, 14 px) */
-@media (max-width: 899px) { .no-estudo #mapa-lote.estudo-cresce { transition: opacity .45s ease, height .4s cubic-bezier(.4,0,.2,1); } }
+/* o seletor com a mesma margem da ficha (.fsec, 14 px) */
 @media (max-width: 760px) { .estudo-tipos { margin-left: 14px; margin-right: 14px; } }
 
 /* 28/12: os três estudos (Viabilidade, Sol, Vento) com a mesma montagem. Cada um é: cabeçalho (título + fonte), grupos com o
@@ -402,3 +394,68 @@ html.lado #mapa-lote > button, html.lado #mapa-lote > a, .no-estudo #mapa-lote >
 .ficha .aba-estudar .estudo-painel .vt-painel details .vt-ter-tit + .est-seg { margin-top: 6px; }
 /* o pé-direito da Viabilidade é um grupo de um controle só: as mesmas linhas dos grupos do Sol e do Vento */
 .ficha .aba-estudar .estudo-painel .viab-pd.est-faixa { margin: 14px 0 0; padding: 12px 0 14px; border-top: 1px solid var(--linha); border-bottom: 1px solid var(--linha); }
+
+/* 28/12 (pedido do Arthur): o mesmo palco nos três estudos. O desenho de cada um (o mapa da ficha na Viabilidade, o desenho do
+   Sol, o do Vento) ocupa a mesma caixa, com a mesma altura no celular, a mesma câmera (v2.js, GabaritoEstudoCamera) e as mesmas
+   peças nos mesmos cantos: em cima à esquerda, o selo do que se vê; em cima à direita, norte e zoom; embaixo à esquerda, as
+   vistas; embaixo à direita, a legenda das cores. */
+.viab-sobre { display: none; }
+.no-estudo #mapa-lote.com-viab:not(.mapa-falhou) > .viab-sobre { display: block; position: absolute; inset: 0; z-index: 30; pointer-events: none; }
+.viab-sobre > * { pointer-events: auto; }
+/* selo */
+.sol-embutido .sol-sobre, .vento-lado .vt-selo, .viab-sobre .est-selo {
+  position: absolute; left: 12px; top: 12px; z-index: 3; margin: 0; max-width: calc(100% - 80px); padding: 6px 10px; box-sizing: border-box;
+  background: var(--papel); color: var(--tinta); border: 1px solid var(--tinta); text-shadow: none; pointer-events: none;
+  font: 500 12px/1.4 var(--sans); letter-spacing: 0; text-transform: none; }
+.vento-lado .vt-selo b, .viab-sobre .est-selo b { display: block; font-weight: 700; }
+.vento-lado .vt-selo span, .viab-sobre .est-selo span { display: block; font-size: 11.5px; color: var(--grafite); }
+:root[data-tema="escuro"] :is(.sol-embutido .sol-sobre, .vento-lado .vt-selo, .viab-sobre .est-selo) { border-color: var(--borda-controle); }
+/* norte e zoom: os botões do mapa da ficha (MapLibre) nos três */
+.sol-embutido .sol-mapa-bts, .vento-lado .est-bts, .viab-sobre .est-bts { position: absolute; top: 12px; right: 12px; left: auto; bottom: auto; z-index: 3; gap: 0; }
+.vt-mapa .est-bts button, .viab-sobre .est-bts button { width: 30px; height: 30px; min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 0; background: #fff; color: #333; font: 700 18px/1 var(--sans); display: grid; place-items: center; }
+.vt-mapa .est-bts button + button, .viab-sobre .est-bts button + button { border-top: 1px solid #ddd; }
+@media (hover: hover) { .vt-mapa .est-bts button:hover, .viab-sobre .est-bts button:hover { background: #f2f2f2; } }
+:root[data-tema="escuro"] :is(.vt-mapa .est-bts button, .viab-sobre .est-bts button) { background: #1C1C1C; color: #eee; }
+:root[data-tema="escuro"] :is(.vt-mapa .est-bts button, .viab-sobre .est-bts button) + button { border-top-color: #333; }
+.viab-sobre .est-bts svg { width: 20px; height: 20px; }
+/* vistas e legenda */
+.sol-embutido .sol-vistas { left: 12px; right: auto; bottom: 22px; z-index: 3; gap: 4px; }
+.vento-lado .est-pe, .viab-sobre .est-pe { position: absolute; left: 12px; right: 12px; bottom: 22px; z-index: 3; display: flex; justify-content: space-between; align-items: flex-end; gap: 6px 8px; flex-wrap: wrap-reverse; pointer-events: none; }
+.vento-lado .est-pe > *, .viab-sobre .est-pe > * { pointer-events: auto; }
+.vento-lado .vt-vistas, .viab-sobre .est-vistas { display: flex; flex-wrap: wrap; gap: 4px; order: 1; }
+.sol-embutido .sol-vistas button, .vento-lado .vt-vistas button, .viab-sobre .est-vistas button {
+  min-height: 34px; min-width: 34px; padding: 6px 10px; border: 1px solid var(--tinta); border-radius: 0; background: var(--papel-vivo); color: var(--tinta);
+  font: 600 12px/1.2 var(--sans); cursor: pointer; transition: background-color .2s, color .2s; }
+@media (hover: hover) { :is(.sol-embutido .sol-vistas, .vento-lado .vt-vistas, .viab-sobre .est-vistas) button:hover { background: var(--terra-fundo); } }
+:is(.sol-embutido .sol-vistas, .vento-lado .vt-vistas, .viab-sobre .est-vistas) button[aria-pressed="true"] { background: var(--tinta); border-color: var(--tinta); color: var(--papel); }
+:root[data-tema="escuro"] :is(.sol-embutido .sol-vistas, .vento-lado .vt-vistas, .viab-sobre .est-vistas) button:not([aria-pressed="true"]) { border-color: var(--borda-controle); }
+.sol-embutido .sol-legenda, .vento-lado .vt-escala, .viab-sobre .est-leg {
+  display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: var(--papel); color: var(--tinta-2); border: 1px solid var(--tinta); font: 500 11px/1.3 var(--sans); }
+.sol-embutido .sol-legenda[hidden] { display: none; }
+.sol-embutido .sol-legenda { position: absolute; right: 12px; left: auto; bottom: 66px; z-index: 3; }
+.vento-lado .vt-escala, .viab-sobre .est-leg { order: 2; }
+:root[data-tema="escuro"] :is(.sol-embutido .sol-legenda, .vento-lado .vt-escala, .viab-sobre .est-leg) { border-color: var(--borda-controle); }
+.viab-sobre .est-leg span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.viab-sobre .est-leg i { display: inline-block; width: 14px; height: 10px; }
+.viab-l-usa { background: #B0402C; }
+.viab-l-livre { background: rgba(20, 32, 44, .14); border: 1px solid rgba(20, 32, 44, .45); box-sizing: border-box; }
+:root[data-tema="escuro"] .viab-l-usa { background: #E0684E; }
+:root[data-tema="escuro"] .viab-l-livre { background: rgba(230, 226, 216, .14); border-color: rgba(230, 226, 216, .45); }
+@media (min-width: 700px) { .sol-embutido .sol-legenda { bottom: 22px; } }
+/* ao lado (computador): as peças começam onde a ficha não cobre; o lote fica no meio da mesma parte */
+@media screen and (min-width: 900px) {
+  html.lado :is(.sol-embutido .sol-sobre, .vento-lado .vt-selo, .viab-sobre .est-selo) { left: 180px; top: 14px; max-width: calc(100% - 250px); }
+  html.lado :is(.sol-embutido .sol-mapa-bts, .vento-lado .est-bts, .viab-sobre .est-bts) { top: 14px; right: 16px; }
+  html.lado .sol-embutido .sol-vistas { left: 180px; bottom: 16px; }
+  html.lado :is(.vento-lado .est-pe, .viab-sobre .est-pe) { left: 180px; right: 16px; bottom: 16px; }
+  html.lado .sol-embutido .sol-legenda { right: 16px; bottom: 16px; }
+  html.lado .vento-lado :is(.vt-selo, .est-bts, .est-pe) { z-index: 30; }
+}
+/* créditos do mapa na Viabilidade (celular): no rodapé do desenho, sob as vistas */
+@media (max-width: 899px) { .no-estudo #mapa-lote.com-viab .mapa-credito { left: 12px; bottom: 2px; } }
+/* tema escuro no Sol (o desenho segue o tema, como o mapa e o Vento) */
+:root[data-tema="escuro"] .sol-embutido .sol-palco { background: var(--papel); color: var(--tinta); }
+:root[data-tema="escuro"] .sol-embutido .sol-arco path { stroke: #E6E2D8; }
+:root[data-tema="escuro"] .sol-embutido .sol-arco .dia { stroke: #E08A70; }
+:root[data-tema="escuro"] .sol-embutido .sol-arco text { fill: #E6E2D8; stroke: #121212; }
+:root[data-tema="escuro"] .sol-embutido .sol-arco .astro { stroke: #121212; }

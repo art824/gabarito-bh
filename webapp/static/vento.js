@@ -348,10 +348,18 @@
     var viz = (o.predios || []).map(function (b) {
       var a = limpar(b.anel), x = 0, y = 0; a.forEach(function (p) { x += p[0] / a.length; y += p[1] / a.length; });
       return { anel: a, h: Math.max(3, b.h), cx: x, cy: y };
-    }).filter(function (b) { return b.anel.length > 2 && Math.hypot(b.cx - cx, b.cy - cy) < R * 1.25; });
+    });
+    /* 28/12: o entorno até a mesma distância do Sol e da Viabilidade, para os três terem a mesma cara. Só os de perto entram na
+       conta do ar (viz); os de mais longe (alem) são desenho, sem efeito no vento */
+    var todos = viz.filter(function (b) { return b.anel.length > 2; });
+    viz = todos.filter(function (b) { return Math.hypot(b.cx - cx, b.cy - cy) < R * 1.25; });
+    var alem = todos.filter(function (b) { var dd = Math.hypot(b.cx - cx, b.cy - cy); return dd >= R * 1.25 && dd < 320; });
     viz.forEach(function (b, i) { b.id = i; });
     var e = { est: 0, q: 0, andar: 1, pisos: 6, recuo: 3, ter: 0, dir: null, sel: null, corte: null };
-    var cam = { az: 305, el: 47, zoom: 1.12 }, camAlvo = null;
+    /* a câmera dos três estudos (v2.js): mesma altura e o lote do mesmo tamanho na tela; o rumo continua o de onde chega o vento */
+    var CAM = window.GabaritoEstudoCamera;
+    var zoom0 = CAM ? Math.max(0.5, Math.min(6, R * 0.68 / CAM.meia(raioLote))) : 1.12;
+    var cam = { az: 305, el: CAM ? CAM.el : 47, zoom: zoom0 }, camAlvo = null;
     var obra, fach, H, ver = 0, rumos = [], feitos = 0, vista = null, vistaPedida = "", rosa, res, culpado = -1;
 
     P.classList.add("vt-painel"); M.classList.add("vt-mapa");
@@ -372,7 +380,7 @@
       "<li><b>NBR 15575-4</b>: 7% do piso só onde não há lei local. <i>Fonte secundária.</i></li></ul></details>" +
       '<details><summary>Método e limites</summary><p class="vt-ter-tit">Rugosidade do entorno</p>' + seg("ter", ["Bairro", "Centro denso"], 0) +
       "<p>Modelo diagnóstico na linha do QUIC-URB: perfil em lei de potência, zonas de Röckle (1990) atrás de cada prédio, zona frontal de Bagal et al. (2004) e conservação de massa em blocos de cerca de 3 m (Sherman 1978). <b>Não é CFD e não foi comparado com túnel de vento nem medição.</b></p>" +
-      "<p>Hipóteses nossas: altura da zona frontal; sem vórtice de telhado, rua ou esquina; sem relevo e árvores; só prédios até " + Math.round(R * 1.25) + " m. O volume no lote é de ensaio, não o permitido pela lei.</p>" +
+      "<p>Hipóteses nossas: altura da zona frontal; sem vórtice de telhado, rua ou esquina; sem relevo e árvores; só prédios até " + Math.round(R * 1.25) + " m entram na conta (os de mais longe aparecem só como referência). O volume no lote é de ensaio, não o permitido pela lei.</p>" +
       "<p>A porcentagem da fachada são as horas com vento a até 60° de frente, descontado quanto os vizinhos reduzem a velocidade do ar a 4 m dela. O ar que volta na recirculação conta como movimento, então perto de um prédio a porcentagem pode ser otimista.</p>" +
       '<p data-o="confins"></p></details>' +
       '<p class="est-aviso">Ilustração para estudo preliminar: não é CFD e não foi comparada com túnel de vento nem medição.</p>' +
@@ -380,9 +388,9 @@
       "<li><b>Vento</b>: " + d.fonte + ". Estação " + d.estacao + ", " + d.periodo + ", " + d.horas.toLocaleString("pt-BR") + " horas (" + pc(d.cobertura) + " do período), UTC-3.</li>" +
       "<li><b>Prédios</b>: contornos e alturas aproximados do entorno, os mesmos do estudo de sol.</li></ul></div></details>";
     M.innerHTML = '<canvas tabindex="0" aria-label="Modelo 3D do vento entre os prédios. Arraste para girar."></canvas><div class="vt-rot" data-o="rotulos" aria-hidden="true"></div>' +
-      '<p class="vt-selo"><b data-o="leg"></b><span>Simulação simplificada, não é CFD</span><span data-o="prog" role="status"></span></p>' +
-      '<div class="vt-bts"><button type="button" data-norte aria-label="Norte para cima" title="Norte para cima"><svg viewBox="-10 -10 20 20" aria-hidden="true"><g data-o="agulha"><path d="M0 -8L4 1H-4Z" fill="#B0402C"/><path d="M0 8L4 1H-4Z" fill="currentColor" opacity=".45"/></g></svg></button><button type="button" data-zoom="1.3" aria-label="Aproximar">+</button><button type="button" data-zoom="0.77" aria-label="Afastar">−</button></div>' +
-      '<div class="vt-pe"><div class="vt-escala"><span>pouco vento</span><i></i><span>muito</span></div><div class="vt-vistas"><button type="button" data-vista="iso" aria-pressed="true">Perspectiva</button><button type="button" data-vista="topo" aria-pressed="false">De cima</button><button type="button" data-corte aria-pressed="false" title="Mostra a velocidade num corte horizontal na altura da janela">Corte</button></div></div>';
+      '<p class="vt-selo est-selo"><b data-o="leg"></b><span>Simulação simplificada, não é CFD</span><span data-o="prog" role="status"></span></p>' +
+      '<div class="vt-bts sol-mapa-bts est-bts"><button type="button" data-norte aria-label="Norte para cima" title="Norte para cima"><svg viewBox="-10 -10 20 20" aria-hidden="true"><g data-o="agulha"><path d="M0 -8L4 1H-4Z" fill="#B0402C"/><path d="M0 8L4 1H-4Z" fill="currentColor" opacity=".45"/></g></svg></button><button type="button" data-zoom="1.3" aria-label="Aproximar">+</button><button type="button" data-zoom="0.77" aria-label="Afastar">−</button></div>' +
+      '<div class="vt-pe est-pe"><div class="vt-escala"><span>pouco vento</span><i></i><span>muito</span></div><div class="vt-vistas"><button type="button" data-vista="iso" aria-pressed="true">Perspectiva</button><button type="button" data-vista="topo" aria-pressed="false">De cima</button><button type="button" data-corte aria-pressed="false" title="Mostra a velocidade num corte horizontal na altura da janela">Corte</button></div></div>';
     var $ = function (k) { return P.querySelector('[data-o="' + k + '"]') || M.querySelector('[data-o="' + k + '"]'); };
     var svg = P.querySelector(".vt-rosa svg"), tela = M.querySelector("canvas");
     var gl = tela.getContext("webgl2", { antialias: true });
@@ -394,8 +402,8 @@
     function tema() {
       var cs = getComputedStyle(M), v = function (n, alt) { var x = cs.getPropertyValue(n).trim(); return x.charAt(0) === "#" ? hex(x) : hex(alt); };
       var papel = v("--papel", "#F2EDE0"); claro = papel[0] + papel[1] + papel[2] > 1.5;
-      COR = claro ? { fundo: papel, chao: [0.885, 0.855, 0.79], viz: [0.97, 0.955, 0.915], culpa: [0.80, 0.74, 0.65], aresta: [0.55, 0.52, 0.46], lote: [0.89, 0.66, 0.56], terra: hex("#B0402C"), lento: hex("#9AA6AE"), rapido: hex("#1F4E7A"), volta: hex("#B0402C") }
-        : { fundo: papel, chao: [0.115, 0.115, 0.115], viz: [0.36, 0.355, 0.34], culpa: [0.52, 0.47, 0.40], aresta: [0.56, 0.54, 0.50], lote: [0.36, 0.22, 0.18], terra: hex("#E08A70"), lento: hex("#6F7E89"), rapido: hex("#BFE0FF"), volta: hex("#F09A7E") };
+      COR = claro ? { fundo: papel, chao: [0.87, 0.84, 0.78], viz: [0.83, 0.81, 0.77], culpa: [0.80, 0.74, 0.65], aresta: [0.55, 0.52, 0.46], lote: [0.89, 0.66, 0.56], terra: hex("#B0402C"), lento: hex("#9AA6AE"), rapido: hex("#1F4E7A"), volta: hex("#B0402C") }
+        : { fundo: papel, chao: [0.20, 0.20, 0.195], viz: [0.40, 0.39, 0.36], culpa: [0.52, 0.47, 0.40], aresta: [0.56, 0.54, 0.50], lote: [0.36, 0.22, 0.18], terra: hex("#E08A70"), lento: hex("#6F7E89"), rapido: hex("#BFE0FF"), volta: hex("#F09A7E") };
     }
 
     /* ---- volume no lote, fachadas e amostras ---- */
@@ -566,6 +574,7 @@
       triangular(lote).forEach(function (t) { tri(chao, [lote[t[0]][0], lote[t[0]][1], 0], [lote[t[1]][0], lote[t[1]][1], 0], [lote[t[2]][0], lote[t[2]][1], 0], COR.lote); });
       lote.forEach(function (a, i) { var b = lote[(i + 1) % lote.length]; linha(l, [a[0], a[1], 0.15], [b[0], b[1], 0.15], COR.terra); });
       viz.forEach(function (b) { prisma(b.id === culpado ? fantasma : v, l, b.anel, b.h, b.id === culpado ? COR.culpa : COR.viz); });   // o que mais bloqueia fica translúcido
+      alem.forEach(function (b) { prisma(v, l, b.anel, b.h, COR.viz); });
       /* o volume no lote: cada andar de cada fachada com a cor do vento que chega ali */
       var vistas = {};
       fach.forEach(function (f, n) {
@@ -656,6 +665,7 @@
       var az = cam.az * RAD, el = cam.el * RAD, dir = [-Math.sin(az) * Math.cos(el), -Math.cos(az) * Math.cos(el), Math.sin(el)];
       var alvoZ = Math.min(H, 30) * 0.3;
       var m = paralela([cx, cy, alvoZ], dir, mL, mA, R * 12);
+      if (CAM) m[12] += 2 * CAM.desloc(M) / Math.max(1, W);   // ao lado, o lote no meio da parte que a ficha não cobre
       gl.viewport(0, 0, tela.width, tela.height); gl.clearColor(COR.fundo[0], COR.fundo[1], COR.fundo[2], 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND);
       gl.useProgram(S.m.p); gl.uniformMatrix4fv(S.m.u.cam, false, m); gl.uniform1f(S.m.u.alfa, 1);
@@ -724,7 +734,7 @@
       else if (b.hasAttribute("data-corte")) { e.corte = b.getAttribute("aria-pressed") !== "true"; pedirQuadro(); }
       else if (b.hasAttribute("data-vista")) {
         var topo = b.getAttribute("data-vista") === "topo"; e.corte = null;
-        olhar(topo ? 0 : deFrenteAoVento(), topo ? 89.9 : 47, topo ? 1 : 1.12);
+        olhar(topo ? 0 : deFrenteAoVento(), topo ? 89.9 : (CAM ? CAM.el : 47), CAM ? zoom0 : topo ? 1 : 1.12);
         [].forEach.call(M.querySelectorAll("[data-vista]"), function (x) { x.setAttribute("aria-pressed", x === b); });
       }
     }

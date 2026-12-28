@@ -334,23 +334,47 @@
     return '<details class="viab-andar viab-conta"><summary>Como a conta foi feita</summary><ol>' + li.map(function (t) { return "<li>" + t + "</li>"; }).join("") + "</ol></details>";
   }
 
-  /* monta a seção uma vez; ao mudar o pé-direito só a resposta e o porquê se refazem: o controle fica (quem arrasta não perde o
-     controle no meio do gesto) e o que estava aberto continua aberto */
+  /* monta a seção uma vez; ao mudar um controle só a resposta, o resultado e o porquê se refazem: os controles ficam (quem
+     arrasta não perde o controle no meio do gesto) e o que estava aberto continua aberto */
+  V.cfg = { outorga: "max", n: null, uso: "res", tam: 60 };
   function pintar(caixa, D, estudo, pe) {
-    caixa.innerHTML = html(D, estudo, pe);
+    caixa.innerHTML = html(D, estudo, pe, V.cfg);
+    caixa._viab = { D: D, estudo: estudo };
     var faixa = caixa.querySelector("#viab-pe");
-    if (!faixa) return;
-    var out = caixa.querySelector(".viab-pd output");
-    faixa.addEventListener("input", function () {
-      var v = Math.round(+faixa.value * 10) / 10;
-      out.textContent = d1(v) + " m";
-      faixa.setAttribute("aria-valuetext", d1(v) + " m");
-      clearTimeout(faixa._t);
-      faixa._t = setTimeout(function () { V.pe = v; repintar(caixa, D, estudo, v); }, 90);
+    if (faixa) {
+      var out = caixa.querySelector(".viab-pd output");
+      faixa.addEventListener("input", function () {
+        var v = Math.round(+faixa.value * 10) / 10;
+        out.textContent = d1(v) + " m";
+        faixa.setAttribute("aria-valuetext", d1(v) + " m");
+        clearTimeout(faixa._t);
+        faixa._t = setTimeout(function () { V.pe = v; repintar(caixa, D, estudo, v); }, 90);
+      });
+    }
+    if (caixa._ligado) { if (V.mapa) V.mapa.dados(D, partes(D, estudo, pe, V.cfg).est, pe); return; }
+    caixa._ligado = true;
+    caixa.addEventListener("input", function (ev) {
+      if (ev.target.id !== "viab-n") return;
+      var n = +ev.target.value;
+      V.cfg.n = n; ev.target.setAttribute("aria-valuetext", and(n));
+      var o = caixa.querySelector(".viab-n output"); if (o) o.textContent = and(n);
+      repintar(caixa, D, estudo, V.pe);
     });
+    caixa.addEventListener("click", function (ev) {
+      var b = ev.target.closest("[data-viab-outorga], [data-viab-uso], [data-viab-tam]");
+      if (!b) return;
+      if (b.hasAttribute("data-viab-outorga")) { V.cfg.outorga = b.getAttribute("data-viab-outorga"); V.cfg.n = null; }
+      else if (b.hasAttribute("data-viab-uso")) V.cfg.uso = b.getAttribute("data-viab-uso");
+      else V.cfg.tam = +b.getAttribute("data-viab-tam");
+      [].forEach.call(b.parentNode.children, function (x) { x.setAttribute("aria-pressed", x === b ? "true" : "false"); });
+      var t = caixa.querySelector(".viab-tam"); if (t) t.hidden = V.cfg.uso === "com";
+      repintar(caixa, D, estudo, V.pe);
+      try { if (window.gtag) window.gtag("event", "viabilidade_controle", { qual: b.hasAttribute("data-viab-outorga") ? "outorga" : b.hasAttribute("data-viab-uso") ? "uso" : "tamanho" }); } catch (e) {}
+    });
+    if (V.mapa) V.mapa.dados(D, partes(D, estudo, pe, V.cfg).est, pe);
   }
   function repintar(caixa, D, estudo, pe) {
-    var p = partes(D, estudo, pe);
+    var p = partes(D, estudo, pe, V.cfg);
     var topo = caixa.querySelector(".viab-topo"), resto = caixa.querySelector(".viab-resto");
     if (!topo || !resto) return pintar(caixa, D, estudo, pe);
     var abertos = [].map.call(resto.querySelectorAll("details"), function (d) { return d.open; });
@@ -358,14 +382,106 @@
     var fala = caixa.querySelector(".viab-anuncio");   // só o resumo é lido em voz alta, não o topo inteiro
     if (fala) fala.textContent = p.anuncio;
     [].forEach.call(resto.querySelectorAll("details"), function (d, i) { if (abertos[i]) d.open = true; });
+    /* Monte o seu prédio: o resultado, os números dos botões de outorga e o fim da régua de andares (muda com o pé-direito) */
+    var e = p.est, m = e.monte, res = caixa.querySelector(".viab-res");
+    if (res) res.innerHTML = resultado(D, e, pe, V.cfg);
+    var bo = caixa.querySelectorAll("[data-viab-outorga] small");
+    if (bo.length === 2) { bo[0].textContent = e.basArea != null ? n0(e.basArea) + " m²" : ""; bo[1].textContent = e.maxArea != null ? n0(e.maxArea) + " m²" : ""; }
+    var rn = caixa.querySelector("#viab-n");
+    if (rn && m) { rn.max = m.nMax; if (+rn.value !== m.N) rn.value = m.N; rn.setAttribute("aria-valuetext", and(m.N)); var o = caixa.querySelector(".viab-n output"); if (o) o.textContent = and(m.N); }
+    if (V.mapa) V.mapa.dados(D, e, pe);
   }
-  function html(D, estudo, pe) {
-    var p = partes(D, estudo, pe);
+  function html(D, estudo, pe, cfg) {
+    var p = partes(D, estudo, pe, cfg);
     return '<section class="fsec viab-sec"><header class="fsec-cab"><h3>Viabilidade</h3><span class="fonte mono">Anexo XII · conta do Gabarito</span></header>' +
       '<div class="viab-topo">' + p.topo + "</div>" + '<p class="viab-anuncio so-leitor" aria-live="polite" aria-atomic="true"></p>' +
-      atencao(D, tetoDoLote(estudo.tetos, D)) + p.pd + '<div class="viab-resto">' + p.resto + "</div></section>";
+      atencao(D, tetoDoLote(estudo.tetos, D)) + controles(D, p.est, pe, cfg || {}, p.pd) + '<div class="viab-resto">' + p.resto + "</div></section>";
   }
-  function partes(D, estudo, pe) {
+
+  /* ---------- 28/12: para quem não é da área ----------
+     "Em palavras simples" logo abaixo do número; "Monte o seu prédio" responde às perguntas de quem tem o lote (quantos andares,
+     com ou sem outorga, para quê, quantos apartamentos); "O que quer dizer cada termo" com os números deste lote. A conta é a
+     mesma de cima (resumir): aqui só se escolhe quantos andares usar e como a área se divide entre eles. */
+  function vezes(v) { return ca(v) + (v >= 2 ? " vezes" : " vez"); }
+  function simples(D, r, princ, teto, pe) {
+    var t;
+    if (princ.limitante === "CA" && princ.andares) t = "Somando todos os andares, a construção pode ter até " + vezes(princ.ca) + " a área do terreno" +
+      (D.area_lote != null ? " (" + n0(D.area_lote) + " m² × " + ca(princ.ca) + ")" : "") + ". É isso que segura aqui: pela altura e pelas distâncias das divisas, caberia mais.";
+    else if (r.fim === "teto" && teto && !teto.regime && r.n_volume) t = "O prédio pode subir até " + g(teto.m) + " m de altura; com andares de " + d1(pe) + " m, são " + and(r.n_volume) + ". É a altura que segura aqui.";
+    else if (r.fim === "afastamentos" && r.n_volume) t = "A lei manda deixar distância das divisas, e essa distância aumenta com a altura do prédio. Acima de " + and(r.n_volume) + " não sobra área para mais um.";
+    return t ? '<p class="viab-simples"><span>Em palavras simples</span>' + t + "</p>" : "";
+  }
+  /* a área de N andares dividida o mais por igual possível, sem passar do máximo de cada andar (o de cima pode ser menor) */
+  function encher(caps, total) {
+    var n = caps.length, ord = caps.map(function (c, i) { return [c, i]; }).sort(function (a, b) { return a[0] - b[0]; }), out = caps.map(function () { return 0; }), resto = total;
+    for (var j = 0; j < n; j++) {
+      var nivel = resto / (n - j), c = ord[j][0];
+      if (c <= nivel) { out[ord[j][1]] = c; resto -= c; }
+      else { for (var k = j; k < n; k++) out[ord[k][1]] = nivel; break; }
+    }
+    return out;
+  }
+  /* o que a pessoa escolheu em "Monte o seu prédio": andares, área de cada um e o total */
+  function monte(D, e, pe, cfg) {
+    var r = e.r, p = e.princ;
+    if (!r || !p || e.hiper || !r.n_volume) return null;
+    var nMax = e.hz ? 1 : r.n_volume, padrao = Math.max(1, Math.min(nMax, p.andares || nMax));
+    var N = Math.max(1, Math.min(nMax, cfg.n || padrao));
+    var caps = r.andares.slice(0, N).map(function (a) { return a.area; }), soma = 0;
+    caps.forEach(function (c) { soma += c; });
+    var pot = p.potencial != null ? p.potencial : null, total = pot != null ? Math.min(soma, pot) : soma;
+    return { N: N, nMax: nMax, padrao: padrao, soma: r1(soma), pot: pot, total: r1(total), por: encher(caps, total) };
+  }
+  function resultado(D, e, pe, cfg) {
+    var m = e.monte, r = e.r;
+    if (!m) return "";
+    var h = '<p class="viab-res-tit"><b>' + and(m.N) + "</b> · " + g(m.N * pe) + " m de altura · <b>" + n0(m.total) + " m²</b></p>";
+    if (m.pot != null && m.soma > m.pot + 0.5) h += "<p>Com " + and(m.N) + " caberiam " + n0(m.soma) + " m² pelos afastamentos, mas o coeficiente deixa " + n0(m.pot) + " m² no total: os andares ficam menores que o máximo.</p>";
+    else if (m.pot != null && m.soma < m.pot - 0.5) h += "<p>Ainda sobram " + n0(m.pot - m.soma) + " m² do coeficiente" + (m.N < m.nMax ? ": dá para subir mais." : ". Mais um andar não cabe: " + depoisDoVolume(r, e.teto, D) + ".") + "</p>";
+    else if (m.pot != null) h += "<p>Usa todo o coeficiente.</p>";
+    var a0 = m.por[0], aN = m.por[m.N - 1];
+    h += "<p>" + (m.N === 1 ? "Um andar só, de " + n0(a0) + " m²" : Math.abs(a0 - aN) < 1 ? "Cada andar com cerca de " + n0(a0) + " m²" : "Do térreo, com " + n0(a0) + " m², ao " + m.N + "º andar, com " + n0(aN) + " m²") +
+      (D.area_lote ? "; o térreo cobre " + Math.round(100 * a0 / D.area_lote) + "% do terreno" : "") + ".</p>";
+    if (e.hz) h += "<p>Mais de um pavimento: " + NV + " (só edificação horizontal nesta ADE).</p>";
+    if (cfg.uso === "com") h += "<p>Para comércio, serviço ou escritório, a quota de terreno (que limita as moradias) não vale. Se o uso é permitido nesta rua: " + NV + ".</p>";
+    else {
+      var tam = cfg.tam || 60, porArea = Math.floor(m.total / tam), q = D.unidades;
+      if (q === 0) h += "<p>O terreno é menor que a quota de " + g(D.quota) + " m² por moradia: menos de uma unidade.</p>";
+      else if (q != null && porArea > q) h += "<p>Pela área, caberiam " + porArea + " apartamentos de " + tam + " m², mas a quota de terreno deixa <b>" + (q === 1 ? "uma unidade" : q + " unidades") + "</b> neste lote.</p>";
+      else h += "<p>Cabem cerca de <b>" + porArea + (porArea === 1 ? " apartamento" : " apartamentos") + "</b> de " + tam + " m²" + (q == null && !D.quota_sem_limite ? " (a quota deste lote: " + NV + ")" : "") + ". Corredor, escada e garagem vêm por cima, até um limite.</p>";
+    }
+    return h;
+  }
+  function seg(attr, itens, sel, rot) {
+    return '<div class="est-seg" role="group" aria-label="' + rot + '">' + itens.map(function (x) {
+      return '<button type="button" ' + attr + '="' + x[0] + '" aria-pressed="' + (x[0] === sel) + '">' + x[1] + "</button>";
+    }).join("") + "</div>";
+  }
+  function controles(D, e, pe, cfg, pd) {
+    var m = e.monte, h = '<div class="viab-monte"><p class="viab-fora-tit">Monte o seu prédio</p>';
+    if (e.escolha) h += '<p class="viab-q">Comprar potencial da Prefeitura?</p>' + seg("data-viab-outorga", [["bas", "Não <small>" + (e.basArea != null ? n0(e.basArea) + " m²" : "") + "</small>"], ["max", "Sim, com outorga <small>" + (e.maxArea != null ? n0(e.maxArea) + " m²" : "") + "</small>"]], e.querBas ? "bas" : "max", "Potencial adicional") +
+      '<small class="viab-ajuda">A outorga onerosa é pagar à Prefeitura para construir acima do básico, até o ' + esc(D.ca_teto_nome) + ".</small>";
+    if (m && m.nMax > 1) h += '<label class="est-faixa viab-n"><span>Quantos andares <output>' + and(m.N) + '</output></span><input type="range" id="viab-n" min="1" max="' + m.nMax + '" step="1" value="' + m.N + '" aria-valuetext="' + and(m.N) + '"></label>';
+    if (m) h += '<p class="viab-q">Para quê?</p>' + seg("data-viab-uso", [["res", "Moradia"], ["com", "Comércio ou escritório"]], cfg.uso === "com" ? "com" : "res", "Uso") +
+      '<div class="viab-tam"' + (cfg.uso === "com" ? " hidden" : "") + '><p class="viab-q">Tamanho de cada apartamento</p>' + seg("data-viab-tam", [[40, "40 m²"], [60, "60 m²"], [90, "90 m²"], [150, "150 m²"]], cfg.tam || 60, "Tamanho do apartamento") + "</div>";
+    if (m) h += '<div class="viab-res" aria-live="polite">' + resultado(D, e, pe, cfg) + "</div>";
+    return h + pd + "</div>";
+  }
+  function glossario(D, e, pe) {
+    var vol = D.volume || {}, l = [];
+    if (D.ca_bas != null) l.push("<b>Coeficiente de aproveitamento (CA)</b>: quantas vezes a área do terreno dá para construir, somando todos os andares. Aqui o básico é " + ca(D.ca_bas) + (D.area_lote != null ? ": " + n0(D.area_lote) + " m² de terreno, até " + n0(D.area_lote * D.ca_bas) + " m² construídos" : "") + ".");
+    if (D.ca_teto != null) l.push("<b>Potencial adicional e outorga onerosa</b>: construir acima do básico, até o " + esc(D.ca_teto_nome) + " (" + ca(D.ca_teto) + "), pagando à Prefeitura (outorga onerosa) ou usando um direito de construir comprado de outro imóvel (TDC).");
+    var af = (vol.frentes || []).map(function (f) { return f.af; }).filter(function (x) { return x != null; });
+    l.push("<b>Afastamentos</b>: a distância obrigatória entre o prédio e as divisas do terreno. Na frente" + (af.length ? ", aqui, " + g(Math.max.apply(null, af)) + " m" : "") + "; nas laterais e nos fundos, uma distância que cresce com a altura.");
+    if (D.to_pct != null) l.push("<b>Taxa de ocupação (TO)</b>: a parte do terreno que o prédio pode cobrir, vista de cima. Aqui, " + g(D.to_pct) + "%.");
+    if (D.tp_pct != null) l.push("<b>Taxa de permeabilidade (TP)</b>: a parte do terreno que fica sem construção nem piso, para a chuva infiltrar. Aqui, " + g(D.tp_pct) + "%.");
+    if (D.quota) l.push("<b>Quota de terreno</b>: quanto de terreno cada moradia precisa. A área do terreno ÷ " + g(D.quota) + " m² dá o máximo de unidades.");
+    l.push("<b>Pé-direito, de piso a piso</b>: a altura de cada andar. Não é regra da lei, é escolha do projeto (aqui, " + d1(pe) + " m).");
+    l.push("<b>Área líquida</b>: a área que conta no coeficiente. Uso comum e garagem, até um limite, ficam fora e vêm por cima.");
+    return '<details class="viab-andar viab-termos"><summary>O que quer dizer cada termo</summary><ul>' + l.map(function (x) { return "<li>" + x + "</li>"; }).join("") + "</ul></details>";
+  }
+  function partes(D, estudo, pe, cfg) {
+    cfg = cfg || {};
     var T = tetoDoLote(estudo.tetos, D), vol = D.volume, area = D.area_lote, aMax = D.pvp && D.pvp.area_max ? +D.pvp.area_max : null;
     var rg = vol ? resumirRegimes(vol, pe, T.teto, area, D.ca_bas, D.ca_teto, aMax) : null;
     var r = rg ? rg.r : null, teto = rg ? rg.teto : T.teto, alt = vol && vol.alternativa, hz = !!(D.horizontal && r);
@@ -374,7 +490,10 @@
     /* só edificação horizontal: compara um pavimento com um pavimento, não a soma dos andares */
     function umPav(x) { return Math.min(r.terreo_area, x.potencial); }
     var semGanho = !!(r && r.maximo && r.basico && (hz ? umPav(r.maximo) <= umPav(r.basico) + 0.5 : r.maximo.area <= r.basico.area + 0.5));
-    var princ = r ? (semGanho ? r.basico : (r.maximo || r.basico)) : null, mostraMax = temMax && !semGanho;
+    /* "Sem outorga" (Monte o seu prédio): a resposta em destaque passa a ser a do CA básico, e a com potencial adicional vai embaixo */
+    var escolhaOutorga = temMax && !semGanho && (r ? !!(r.maximo && r.basico) : D.ca_bas != null && area != null);
+    var querBas = escolhaOutorga && cfg.outorga === "bas";
+    var princ = r ? (semGanho || querBas ? r.basico : (r.maximo || r.basico)) : null, mostraMax = temMax && !semGanho && !querBas;
     var potMax = area != null && temMax ? Math.min(r2(area * D.ca_teto), aMax == null ? Infinity : aMax) : null;
     var potBas = area != null && D.ca_bas != null ? Math.min(r2(area * D.ca_bas), aMax == null ? Infinity : aMax) : null;
     var anuncio, destaque = null;   // destaque: o número em m² da resposta (null = Não verificado)
@@ -397,6 +516,7 @@
       destaque = princ.area;
       h += '<p class="viab-grande"><b>' + n0(princ.area) + "</b> <i>m²</i></p>";
       h += '<p class="viab-andares">' + (princ.andares ? "em <b>" + and(princ.andares) + "</b>" + (princ.andares > 1 ? ", contando o térreo" : ", só o térreo") + " · " + g(princ.andares * pe) + " m de altura" : "nenhum andar cabe") + "</p>";
+      h += simples(D, r, princ, teto, pe);
       anuncio = n0(princ.area) + " m² em " + (princ.andares ? and(princ.andares) : "nenhum andar");
     } else if (hz && princ) {
       /* só edificação horizontal (t.12): a lei não diz quantos andares; o destaque é UM pavimento, nunca a soma de vários */
@@ -418,6 +538,9 @@
     else if (mostraMax && r && r.basico) h += '<p class="viab-sem">Sem potencial adicional (CA básico ' + ca(D.ca_bas) + "): <b>" +
       (hz ? n0(umPav(r.basico)) + " m²</b> em um pavimento" : n0(r.basico.area) + " m²</b> em <b>" + and(r.basico.andares) + "</b>") + ".</p>";
     else if (mostraMax && !r && potBas != null && !D.horizontal) h += '<p class="viab-sem">Sem potencial adicional (CA básico ' + ca(D.ca_bas) + "): <b>" + n0(potBas) + " m²</b>.</p>";
+    else if (querBas && r && r.maximo) h += '<p class="viab-sem">Com potencial adicional (' + esc(D.ca_teto_nome) + " " + ca(D.ca_teto) + ", pagando outorga onerosa): <b>" +
+      (hz ? n0(umPav(r.maximo)) + " m²</b> em um pavimento" : n0(r.maximo.area) + " m²</b> em <b>" + and(r.maximo.andares) + "</b>") + ".</p>";
+    else if (querBas && !r && potMax != null && !D.horizontal) h += '<p class="viab-sem">Com potencial adicional (' + esc(D.ca_teto_nome) + " " + ca(D.ca_teto) + ", pagando outorga onerosa): <b>" + n0(potMax) + " m²</b>.</p>";
     if (r && princ) {
       var lim, seguro = "", limAfast = r.fim === "afastamentos" || r.andares.some(function (a) { return a.limitante === "afastamentos"; });
       /* "suposição do lado seguro… pode caber mais" só quando é verdade: o servidor diz se há suposição, e ela só pesa se os
@@ -460,7 +583,7 @@
     h += "</div>";
     var topo = h;
     /* 2. o pé-direito suposto */
-    var pd = '<div class="viab-pd est-faixa"><label for="viab-pe"><span>Pé-direito suposto, de piso a piso</span><output>' + d1(pe) + ' m</output></label>' +
+    var pd = '<div class="viab-pd est-faixa"><label for="viab-pe"><span>Altura de cada andar (pé-direito, de piso a piso)</span><output>' + d1(pe) + ' m</output></label>' +
       '<input type="range" id="viab-pe" min="2.5" max="6" step="0.1" value="' + pe + '" aria-valuetext="' + d1(pe) + ' m"' + (vol ? "" : " disabled") + '>' +
       '<small>Não é regra da lei: ajuste ao seu projeto. É o mesmo em todos os andares; a altura de cada laje muda os afastamentos.</small></div>';
     /* 3. o desenho */
@@ -522,9 +645,13 @@
     h += naoEntra(D, r || { pe_direito: pe });
     h += '<p class="viab-aviso">Estimativa preliminar para estudo de massa. Não substitui responsável técnico nem a consulta oficial à Prefeitura (Informação Básica). O Plano Diretor está em revisão.</p>';
     h += fontes(D, r || { pe_direito: pe }, teto);
-    return { topo: topo, pd: pd, resto: h, anuncio: anuncio || "" };
+    var est = { r: r, rg: rg, princ: princ, hz: hz, hiper: hiperNV, teto: teto, escolha: escolhaOutorga, querBas: querBas,
+      basArea: r && r.basico ? (hz ? umPav(r.basico) : r.basico.area) : potBas, maxArea: r && r.maximo ? (hz ? umPav(r.maximo) : r.maximo.area) : potMax };
+    est.monte = monte(D, est, pe, cfg);
+    return { topo: topo, pd: pd, resto: glossario(D, est, pe) + h, anuncio: anuncio || "", est: est };
   }
   V.html = html;   // para conferir o texto sem navegador (tests/test_viabilidade.py)
+  V.encher = encher;
   if (typeof document === "undefined") return;   // no Node (testes) só a conta e o texto
   /* um pedido por ficha: quem toca a aba já adianta (v2.js); falhou, o próximo tenta de novo */
   var pedido = null;
@@ -542,6 +669,153 @@
       .catch(function (e) { pedido = null; throw e; });
     return pedido;
   };
+  /* ---------- o volume no mapa (28/12) ----------
+     A Viabilidade usa o próprio mapa da ficha (com os prédios em 3D do mapa-3d.js), com a mesma câmera do Sol e do Vento
+     (v2.js, GabaritoEstudoCamera). Cada andar é uma extrusão com a forma que o servidor devolve (envelope dos afastamentos,
+     encolhido por igual quando a TO ou a TP limitam a área; engine/viabilidade.py, _forma_com_area). Os andares que a pessoa
+     escolheu em "Monte o seu prédio" vêm cheios, com a área dividida entre eles (encher); os que ainda caberiam pelos
+     afastamentos e pela altura, transparentes. É ilustração: a lei diz quanto ocupa, não onde. Sem mapa, nada disso aparece. */
+  V.mapa = (function () {
+    var D = null, E = null, PE = 3, mapaEl = null, sobre = null, camFeita = false, poseMinha = false, abaAntes = null, vistaTopo = false;
+    var CIRC = 40075016.686;
+    function gl() { return window.GabaritoMapa || (window.GabaritoCena && window.GabaritoCena.map) || null; }
+    function noite() { return document.documentElement.getAttribute("data-tema") === "escuro"; }
+    function aba() { var f = document.querySelector(".ficha"); return f ? f.getAttribute("data-aba") || "lei" : "lei"; }
+    function ativo() { return aba() === "estudar" && mapaEl && mapaEl.classList.contains("com-viab") && !mapaEl.classList.contains("mapa-falhou"); }
+    function largo() { return window.matchMedia("(min-width: 900px)").matches; }
+    function cam() { return window.GabaritoEstudoCamera || { el: 42, az: 35, meia: function () { return 90; }, desloc: function () { return 0; } }; }
+    function padding() {
+      if (!document.documentElement.classList.contains("lado") || !mapaEl) return { top: 0, bottom: 0, left: 0, right: 0 };
+      var f = document.querySelector(".ficha"), r = mapaEl.getBoundingClientRect();
+      return { top: 32, bottom: 32, left: Math.max(24, Math.round(f.getBoundingClientRect().right - r.left) + 28), right: 32 };
+    }
+    /* a câmera dos três estudos: o lote do mesmo tamanho na tela (metros por pixel pela meia altura da vista) */
+    function alvo(W, H) {
+      var v = D && D.volume && D.volume.mapa;
+      if (!v || !W || !H) return null;
+      var C = cam(), mpp = C.meia(v.raio_m) / (Math.min(W, H) / 2), lat = v.centro[1];
+      var z = Math.log2(CIRC * Math.cos(lat * Math.PI / 180) / (512 * mpp));
+      return { center: v.centro, zoom: Math.max(14, Math.min(19.5, z)), pitch: vistaTopo ? 0 : 90 - C.el, bearing: C.az };
+    }
+    /* v2.js, na ida da "A lei" para Estudos (computador): a câmera já voa para cá junto com a caixa do mapa */
+    V.camAlvo = function (W, H) { var a = alvo(W, H); if (a) { camFeita = true; } return a; };
+    function guardarPose(m) {
+      if (window.gabPoseLei) return;
+      var c = m.getCenter(), p = m.getPadding();
+      window.gabPoseLei = { center: [c.lng, c.lat], zoom: m.getZoom(), pitch: m.getPitch(), bearing: m.getBearing(), padding: { top: p.top, bottom: p.bottom, left: p.left, right: p.right }, minZoom: m.getMinZoom() };
+      poseMinha = true;   // no celular ninguém guardou a pose da lei: quem volta (palco, Mercado) usa esta
+    }
+    function enquadrar(ms) {
+      var m = gl(); if (!m || !mapaEl) return;
+      var a = alvo(mapaEl.clientWidth, mapaEl.clientHeight); if (!a) return;
+      guardarPose(m);
+      a.padding = padding(); a.duration = ms == null ? 900 : ms; a.essential = true;
+      m.easeTo(a);
+    }
+    function forma(lista, lateral) {
+      for (var i = 0; i < (lista || []).length; i++) if (Math.abs(lista[i][0] - lateral) < 1e-6) return lista[i][1];
+      return null;
+    }
+    function encolher(aneis, f) {   // por igual em volta do centro: a área vezes f
+      if (f >= 0.999) return aneis;
+      var k = Math.sqrt(Math.max(0, f));
+      return aneis.map(function (a) {
+        var cx = 0, cy = 0; a.forEach(function (p) { cx += p[0] / a.length; cy += p[1] / a.length; });
+        return a.map(function (p) { return [cx + (p[0] - cx) * k, cy + (p[1] - cy) * k]; });
+      });
+    }
+    function geojson() {
+      var fs = [], r = E && E.r, m = E && E.monte;
+      if (!r || !m || !D.volume) return { type: "FeatureCollection", features: [] };
+      var lista = E.rg && E.rg.regime === "alternativa" && D.volume.alternativa ? D.volume.alternativa.formas : D.volume.formas;
+      r.andares.forEach(function (a, k) {
+        if (E.hz && k > 0) return;
+        var an = forma(lista, a.lateral); if (!an) return;
+        var usa = k < m.N, area = usa ? m.por[k] : a.area;
+        if (usa && area < 0.5) return;
+        var aneis = encolher(an, area / a.area);
+        fs.push({ type: "Feature", properties: { usa: usa, base: k * PE + (k ? 0.12 : 0), topo: (k + 1) * PE - 0.12 },
+          geometry: { type: "Polygon", coordinates: aneis.map(function (x) { return x.concat([x[0]]); }).slice(0, 1) } });
+        aneis.slice(1).forEach(function (x) { fs.push({ type: "Feature", properties: { usa: usa, base: k * PE + (k ? 0.12 : 0), topo: (k + 1) * PE - 0.12 }, geometry: { type: "Polygon", coordinates: [x.concat([x[0]])] } }); });
+      });
+      return { type: "FeatureCollection", features: fs };
+    }
+    function cores() { return noite() ? { usa: "#E0684E", livre: "#E6E2D8" } : { usa: "#B0402C", livre: "#14202C" }; }
+    function camadas(m) {
+      if (m.getSource("viab-vol")) return;
+      m.addSource("viab-vol", { type: "geojson", data: geojson() });
+      var antes = ((m.getStyle() || {}).layers || []).filter(function (l) { return l.type === "symbol"; })[0];
+      var c = cores();
+      m.addLayer({ id: "viab-vol-livre", type: "fill-extrusion", source: "viab-vol", filter: ["!=", ["get", "usa"], true],
+        layout: { visibility: "none" }, paint: { "fill-extrusion-color": c.livre, "fill-extrusion-opacity": 0.14, "fill-extrusion-base": ["get", "base"], "fill-extrusion-height": ["get", "topo"] } }, antes && antes.id);
+      m.addLayer({ id: "viab-vol", type: "fill-extrusion", source: "viab-vol", filter: ["==", ["get", "usa"], true],
+        layout: { visibility: "none" }, paint: { "fill-extrusion-color": c.usa, "fill-extrusion-opacity": 0.9, "fill-extrusion-vertical-gradient": true, "fill-extrusion-base": ["get", "base"], "fill-extrusion-height": ["get", "topo"] } }, antes && antes.id);
+    }
+    function sobreMapa() {
+      if (sobre || !mapaEl) return;
+      sobre = document.createElement("div"); sobre.className = "viab-sobre"; sobre.setAttribute("aria-hidden", "false");
+      sobre.innerHTML = '<p class="est-selo viab-selo"><b data-v="tit"></b><span data-v="sub"></span></p>' +
+        '<div class="sol-mapa-bts est-bts"><button type="button" data-m="norte" aria-label="Norte para cima" title="Norte para cima"><svg viewBox="-10 -10 20 20" aria-hidden="true"><g data-v="agulha"><path d="M0 -8L4 1H-4Z" fill="#B0402C"/><path d="M0 8L4 1H-4Z" fill="currentColor" opacity=".5"/></g></svg></button><button type="button" data-m="mais" aria-label="Aproximar">+</button><button type="button" data-m="menos" aria-label="Afastar">−</button></div>' +
+        '<div class="est-pe viab-pe-mapa"><div class="est-vistas"><button type="button" data-m="iso" aria-pressed="true">Perspectiva</button><button type="button" data-m="topo" aria-pressed="false">De cima</button></div>' +
+        '<div class="est-leg"><span><i class="viab-l-usa"></i>o seu prédio</span><span><i class="viab-l-livre"></i>ainda caberia</span></div></div>';
+      sobre.addEventListener("click", function (ev) {
+        var b = ev.target.closest("[data-m]"), m = gl(); if (!b || !m) return;
+        var q = b.getAttribute("data-m");
+        if (q === "norte") m.easeTo({ bearing: 0, duration: 500 });
+        else if (q === "mais" || q === "menos") m.easeTo({ zoom: m.getZoom() + (q === "mais" ? 0.38 : -0.38), duration: 300 });
+        else { vistaTopo = q === "topo"; m.easeTo({ pitch: vistaTopo ? 0 : 90 - cam().el, bearing: vistaTopo ? 0 : cam().az, duration: 600 });   // como no Sol: de cima com o norte para cima
+          [].forEach.call(sobre.querySelectorAll(".est-vistas button"), function (x) { x.setAttribute("aria-pressed", x === b ? "true" : "false"); }); }
+      });
+      mapaEl.appendChild(sobre);
+      var m = gl(); if (m) m.on("rotate", function () { var ag = sobre.querySelector('[data-v="agulha"]'); if (ag) ag.setAttribute("transform", "rotate(" + (-m.getBearing()).toFixed(1) + ")"); });
+    }
+    function selo() {
+      if (!sobre) return;
+      var r = E && E.r, m = E && E.monte, t = sobre.querySelector('[data-v="tit"]'), s_ = sobre.querySelector('[data-v="sub"]');
+      if (!m) { t.textContent = "Volume: Não verificado"; s_.textContent = "a conta não chegou a um andar neste lote"; return; }
+      t.textContent = and(m.N) + " · " + g(m.N * PE) + " m · " + n0(m.total) + " m²";
+      s_.textContent = (r.n_volume > m.N ? "transparente: até " + and(r.n_volume) + " pelos afastamentos e pela altura" : "o máximo que cabe pelos afastamentos e pela altura") + ". Forma ilustrativa.";
+    }
+    function mostrar(on, comVolume) {
+      var m = gl(); if (!m || !m.getLayer("viab-vol")) return;
+      ["viab-vol", "viab-vol-livre"].forEach(function (id) { m.setLayoutProperty(id, "visibility", on ? "visible" : "none"); });
+      /* o prédio que existe no lote sai de cena enquanto o volume da lei está nele (volta ao sair) */
+      if (m.getLayer("predios-sel")) m.setLayoutProperty("predios-sel", "visibility", on && comVolume ? "none" : "visible");
+    }
+    function atualizar() {
+      var m = gl(); if (!m || !D) return;
+      var a = aba();
+      if (abaAntes === "estudar" && a !== "estudar") {
+        /* saiu de Estudos: no celular, a volta para "A lei" é daqui (no computador, o voo do v2.js); para as outras abas, o palco e o
+           Mercado usam a pose guardada */
+        if (camFeita && a === "lei" && !largo() && window.gabPoseLei) { var q = window.gabPoseLei; m.easeTo({ center: q.center, zoom: q.zoom, pitch: q.pitch, bearing: q.bearing || 0, padding: q.padding, duration: 700, essential: true }); }
+        camFeita = false; vistaTopo = false;
+      }
+      if (a === "lei" && poseMinha) { poseMinha = false; setTimeout(function () { if (aba() === "lei" && !poseMinha) window.gabPoseLei = null; }, 800); }
+      abaAntes = a;
+      if (!m.isStyleLoaded || !m.getStyle()) return;
+      try { camadas(m); } catch (e) { return; }
+      var on = ativo(), g = on ? geojson() : null;
+      if (on) { m.getSource("viab-vol").setData(g); sobreMapa(); selo(); }
+      mostrar(on, !!(g && g.features.length));
+      if (on && !camFeita && !window.gabTrocando && !mapaEl.classList.contains("voando")) { camFeita = true; enquadrar(); }
+    }
+    function pintarCores() { var m = gl(); if (!m || !m.getLayer("viab-vol")) return; var c = cores(); m.setPaintProperty("viab-vol", "fill-extrusion-color", c.usa); m.setPaintProperty("viab-vol-livre", "fill-extrusion-color", c.livre); }
+    var ligado = false;
+    function ligar() {
+      if (ligado) return; ligado = true;
+      mapaEl = document.getElementById("mapa-lote");
+      var f = document.querySelector(".ficha");
+      document.addEventListener("gab:estudo", function () { setTimeout(atualizar, 0); });
+      if (f) new MutationObserver(function () { setTimeout(atualizar, 0); }).observe(f, { attributes: true, attributeFilter: ["data-aba"] });
+      new MutationObserver(pintarCores).observe(document.documentElement, { attributes: true, attributeFilter: ["data-tema"] });
+      /* o voo entre as vistas termina com um resize: só então a câmera do estudo (se ela ainda não veio junto) */
+      window.addEventListener("resize", function () { clearTimeout(ligar.t); ligar.t = setTimeout(atualizar, 120); });
+      var m = gl(); if (m && !m.isStyleLoaded()) m.once("idle", atualizar);
+    }
+    return { dados: function (d, e, pe) { D = d; E = e; PE = pe; ligar(); atualizar(); } };
+  })();
+
   V.montar = function (host, o) {
     var caixa = document.createElement("div");
     caixa.className = "viab-painel";

@@ -133,9 +133,45 @@ def _envelope(poly_desenho, testadas, af_por_rua, af_exc, lateral, fundos_m=None
     return _offset_por_aresta(poly_desenho, dist)
 
 
+def _forma_com_area(envelope, area):
+    """A forma de um andar para o desenho do volume no mapa (aba Estudos). Quando a TO ou a TP limitam, a área do andar é
+    menor que a do envelope: a lei diz quanto ocupa, não onde. Para desenhar, o envelope encolhe por igual (recuo uniforme,
+    cantos retos) até ter a área do andar; fica dentro do envelope por construção. É ilustração da posição, não da área:
+    a área é a da tabela."""
+    if envelope is None or envelope.is_empty:
+        return None
+    if envelope.area <= area + 0.05:
+        return envelope
+    lo, hi = 0.0, math.sqrt(envelope.area)
+    forma = envelope
+    for _ in range(24):
+        meio = (lo + hi) / 2
+        g = envelope.buffer(-meio, join_style=2)
+        if g.is_empty or g.area < area:
+            hi = meio
+        else:
+            lo, forma = meio, g
+        if hi - lo < 0.01:
+            break
+    return forma
+
+
+def aneis_de(forma, casas: int = 2) -> list:
+    """Anéis externos de um Polygon/MultiPolygon, abertos (sem repetir o primeiro ponto), arredondados."""
+    if forma is None or forma.is_empty:
+        return []
+    partes = list(forma.geoms) if forma.geom_type == "MultiPolygon" else [forma] if forma.geom_type == "Polygon" else []
+    out = []
+    for g in partes:
+        c = list(g.exterior.coords)[:-1]
+        if len(c) >= 3 and g.area >= AREA_MIN_ANDAR / 4:
+            out.append([[round(x, casas), round(y, casas)] for x, y in c])
+    return out
+
+
 def areas_por_h(poly_desenho, testadas, af_por_rua, af_exc, fator_b, to_m2_max, tp_m2,
                 lat_piso=None, h_max: int = H_MAX, orcamento_s: float = 6.0, lat_fixo=None,
-                fundos_m=None, idx_fundos=None) -> dict:
+                fundos_m=None, idx_fundos=None, com_formas: bool = False) -> dict:
     """Tabela [[H, lateral_m, area_m2, limitante], ...] para H = 1, 2, ... até o primeiro
     H sem área (incluído, com área 0) ou h_max.
 
@@ -150,10 +186,14 @@ def areas_por_h(poly_desenho, testadas, af_por_rua, af_exc, fator_b, to_m2_max, 
     volta depois do zero é ignorada). Os laterais se repetem (1,5 m até H 7 e 2,3 m de 8 a
     12), então cada lateral é calculado uma vez só. Orçamento de tempo para lote pesado:
     passou dele, devolve o que já calculou com completo=False (o navegador trata os andares
-    acima como não calculados, nunca como cabendo)."""
+    acima como não calculados, nunca como cabendo).
+
+    com_formas: devolve também "formas", {lateral: anéis da forma do andar no referencial do desenho}, para o volume no
+    mapa (só ilustração; a conta usa a área da tabela)."""
     t0 = time.perf_counter()
     livre_tp = poly_desenho.area - tp_m2 if tp_m2 is not None else None
     memo = {}
+    formas = {}
     tabela = []
     completo = True
     h_zero = None
@@ -174,15 +214,20 @@ def areas_por_h(poly_desenho, testadas, af_por_rua, af_exc, fator_b, to_m2_max, 
             # (afastamentos, depois TO, depois TP), para não dizer "TP" quando TO e TP dão a mesma área
             menor = min(o[0] for o in opcoes)
             memo[lateral] = (menor, next(o[1] for o in opcoes if o[0] <= menor + 0.05))
+            if com_formas and menor >= AREA_MIN_ANDAR:
+                formas[lateral] = _forma_com_area(envelope, menor)
         area, limitante = memo[lateral]
         if area < AREA_MIN_ANDAR:
             tabela.append([h, lateral, 0.0, None])
             h_zero = h
             break
         tabela.append([h, lateral, round(area, 1), limitante])
-    return {"tabela": tabela, "h_zero": h_zero, "completo": completo,
-            "h_calculado": tabela[-1][0] if tabela else 0,
-            "tempo_s": round(time.perf_counter() - t0, 3)}
+    out = {"tabela": tabela, "h_zero": h_zero, "completo": completo,
+           "h_calculado": tabela[-1][0] if tabela else 0,
+           "tempo_s": round(time.perf_counter() - t0, 3)}
+    if com_formas:
+        out["formas"] = formas   # geometrias (shapely): quem chama converte para coordenadas do mapa
+    return out
 
 
 # ------------------------------------------------------------------------------------------

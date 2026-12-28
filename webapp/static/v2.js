@@ -24,6 +24,22 @@
   }, true);
 })();
 
+/* 28/12 (pedido do Arthur): os três estudos (Viabilidade, Sol e Vento) com o mesmo palco. Uma regra só de câmera: o mesmo
+   ângulo, o mesmo tamanho do lote na tela (pelo raio do lote, em metros) e o lote no meio da parte do desenho que a ficha não
+   cobre. sol.js e vento.js (desenho próprio, projeção paralela) e viabilidade.js (mapa da ficha, MapLibre) leem daqui. */
+window.GabaritoEstudoCamera = {
+  el: 42, az: 35,   // altura da câmera acima do horizonte e de onde se olha (graus, a partir do sul, para a direita); no mapa, inclinação 48
+  /* meia altura da vista, em metros, para o lado menor da tela: o lote e uma quadra em volta */
+  meia: function (raioLote) { return Math.max(55, Math.min(160, 25 + 3.2 * (raioLote > 0 ? raioLote : 15))); },
+  /* ao lado (computador), a ficha cobre o começo do desenho: quanto o centro desce para a direita, em px de tela */
+  desloc: function (el) {
+    if (!el || !document.documentElement.classList.contains("lado")) return 0;
+    var f = document.querySelector(".ficha"), r = el.getBoundingClientRect();
+    if (!f || !r.width) return 0;
+    return Math.max(0, Math.min(r.width / 2, f.getBoundingClientRect().right - r.left)) / 2;
+  }
+};
+
 /* vista lateral (Estudos e Baixar): ficha à esquerda, mapa à direita. Em tela estreita, desenho em cima e controles embaixo. */
 (function () {
   "use strict";
@@ -42,7 +58,7 @@
     if (host.querySelector(":scope > .estudo-tipos")) return;
     host.innerHTML = '<div class="estudo-tipos estudo-tipos-3" role="group" aria-label="Qual estudo"><button type="button" data-estudo="viab" aria-pressed="true">Viabilidade</button><button type="button" data-estudo="sol" aria-pressed="false">Sol</button><button type="button" data-estudo="vento" aria-pressed="false" disabled>Vento <small>em breve</small></button></div><p class="estudo-espera">Preparando o estudo de sol…</p>';
     [].forEach.call(host.querySelectorAll(".estudo-tipos [data-estudo]"), function (b) {
-      b.addEventListener("click", function () { escolher(b.getAttribute("data-estudo"), true); });
+      b.addEventListener("click", function () { escolher(b.getAttribute("data-estudo")); });
       /* o código do sol (~120 KB) vem quando o mouse chega no Sol ou no Vento, não ao abrir a aba */
       if (b.getAttribute("data-estudo") !== "viab") ["pointerenter", "focus"].forEach(function (ev) {
         b.addEventListener(ev, function () { if (window.gabCarregarSol && window.GabaritoCena) window.gabCarregarSol().catch(function () {}); });
@@ -56,24 +72,9 @@
     escolher(escolhido);
     if (window.GabaritoCena) document.dispatchEvent(new CustomEvent("gab:estudo-cena"));   // o vento acende se o 3D já chegou
   }
-  /* celular: entre a Viabilidade (mapa de 34vh) e o Sol (58vh, v2.css) a altura muda devagar; no fim, o resize do mapa */
-  var cresceFim = 0;
-  function crescerMapa(de, para) {
-    if (largo.matches || aba() !== "estudar" || (de === "viab") === (para === "viab")) return;
-    clearTimeout(cresceFim);
-    mapa.classList.add("estudo-cresce");
-    var acabou = function (e) {
-      if (e && (e.target !== mapa || e.propertyName !== "height")) return;
-      mapa.removeEventListener("transitionend", acabou); clearTimeout(cresceFim);
-      mapa.classList.remove("estudo-cresce");
-      window.dispatchEvent(new Event("resize"));
-    };
-    mapa.addEventListener("transitionend", acabou);
-    cresceFim = setTimeout(acabou, 700);   // sem transitionend (altura igual, aba trocada no meio): tira do mesmo jeito
-  }
-  function escolher(t, doClique) {
+  /* 28/12: o mapa tem a mesma altura nos três estudos (a Viabilidade agora desenha o volume nele): não há mais o que crescer */
+  function escolher(t) {
     var host = hostEst();
-    if (doClique) crescerMapa(escolhido, t);
     escolhido = t;
     if (!host || !host.querySelector(":scope > .estudo-tipos")) return;
     [].forEach.call(host.querySelectorAll(".estudo-tipos [data-estudo]"), function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-estudo") === t ? "true" : "false"); });
@@ -82,7 +83,7 @@
     if (t === "viab") montarViab(host);
     else if (!trocando) montarSol();   // o vento precisa da cena do sol (prédios e lote): ela se monta por baixo, escondida
     document.dispatchEvent(new CustomEvent("gab:estudo", { detail: t }));
-    window.dispatchEvent(new Event("resize"));   // no celular o mapa muda de altura com o estudo (v2.css)
+    window.dispatchEvent(new Event("resize"));   // o desenho que volta a aparecer (sol, vento) se redesenha no tamanho certo
   }
   window.gabEscolherEstudo = function (t) { var h = hostEst(); if (h && h.querySelector(":scope > .estudo-tipos")) escolher(t); else escolhido = t; };
   /* "Viabilidade, na aba Estudos" (Potencial construtivo, na aba A lei) */
@@ -331,11 +332,14 @@
       });
       if (saiDaLei) {
         /* Estudos: a câmera se aproxima e põe o lote no meio da parte do mapa que a ficha não cobre; o estudo de sol entra por cima */
-        var f = ficha.getBoundingClientRect(), esq = Math.max(24, Math.round(f.right - r1.left) + 28);
-        m.easeTo({ center: window.gabPoseLei.center, zoom: Math.min(19, window.gabPoseLei.zoom + 0.6), padding: { top: 32, bottom: 32, left: esq, right: 32 }, duration: VOO, easing: suave, essential: true });
+        var f = ficha.getBoundingClientRect(), esq = Math.max(24, Math.round(f.right - r1.left) + 28), pad = { top: 32, bottom: 32, left: esq, right: 32 };
+        /* na Viabilidade, já a câmera do estudo (a mesma regra do Sol e do Vento); sem os dados dela ainda, a aproximação de antes */
+        var cv = escolhido === "viab" && window.GabaritoViab && window.GabaritoViab.camAlvo ? window.GabaritoViab.camAlvo(r1.width, r1.height, pad) : null;
+        if (cv) m.easeTo({ center: cv.center, zoom: cv.zoom, pitch: cv.pitch, bearing: cv.bearing, padding: pad, duration: VOO, easing: suave, essential: true });
+        else m.easeTo({ center: window.gabPoseLei.center, zoom: Math.min(19, window.gabPoseLei.zoom + 0.6), padding: pad, duration: VOO, easing: suave, essential: true });
       } else if (voltaPraLei && window.gabPoseLei) {
         var q = window.gabPoseLei;
-        m.easeTo({ center: q.center, zoom: q.zoom, pitch: q.pitch, padding: q.padding, duration: VOO, easing: suave, essential: true });
+        m.easeTo({ center: q.center, zoom: q.zoom, pitch: q.pitch, bearing: q.bearing || 0, padding: q.padding, duration: VOO, easing: suave, essential: true });   // a Viabilidade gira o mapa
       }
       if (sai) try { sai.cancel(); } catch (e) {}
       saiAtual = null;

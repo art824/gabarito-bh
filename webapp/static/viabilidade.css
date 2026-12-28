@@ -103,3 +103,25 @@
   .viab-painel .viab-grande b { font-size: 38px; }
   .viab-painel .viab-andar th, .viab-painel .viab-andar td { padding: 4px 5px; }
 }
+
+/* 28/12: para quem não é da área. "Em palavras simples" na resposta, "Monte o seu prédio" (as mesmas peças dos controles do Sol
+   e do Vento, v2.css: .est-seg, .est-faixa) e "O que quer dizer cada termo" */
+.viab-painel .viab-simples { margin: 10px 0 0; font-size: 14px; line-height: 1.5; color: var(--tinta); }
+.viab-painel .viab-simples span { display: block; margin-bottom: 2px; font: 600 10px/1.4 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--grafite); }
+.viab-painel .viab-monte { margin: 14px 0 0; padding: 12px 0 0; border-top: 1px solid var(--linha); }
+.viab-painel .viab-monte > .viab-fora-tit { margin-bottom: 2px; }
+.viab-painel .viab-q { margin: 12px 0 0; font: 500 13px/1.4 var(--sans); color: var(--tinta-2); }
+.viab-painel .viab-q + .est-seg { margin-top: 6px; }
+.viab-painel .viab-monte .est-seg button small { display: block; margin-top: 2px; font: 500 11px/1.2 var(--sans); opacity: .8; }
+.viab-painel .viab-ajuda { display: block; margin: 6px 0 0; font: 400 12px/1.45 var(--sans); color: var(--grafite); }
+.viab-painel .viab-tam[hidden] { display: none; }
+.viab-painel .viab-res { margin: 14px 0 0; padding: 12px 14px; border: 1.5px solid var(--tinta); border-left-width: 4px; border-left-color: var(--terra); background: var(--papel-vivo); }
+.viab-painel .viab-res p { margin: 6px 0 0; font-size: 13px; line-height: 1.5; color: var(--tinta-2); }
+.viab-painel .viab-res p b { color: var(--tinta); }
+.viab-painel .viab-res .viab-res-tit { margin: 0; font-size: 15px; color: var(--tinta); }
+.viab-painel .viab-res .viab-res-tit b { font-family: var(--serif); font-size: 18px; }
+.viab-painel .viab-monte .viab-pd.est-faixa { margin-top: 14px; }
+.viab-painel .viab-termos ul { margin: 0; padding: 10px 14px 8px 30px; }
+.viab-painel .viab-termos li { font-size: 12.5px; line-height: 1.5; color: var(--tinta-2); margin-bottom: 6px; }
+.viab-painel .viab-termos li b { color: var(--tinta); font-weight: 600; }
+:root[data-tema="escuro"] .viab-painel .viab-res { border-color: var(--borda-suave); border-left-color: var(--terra); }

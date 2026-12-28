@@ -93,7 +93,11 @@
   var VSS = "#version 300 es\nin vec3 p; uniform mat4 luz; uniform float achata, base; void main(){ gl_Position = luz * vec4(p.xy, mix(p.z, base, achata), 1.0); }";
   var FSS = "#version 300 es\nprecision highp float; void main(){}";
 
-  var COR = { terreno: [0.87, 0.84, 0.78], ruas: [0.36, 0.36, 0.37], entorno: [0.83, 0.81, 0.77], doLote: [0.80, 0.40, 0.29], lote: [0.95, 0.72, 0.40], borda: [0.69, 0.19, 0.12], volume: [0.88, 0.55, 0.30], fundo: [0.955, 0.94, 0.90] };
+  var COR_CLARO = { terreno: [0.87, 0.84, 0.78], ruas: [0.36, 0.36, 0.37], entorno: [0.83, 0.81, 0.77], doLote: [0.80, 0.40, 0.29], lote: [0.95, 0.72, 0.40], borda: [0.69, 0.19, 0.12], volume: [0.88, 0.55, 0.30], fundo: [0.955, 0.94, 0.90] };
+  /* 28/12: no tema escuro o estudo da aba Estudos fica escuro como o mapa, a Viabilidade e o Vento (fundo = --papel #121212);
+     o chão continua mais claro que a sombra. As imagens baixadas (pranchas) saem sempre no claro */
+  var COR_ESCURO = { terreno: [0.20, 0.20, 0.195], ruas: [0.11, 0.11, 0.115], entorno: [0.40, 0.39, 0.36], doLote: [0.74, 0.38, 0.28], lote: [0.58, 0.40, 0.25], borda: [0.88, 0.54, 0.44], volume: [0.86, 0.52, 0.32], fundo: [0.071, 0.071, 0.071] };
+  var COR = COR_CLARO;
   var MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
   function dois(n) { return (n < 10 ? "0" : "") + n; }
   function hora(m) { return dois(Math.floor(m / 60)) + "h" + dois(Math.round(m % 60)); }
@@ -197,6 +201,8 @@
     if (ini) { est.ano = ini.ano; est.mes = ini.mes; est.dia = ini.dia; est.min = ini.min; if (ini.anel && ini.h) { daLei = ini.anel; est.volume = Math.round(ini.h * 10) / 10; est.doLote = false; } }
 
     var emb = ctx.embutido || null;   /* aba Estudos: o mesmo estudo dentro da página, desenho de um lado e controles do outro */
+    var CAM = emb && window.GabaritoEstudoCamera, enquadrado = false;   // a mesma câmera da Viabilidade e do Vento (v2.js)
+    if (CAM) { est.el = CAM.el; est.az = CAM.az; }
     var raiz = raizEl = document.createElement("div");
     raiz.className = emb ? "sol-embutido" : "sol-fundo"; raiz.setAttribute("aria-label", "Estudo de sol e sombra");
     if (!emb) { raiz.setAttribute("role", "dialog"); raiz.setAttribute("aria-modal", "true"); }
@@ -210,7 +216,7 @@
       '<svg class="sol-arco" aria-hidden="true"></svg>' +
       '<svg class="sol-carta" viewBox="-60 -60 120 120" aria-label="Carta solar do dia" role="img"></svg>' +
       '<div class="sol-mapa-bts"><button type="button" data-norte aria-label="Norte para cima" title="Norte para cima"><svg viewBox="-10 -10 20 20" aria-hidden="true"><g data-agulha><path d="M0 -8L4 1H-4Z" fill="#B0402C"/><path d="M0 8L4 1H-4Z" fill="currentColor" opacity=".5"/></g></svg></button><button type="button" data-zoom="1.3" aria-label="Aproximar">+</button><button type="button" data-zoom="0.77" aria-label="Afastar">−</button></div>' +
-      '<div class="sol-vistas"><button type="button" data-vista="iso">Perspectiva</button><button type="button" data-vista="topo">De cima</button><button type="button" data-vista="sol">Vista do sol</button></div>' +
+      '<div class="sol-vistas"><button type="button" data-vista="iso" aria-pressed="true">Perspectiva</button><button type="button" data-vista="topo" aria-pressed="false">De cima</button><button type="button" data-vista="sol" aria-pressed="false">Vista do sol</button></div>' +
       '<div class="sol-legenda mono" data-legenda hidden></div></div>' +
       '<div class="sol-painel">' +
       /* aba Estudos: o mesmo cabeçalho da Viabilidade e do Vento (v2.css, "os três estudos com a mesma montagem") */
@@ -312,6 +318,13 @@
         var mx = 0, my = 0, n = 0;
         aneisLote.forEach(function (a) { a.forEach(function (p) { mx += p[0]; my += p[1]; n++; }); });
         if (!cena.jaCentrou) est.alvo = [mx / n, my / n, comRelevo ? chaoLote : 0];
+        /* o primeiro enquadramento: o lote do mesmo tamanho na tela nos três estudos (o raio de 150/300/500 m muda o que entra na
+           conta e afasta a câmera junto, como antes) */
+        if (CAM && !enquadrado && n) {
+          enquadrado = true;
+          var rl = 0; aneisLote.forEach(function (a) { a.forEach(function (p) { rl = Math.max(rl, Math.hypot(p[0] - mx / n, p[1] - my / n)); }); });
+          est.zoom = Math.max(0.45, Math.min(8, est.raio * 0.62 / CAM.meia(rl)));
+        }
         montarVolume();
         carregando.hidden = true; pedir();
         /* o estudo de vento usa o mesmo lote e os mesmos vizinhos */
@@ -334,7 +347,8 @@
       gl.uniform3fv(P.u.cor, cor); gl.uniform1f(P.u.opaco, opaco); gl.uniform1f(P.u.chapado, chapado ? 1 : 0);
       gl.bindVertexArray(m.a); gl.drawArrays(gl.TRIANGLES, 0, m.n);
     }
-    function desenhar(larg, alto) {
+    function desenhar(larg, alto, naTela) {
+      COR = emb && naTela && document.documentElement.getAttribute("data-tema") === "escuro" ? COR_ESCURO : COR_CLARO;
       var s = solAgora(), R = est.raio, dirL = s.alt > 0.5 ? s.v : [0, 0, 1];
       var luz = paralela([0, 0, est.alvo[2]], dirL, R * 1.15, R * 1.15, R * 3).m;
       /* as sombras dependem do sol e da cena, não da câmera: girar e aproximar reaproveita o mapa de sombras pronto */
@@ -354,6 +368,8 @@
       var meiaA = R * 0.62 / est.zoom, asp = larg / alto, meiaL = meiaA * asp;
       if (asp < 1) { meiaL = R * 0.62 / est.zoom; meiaA = meiaL / asp; }
       var c = paralela(est.alvo, dirCamera(), meiaL, meiaA, R * 6);
+      /* ao lado, o lote no meio da parte que a ficha não cobre (a projeção é paralela: deslocar a imagem é somar em x) */
+      if (CAM && naTela) c.m[12] += 2 * CAM.desloc(tela) / Math.max(1, tela.clientWidth);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, larg, alto);
       var noite = Math.max(0, Math.min(1, (s.alt + 4) / 10));
       var f = COR.fundo.map(function (v) { return v * (0.55 + 0.45 * noite); });
@@ -429,7 +445,7 @@
       if (emb && (!tela.clientWidth || tela.closest(".voando"))) return;
       var dpr = Math.min(2, window.devicePixelRatio || 1), l = Math.max(2, Math.round(tela.clientWidth * dpr)), a = Math.max(2, Math.round(tela.clientHeight * dpr));
       if (tela.width !== l || tela.height !== a) { tela.width = l; tela.height = a; }
-      var r = desenhar(l, a);
+      var r = desenhar(l, a, true);
       info.textContent = dois(est.dia) + " " + MESES[est.mes - 1] + " · " + hora(est.min) + " · " + (r.s.alt > 0 ? "sol a " + Math.round(r.s.alt) + "° de altura, " + rumo(r.s.az) : "sol abaixo do horizonte");
       carta(r.s);
       arcoNoCeu(r);
@@ -650,6 +666,7 @@
       }).catch(function () { botaoLei.textContent = "Não verificado para este lote"; });
     });
     if (emb && window.ResizeObserver) new ResizeObserver(pedir).observe(tela);
+    if (emb && window.MutationObserver) new MutationObserver(function (ms) { pedir(); }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-tema", "class"] });   // tema, e a vista lateral muda o centro
     $$("input[data-c]").forEach(function (i) {
       i.addEventListener("change", function () {
         var k = i.getAttribute("data-c"); est[k] = i.checked;
@@ -682,9 +699,10 @@
     $$("[data-vista]").forEach(function (b) {
       b.addEventListener("click", function () {
         var v = b.getAttribute("data-vista");
-        if (v === "iso") { est.az = 35; est.el = 42; }
+        if (v === "iso") { est.az = CAM ? CAM.az : 35; est.el = CAM ? CAM.el : 42; }
         else if (v === "topo") { est.az = 0; est.el = 89.9; }
         else { var s = solAgora(); if (s.alt <= 1) return; est.az = ((s.az - conv) - 180 + 360) % 360; est.el = Math.max(5, s.alt); }
+        $$("[data-vista]").forEach(function (x) { x.setAttribute("aria-pressed", x === b ? "true" : "false"); });   // a vista escolhida fica marcada, como no Vento e na Viabilidade
         pedir();
       });
     });

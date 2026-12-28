@@ -45,7 +45,7 @@ from db_lotes import (
     lotes_na_caixa,
 )
 from cindacta import consultar_altimetria_aero, CindactaError
-from viabilidade import _r, areas_por_h, arestas_de_fundos, parametros_ca, testadas_em_esquina
+from viabilidade import _r, aneis_de, areas_por_h, arestas_de_fundos, parametros_ca, testadas_em_esquina
 
 app = Flask(__name__)
 
@@ -1436,6 +1436,53 @@ def _atencao_viabilidade(res: dict) -> tuple[list, list]:
     return atencao, nao
 
 
+_PARA_LONLAT = None
+
+
+def _formas_no_mapa(tab: dict, poly, poly_d, angulo: float) -> list:
+    """As formas dos andares (viabilidade.areas_por_h, com_formas) do referencial do desenho para lon/lat, para o volume
+    no mapa da aba Estudos: [[lateral, [anel, ...]], ...]. orientar_para_desenho só gira e desloca, com a mesma ordem de
+    vértices; o caminho de volta é girar o mesmo ângulo e levar o primeiro vértice ao lugar dele."""
+    global _PARA_LONLAT
+    formas = tab.pop("formas", None) or {}
+    if not formas:
+        return []
+    if _PARA_LONLAT is None:
+        from pyproj import Transformer
+        _PARA_LONLAT = Transformer.from_crs(CRS_DADOS, "EPSG:4326", always_xy=True)
+    (dx0, dy0), (wx0, wy0) = poly_d.exterior.coords[0], poly.exterior.coords[0]
+    a = math.radians(angulo)
+    co, se = math.cos(a), math.sin(a)
+    out = []
+    for lateral, forma in formas.items():
+        aneis = []
+        for anel in aneis_de(forma, 3):
+            xs, ys = [], []
+            for x, y in anel:
+                u, v = x - dx0, y - dy0
+                xs.append(wx0 + u * co - v * se)
+                ys.append(wy0 + u * se + v * co)
+            lo, la = _PARA_LONLAT.transform(xs, ys)
+            aneis.append([[round(p, 7), round(q, 7)] for p, q in zip(lo, la)])
+        if aneis:
+            out.append([lateral, aneis])
+    return out
+
+
+def _lote_no_mapa(poly) -> dict:
+    """Centro (lon/lat) e raio do lote em metros (do centro ao vértice mais longe): a câmera do mapa na Viabilidade usa a
+    mesma regra de enquadramento do Sol e do Vento (v2.js, GabaritoEstudoCamera)."""
+    global _PARA_LONLAT
+    if _PARA_LONLAT is None:
+        from pyproj import Transformer
+        _PARA_LONLAT = Transformer.from_crs(CRS_DADOS, "EPSG:4326", always_xy=True)
+    cs = list(poly.exterior.coords)[:-1]
+    cx, cy = sum(c[0] for c in cs) / len(cs), sum(c[1] for c in cs) / len(cs)
+    raio = max(math.hypot(c[0] - cx, c[1] - cy) for c in cs)
+    lo, la = _PARA_LONLAT.transform(cx, cy)
+    return {"centro": [round(lo, 7), round(la, 7)], "raio_m": round(raio, 1)}
+
+
 def _montar_viabilidade(lat: float, lon: float) -> dict:
     """Dados do estudo de viabilidade (engine/viabilidade.py): CA, quota e a área que cabe em cada
     andar pelos afastamentos + TO + TP, para H inteiro. Mesma geometria de _calcular_desenho (contorno
@@ -1581,7 +1628,8 @@ def _montar_viabilidade(lat: float, lon: float) -> dict:
         af_alt = af_exc if af_exc is not None else 0.0
         tab = areas_por_h(poly_d, testadas, af_por_rua, af_alt, estudo["fator_b"], to_m2, tp_m2, lat_piso=lat_piso,
                           h_max=13, lat_fixo=lat_fixo_ade if lat_fixo_ade is not None else 0.9 if zeis and not lat_piso else None,
-                          fundos_m=fundos_m, idx_fundos=idx_fundos)
+                          fundos_m=fundos_m, idx_fundos=idx_fundos, com_formas=True)
+        tab["formas"] = _formas_no_mapa(tab, poly, poly_d, _angulo)
         # regra de laterais da ADE (Pampulha/Cidade Jardim pela testada, piso do Hipercentro): prevalece sobre os 0,9 m da Zeis
         # (lado seguro), e o texto da regra diz isso
         if lat_fixo_ade is not None:
@@ -1610,7 +1658,8 @@ def _montar_viabilidade(lat: float, lon: float) -> dict:
         # tem AF de 5 m e laterais e fundos de 3 m (célula única para os dois). A conta supõe terreno plano.
         if out["area_lote"] is not None and out["area_lote"] < 1000:
             tab = areas_por_h(poly_d, testadas, af_por_rua, af_exc, estudo["fator_b"], to_m2, tp_m2, lat_piso=lat_piso, h_max=15,
-                              lat_fixo=lat_fixo_ade, fundos_m=fundos_m, idx_fundos=idx_fundos)
+                              lat_fixo=lat_fixo_ade, fundos_m=fundos_m, idx_fundos=idx_fundos, com_formas=True)
+            tab["formas"] = _formas_no_mapa(tab, poly, poly_d, _angulo)
             alternativa = {**tab, "ate_m": 15.0, "curto": "regra geral",
                            "af_frentes": [af_exc if af_exc is not None else af_por_rua.get(t["rua"]) for t in testadas],
                            "nome": "regra geral, que vale para edificação de até 15 m nesta ADE",
@@ -1626,7 +1675,8 @@ def _montar_viabilidade(lat: float, lon: float) -> dict:
                              "Em terreno de 1.000 m² ou mais isso vale em qualquer altura, e a conta usa essa regra."))
         out["af_exc"], out["af_exc_ade"], out["lat_piso"] = af_exc, "ADE Barragem Santa Lúcia", lat_piso
     vol = areas_por_h(poly_d, testadas, af_por_rua, af_exc, estudo["fator_b"], to_m2, tp_m2, lat_piso=lat_piso,
-                      lat_fixo=lat_fixo_ade, fundos_m=fundos_m, idx_fundos=idx_fundos)
+                      lat_fixo=lat_fixo_ade, fundos_m=fundos_m, idx_fundos=idx_fundos, com_formas=True)
+    vol["formas"] = _formas_no_mapa(vol, poly, poly_d, _angulo)
     # Hipercentro (t.4): lateral dispensado nas fachadas sem abertura e fundos de 5 m no mínimo. A conta usa 5 m em todos
     # os lados; se isso zera o térreo e, com os laterais dispensados, sobraria área, a resposta é Não verificado (a conta
     # não sabe onde haverá aberturas). Só nesse caso, e com um H só
@@ -1652,6 +1702,7 @@ def _montar_viabilidade(lat: float, lon: float) -> dict:
                      "af": af_exc if af_exc is not None else af_por_rua.get(t["rua"]),
                      "estimada": bool(t.get("estimada"))} for t in testadas],
         "testada_m": max(t["comprimento_m"] for t in testadas),
+        "mapa": _lote_no_mapa(poly),
         "fundos_m": fundos_m,
         "alternativa": alternativa,
         "regra": regra_principal if alternativa else None,
