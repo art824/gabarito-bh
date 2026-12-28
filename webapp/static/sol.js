@@ -1218,7 +1218,7 @@
       num.innerHTML = item("Recuo das divisas", ehNum(e.lateral_m) ? m1(e.lateral_m) + " m" : "Não verificado") +
         item("Dentro dos recuos", ehNum(e.area) ? inteiro(e.area) + " m²" : "Não verificado") +
         item("Ocupa no chão", ehNum(e.area_mancha) && lei.mancha ? inteiro(e.area_mancha) + " m²" : "Não verificado");
-      aviso.textContent = lei.limite ? "Preliminar. Altura limitada pelo " + lei.limite + "; o coeficiente (CA) pode limitar mais." : "Preliminar, só pelos recuos: o coeficiente (CA) pode limitar mais.";
+      aviso.textContent = lei.limite ? "Preliminar. Altura limitada pelo " + lei.limite + "; o coeficiente (CA) pode limitar mais (veja a Viabilidade)." : "Preliminar, só pelos recuos: o coeficiente (CA) pode limitar mais (veja a Viabilidade).";
     }
     function alturaVolume() { return temVolume() ? (lei.carregando ? lei.pedida : lei.env.altura) : 0; }
     /* prisma da projeção máxima, com as linhas de pavimento (3 m) e as arestas */

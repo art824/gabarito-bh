@@ -34,11 +34,11 @@ só que o comando tenha rodado.
 ```
 engine/consulta.py    motor: lat/lon -> ficha (camadas, exceções de ADE, testadas, proteção)
 engine/desenho_lote.py envelope construtivo (recuo por aresta = lote menos buffers), TP, mancha
-engine/viabilidade.py estudo de viabilidade (aba Estudos): m² possíveis e andares, cada andar com o afastamento do seu H
-                      (t.4 notas 2 e 6), para 20 pés-direitos supostos de uma vez; rota POST /consulta/viabilidade (sem rede)
 engine/db_lotes.py    consulta indexada em disco (DuckDB + RTREE): lotes, IPTU, edificação
 engine/cindacta.py    altura máxima por aeródromo, WFS ao vivo da PBH (cache 6 h; freio no app.py: 30/min e 300/h por processo)
 engine/dxf_lote.py    exporta o estudo para DXF em UTM real
+engine/viabilidade.py viabilidade (aba Estudos): área por andar para cada H inteiro (t.4, notas 2 e 6), CA/CAcent/quota,
+                      e resumir() (andares, m², quem limita), espelhada em static/viabilidade.js (tests/test_viabilidade.py)
 engine/geocode.py     endereço -> lat/lon (Mapbox); indice_cadastral.py busca direta por índice
 webapp/app.py         Flask: /, /consulta, /consulta/estudo, /consulta/viabilidade, /consulta/dxf, /consulta/mapa,
                       /reportar, /privacidade, /sobre, /exemplos, /llms.txt, /saude, robots/sitemap; cabeçalhos (CSP parcial, HSTS) e limites
@@ -48,7 +48,7 @@ webapp/templates, static  páginas, style.css, script.js, mapa.js, fonts/ (hospe
 data/params/          Anexo XII em JSON (ca_quota, afastamentos_alturas) + base_legal.json
 data/camadas_extra/   camadas pequenas versionadas (proteção cultural) usadas como reserva
 data/geo/             shapefiles e cache do BHMap: NÃO versionado (1,5 GB), só local
-tests/                regressao_lotes.py (4 lotes IBED), cobertura_anexo.py, diag_anexo.py
+tests/                regressao_lotes.py (4 lotes IBED), test_viabilidade.py, cobertura_anexo.py, diag_anexo.py
 scripts/gerar_exemplos.py  refaz webapp/templates/_exemplos_fichas.html (vitrine /exemplos: 3 fichas reais em texto);
                       rodar de novo quando a base ou a lei mudarem (gasta Mapbox e CINDACTA)
 ```
@@ -59,7 +59,6 @@ pip install -r requirements.txt
 python scripts/preparar_dados.py            # após CSV/shape novo: gera Parquet e .duckdb
 python webapp/app.py                        # site local em localhost:5000 (launch.json: "webapp")
 python tests/regressao_lotes.py             # RODAR antes de publicar qualquer mudança no motor
-python tests/test_viabilidade.py            # conta da viabilidade (lotes desenhados + reais, sem rede)
 python scripts/exportar_base_legal.py       # regenera data/params/base_legal.json (lê a base de leis)
 ```
 Token Mapbox em `.env` (`MAPBOX_TOKEN=...`), nunca versionado.

@@ -1,233 +1,326 @@
 # -*- coding: utf-8 -*-
 """
-Estudo de viabilidade simples do lote: quantos m² dá para construir e quantos andares cabem.
+Estudo de viabilidade simples do lote: quantos m² dá para construir e em
+quantos andares, só com o que a ficha já calcula (Lei 11.181/19, Anexo XII).
 
-Junta o que a ficha já calcula (Lei 11.181/19, Anexo XII) numa conta só, explicável a um arquiteto:
+Duas partes, as duas sem Flask, rede ou camada nova:
 
-1. Potencial pelo coeficiente: área do lote × CA (t.10; art. 45). Básico sem contrapartida; o teto com
-   contrapartida é o CAmax, ou o CAcent quando o lote está em área de centralidade.
-2. Projeção de cada andar: o lote menos os afastamentos (t.3.1 e t.4) e a faixa permeável (t.11), limitada
-   pela TO (t.11, nota 1: a TO vale para todos os níveis, exceto subsolo). O afastamento lateral e de fundos
-   depende do H DE CADA NÍVEL (t.4, nota 2: da laje de cobertura do nível à laje de piso do térreo), com H
-   arredondado a metro inteiro (t.4, nota 6). Por isso o andar de cima pode ser menor que o de baixo.
-3. Andares que cabem: o teto de altura do lote (o menor entre CINDACTA, patrimônio e altimetria de ADE)
-   dividido pelo pé-direito suposto, e só enquanto os afastamentos deixarem área.
-4. Área possível = o menor entre o potencial do CA e a soma das projeções dos andares que cabem.
+1. `areas_por_h`: a área que cabe num andar cuja laje de cobertura fica a H
+   metros do piso do térreo, para H inteiro de 1 m até o primeiro H em que não
+   sobra área (ou 100 m). A t.4 do Anexo XII diz que o H do afastamento lateral
+   e de fundos é medido "entre a laje de cobertura de CADA nível da edificação e
+   a laje de piso do nível térreo" (nota 2) e que H fracionário se arredonda
+   para inteiro (nota 6). Logo, a área de cada andar depende só de um H
+   inteiro, e a mesma tabela serve para qualquer pé-direito: o servidor faz a
+   geometria UMA vez e o navegador refaz a conta quando o pé-direito muda.
+   A área de cada andar é a do envelope dos afastamentos daquela altura
+   (desenho_lote.calcular_envelope, o mesmo da planta), limitada pela TO, que
+   vale para todos os níveis (t.11, nota 1), e pela parte do terreno que não
+   precisa ficar permeável (área do lote menos a TP). A permeabilidade entra
+   como ÁREA, não como uma faixa desenhada: a lei fixa quanto (art. 161, § 1º)
+   e diz que fica de preferência no afastamento frontal (§ 7º), não onde. A
+   planta desenha a faixa junto às divisas, uma posição ilustrativa; com ela
+   descontada do envelope, lote de TP 95% e TO 3% (PA-1) saía "sem área
+   construível", o que a lei não diz. Nas tabelas da t.11 a TO nunca passa de
+   (100% - TP), então na prática quem limita é o envelope ou a TO.
 
-O pé-direito NÃO é parâmetro da lei: é suposição do estudo (piso a piso), visível e ajustável na tela.
-A geometria é a mesma do estudo interativo (engine/desenho_lote.py): nada aqui inventa regra; o que a
-conta não cobre sai na lista "não verifica" do template.
-
-Módulo puro (sem Flask, sem rede, sem camada nova): recebe o que o app já tem em memória.
+2. `resumir`: dada a tabela, o pé-direito suposto (não é regra da lei) e o teto
+   de altura do lote, soma os andares, compara com o potencial do CA e diz qual
+   regra limita. A mesma conta existe em webapp/static/viabilidade.js (o
+   navegador refaz quando o pé-direito muda); tests/test_viabilidade.py confere
+   que as duas dão o mesmo resultado.
 """
 import math
+import re
 import time
 
-from desenho_lote import afastamento_lateral_formula, calcular_envelope, calcular_mancha
+from desenho_lote import afastamento_lateral_formula, calcular_envelope
 
-# piso a piso suposto, em metros: de 2,6 a 4,5. Acima de 4,5 m de pé-direito a área de uso não residencial
-# conta em dobro no potencial (Anexo XII, item 6), então o controle para aí.
-PES_DIREITOS = [round(2.6 + 0.1 * i, 1) for i in range(20)]
-PE_DIREITO_PADRAO = 3.0
-AREA_MIN_UTIL = 1.0      # m²: o mesmo mínimo de calcular_altura_maxima (andar com menos que isso não existe)
-H_MAX = 100              # m: o mesmo teto da varredura do estudo interativo
-ORCAMENTO_S = 4.0        # tempo máximo da varredura (lote pesado); o servidor grátis corta o pedido em ~30 s
+H_MAX = 100          # mesmo teto do controle de altura da planta (calcular_altura_maxima)
+AREA_MIN_ANDAR = 1.0  # mesmo critério de "sobra área" da planta (area_min_util)
+EPS = 1e-6
 
 
-_LIM = {"afastamentos": "a", "afastamentos + TP": "tp", "TO": "to"}
+def arredondar_h(h: float) -> int:
+    """Anexo XII, t.4, nota 6: fração de 0,01 a 0,5 (inclusive) desce; acima de 0,5 sobe."""
+    inteiro = math.floor(h + EPS)
+    fracao = h - inteiro
+    if fracao <= EPS:
+        return int(inteiro)
+    return int(inteiro) if fracao <= 0.5 + EPS else int(inteiro) + 1
 
 
-def h_da_lei(h: float) -> int:
-    """Anexo XII, t.4, nota 6: H fracionário arredonda para o inteiro anterior até 0,5 (inclusive) e para o
-    seguinte acima de 0,5."""
-    h = round(h, 6)
-    inteiro = math.floor(h)
-    return int(inteiro if h - inteiro <= 0.5 else inteiro + 1)
+def lateral_para_h(h: float, fator_b: float, lat_piso=None) -> float:
+    """Afastamento lateral e de fundos (t.4) para um H, com o piso de ADE quando houver."""
+    return max(afastamento_lateral_formula(h, fator_b), lat_piso or 0)
 
 
-def lateral_para(h_int: int, fator_b: float, lat_piso: float | None) -> float:
-    return max(afastamento_lateral_formula(h_int, fator_b), lat_piso or 0)
+def areas_por_h(poly_desenho, testadas, af_por_rua, af_exc, fator_b, to_m2_max, tp_m2,
+                lat_piso=None, h_max: int = H_MAX, orcamento_s: float = 6.0) -> dict:
+    """Tabela [[H, lateral_m, area_m2, limitante], ...] para H = 1, 2, ... até o primeiro
+    H sem área (incluído, com área 0) ou h_max.
 
+    area = mínimo entre o envelope dos afastamentos para esse H, a TO (m²) e a área do lote
+    menos a TP (m²); limitante = "afastamentos", "TO" ou "TP" (o que deu o mínimo). TO/TP None
+    (não verificados) não limitam, e a tela diz isso.
 
-def curva_por_altura(poly_d, testadas, af_por_rua, af_exc, fator_b, faixa_tp, to_m2_max,
-                     lat_piso=None, h_ate=H_MAX, orcamento_s=ORCAMENTO_S):
-    """Projeção máxima de um andar cujo H (inteiro) vai de 1 a `h_ate`.
-
-    Devolve {"por_h": {H: [área m², lateral m, limitante]}, "h_zero": primeiro H sem área útil ou None,
-    "truncado_em": H a partir do qual não foi calculado (orçamento de tempo) ou None}.
-
-    Varredura de baixo para cima que para no PRIMEIRO H sem área (o mesmo cuidado de calcular_altura_maxima:
-    o recuo por buffers pode "voltar" a ter área mais acima em lote côncavo, e isso não vale). Alturas com o
-    mesmo afastamento (H até 7 m: 1,5 m; 8 a 12 m: 2,3 m) reaproveitam a mesma conta."""
-    por_h, memo = {}, {}
+    Varredura de baixo para cima que para no PRIMEIRO zero, como calcular_altura_maxima
+    (o recuo por aresta pode ter um "solavanco" numérico em lote côncavo; uma área que
+    volta depois do zero é ignorada). Os laterais se repetem (1,5 m até H 7 e 2,3 m de 8 a
+    12), então cada lateral é calculado uma vez só. Orçamento de tempo para lote pesado:
+    passou dele, devolve o que já calculou com completo=False (o navegador trata os andares
+    acima como não calculados, nunca como cabendo)."""
     t0 = time.perf_counter()
-    h_zero = truncado = None
-    for h in range(1, int(h_ate) + 1):
-        lat = lateral_para(h, fator_b, lat_piso)
-        chave = round(lat, 3)
-        if chave not in memo:
-            if memo and time.perf_counter() - t0 > orcamento_s:
-                truncado = h
+    livre_tp = poly_desenho.area - tp_m2 if tp_m2 is not None else None
+    memo = {}
+    tabela = []
+    completo = True
+    h_zero = None
+    for h in range(1, int(h_max) + 1):
+        lateral = round(lateral_para_h(h, fator_b, lat_piso), 4)
+        if lateral not in memo:
+            if time.perf_counter() - t0 > orcamento_s:
+                completo = False
                 break
-            env = calcular_envelope(poly_d, testadas, af_por_rua, af_exc, lat)
-            if env is None:
-                memo[chave] = (0.0, None)
-            else:
-                mancha, limitante = calcular_mancha(env, faixa_tp, to_m2_max)
-                memo[chave] = ((mancha.area if mancha is not None else 0.0), limitante)
-        area, limitante = memo[chave]
-        if area < AREA_MIN_UTIL:
+            envelope = calcular_envelope(poly_desenho, testadas, af_por_rua, af_exc, lateral)
+            area_env = 0.0 if envelope is None or envelope.is_empty else envelope.area
+            opcoes = [(area_env, "afastamentos")]
+            if to_m2_max is not None:
+                opcoes.append((to_m2_max, "TO"))
+            if livre_tp is not None:
+                opcoes.append((max(0.0, livre_tp), "TP"))
+            memo[lateral] = min(opcoes, key=lambda o: o[0])   # empate: fica o primeiro (afastamentos, depois TO)
+        area, limitante = memo[lateral]
+        if area < AREA_MIN_ANDAR:
+            tabela.append([h, lateral, 0.0, None])
             h_zero = h
             break
-        por_h[h] = [round(area, 1), round(lat, 2), limitante]
-    return {"por_h": por_h, "h_zero": h_zero, "truncado_em": truncado}
+        tabela.append([h, lateral, round(area, 1), limitante])
+    return {"tabela": tabela, "h_zero": h_zero, "completo": completo,
+            "h_calculado": tabela[-1][0] if tabela else 0,
+            "tempo_s": round(time.perf_counter() - t0, 3)}
 
 
-def niveis_para(curva: dict, pe_direito: float, teto_m: float | None):
-    """Andares inteiros, de baixo para cima, para um pé-direito: o nível k tem a cobertura a k × pé-direito.
-    Para no teto de altura (a cobertura do último andar não passa dele), no primeiro H sem área ou onde a
-    varredura parou. Devolve (lista de H de cada andar, motivo da parada)."""
-    por_h = curva["por_h"]
-    hs = []
-    k = 1
-    while True:
-        topo = k * pe_direito
-        if teto_m is not None and topo > teto_m + 1e-6:
-            return hs, "teto"
-        h = h_da_lei(topo)
-        if h not in por_h:
-            if curva.get("truncado_em") is not None and h >= curva["truncado_em"]:
-                return hs, "calculo"
-            if curva.get("h_zero") is not None and h >= curva["h_zero"]:
-                return hs, "afastamentos"
-            return hs, "limite"        # passou de H_MAX sem zerar (100 m)
-        hs.append(h)
-        k += 1
+# ------------------------------------------------------------------------------------------
+# Parâmetros do CA e da quota para a viabilidade (Anexo XII, t.10), a partir da ficha do motor
+# ------------------------------------------------------------------------------------------
 
-
-def cenario(areas: list, potencial: float | None, parada: str) -> dict | None:
-    """Menor entre o potencial do CA e o que cabe no volume, e quantos andares isso ocupa.
-    `areas`: projeção de cada andar, de baixo para cima."""
-    if potencial is None:
-        return None
-    volume = sum(areas)
-    if not areas:
-        return {"area": 0, "andares": 0, "limitante": "inconstruivel" if parada != "teto" else "teto",
-                "volume": 0, "sobra_volume": 0, "falta_ca": round(potencial)}
-    if volume + 0.05 >= potencial:
-        soma, n = 0.0, 0
-        for a in areas:
-            soma += a
-            n += 1
-            if soma + 0.05 >= potencial:
-                break
-        return {"area": round(potencial), "andares": n, "limitante": "ca", "volume": round(volume),
-                "sobra_volume": round(volume - potencial), "falta_ca": 0,
-                "ultimo_andar": round(potencial - (soma - areas[n - 1]))}
-    return {"area": round(volume), "andares": len(areas), "limitante": parada, "volume": round(volume),
-            "sobra_volume": 0, "falta_ca": round(potencial - volume)}
-
-
-def teto_ca(ca: dict, sigla: str, centralidade_local, area_lote: float | None) -> dict:
-    """Coeficiente máximo com contrapartida (Anexo XII, t.10; art. 45): CAcent em área de centralidade
-    (Centralidade Regional, ou lote na camada de Centralidade Local), senão CAmax. Devolve
-    {"valor", "nome", "aviso"}; valor None = não há superação do básico (ou não dá para afirmar)."""
-    def num(v):
-        try:
-            return float(v)
-        except (TypeError, ValueError):
-            return None
-    ca_max, ca_cent = num(ca.get("ca_max")), num(ca.get("ca_cent"))
-    sigla = (sigla or "").upper()
-    aviso = None
-    if sigla == "AGEE" and area_lote is not None and area_lote <= 720:
-        return {"valor": None, "nome": None,
-                "aviso": "Em Agee a superação do CA básico só vale para terreno acima de 720 m² (Anexo XII, t.10)."}
-    if sigla == "CR" or (centralidade_local and ca_cent is not None):
-        if ca_cent is not None:
-            return {"valor": ca_cent, "nome": "CA de centralidade", "aviso": None}
-    if ca_max is not None:
-        if centralidade_local is None and ca_cent is not None and ca_cent > ca_max:
-            aviso = ("A camada de centralidade local não está disponível: se o lote estiver em centralidade, "
-                     "o teto é o CA de centralidade (" + f"{ca_cent:g}".replace(".", ",") + ").")
-        return {"valor": ca_max, "nome": "CA máximo", "aviso": aviso}
-    return {"valor": None, "nome": None, "aviso": None}
-
-
-def quota_unidades(ca: dict, sigla: str, ades: list, area_lote: float | None) -> dict:
-    """Unidades habitacionais pela quota de terreno (QT, m² de TERRENO por unidade; Anexo XII, t.10):
-    unidades = área do terreno ÷ QT, arredondado para baixo. Devolve {"estado", "qt", "unidades", "texto"}."""
-    qt = ca.get("qt_m2_un")
-    obs = str(ca.get("obs") or "")
-    um_por_lote = [a for a in ("ADE Belvedere", "ADE Mangabeiras", "ADE Santa Lucia", "ADE Cidade Jardim")
-                   if a in (ades or [])]
-    if um_por_lote or "Setor Lagoa da Pampulha" in obs:
-        return {"estado": "unifamiliar", "qt": area_lote, "unidades": 1,
-                "texto": "Só unidade unifamiliar nesta ADE: a quota é a área do terreno (Anexo XII, t.10)."}
-    if any(a in (ades or []) for a in ("ADE Sao Bento", "ADE Buritis")):
-        return {"estado": "nao_verificado", "qt": None, "unidades": None,
-                "texto": "Depende do setor da ADE (em um dos setores só cabe uma unidade por lote): Não verificado."}
-    if qt == "sem_limite":
-        return {"estado": "sem_limite", "qt": None, "unidades": None, "texto": "Sem limite pela quota nesta zona."}
-    if isinstance(qt, str) and (sigla or "").upper() == "OM-4" and area_lote:
-        qt = 50.0 if area_lote > 220 else 25.0     # t.10, notas da linha OM-4
+def _num(v):
     try:
-        qt = float(qt)
+        f = float(v)
     except (TypeError, ValueError):
-        if qt is None and (sigla or "").upper() == "AGEE":
-            return {"estado": "nao_se_aplica", "qt": None, "unidades": None, "texto": "A quota não se aplica em Agee."}
-        return {"estado": "nao_verificado", "qt": None, "unidades": None, "texto": "Quota: Não verificado."}
-    if qt <= 0 or not area_lote:
-        return {"estado": "nao_verificado", "qt": qt, "unidades": None, "texto": "Sem área do lote: Não verificado."}
-    return {"estado": "ok", "qt": qt, "unidades": int(area_lote // qt), "texto": None}
+        return None
+    return None if f != f else f
 
 
-def calcular(geo: dict | None, estudo: dict | None, area_lote: float | None, teto_m: float | None,
-             orcamento_s=ORCAMENTO_S) -> dict:
-    """A viabilidade inteira, para todos os pés-direitos de PES_DIREITOS de uma vez (a tela troca o pé-direito
-    sem pedir de novo ao servidor).
+_QT_POR_AREA = re.compile(r"^\s*(\d+(?:[.,]\d+)?)\s*se\s*area\s*>\s*(\d+(?:[.,]\d+)?)\s*m2\s*;\s*"
+                          r"(\d+(?:[.,]\d+)?)\s*se\s*area\s*<=\s*(\d+(?:[.,]\d+)?)\s*m2\s*$", re.I)
 
-    `geo`: {"poly_d", "testadas", "af_por_rua", "faixa_tp", "to_m2_max"} ou None quando os afastamentos não
-    podem ser calculados (então `sem_volume` diz por quê). `estudo`: o dict de app._montar_estudo.
-    `area_lote`: a mesma área do potencial da ficha (CTM). `teto_m`: teto de altura do lote, ou None."""
-    if estudo is None:
-        return {"ok": False, "motivo": "Sem zoneamento identificado neste ponto: não há parâmetros para a conta."}
-    pot_bas = area_lote * estudo["ca_bas"] if (area_lote and estudo.get("ca_bas") is not None) else None
-    tmax = estudo.get("teto_ca") or {}
-    pot_max = area_lote * tmax["valor"] if (area_lote and tmax.get("valor")) else None
-    if pot_max is not None and pot_bas is not None and pot_max <= pot_bas:
-        pot_max = None
-    # m² inteiros, arredondados como na página (o template formata com {:.0f}, que arredonda igual ao round)
-    out = {"ok": True, "potencial_bas": None if pot_bas is None else round(pot_bas),
-           "potencial_max": None if pot_max is None else round(pot_max), "teto_m": teto_m,
-           "pes_direitos": PES_DIREITOS, "pe_direito_padrao": PE_DIREITO_PADRAO,
-           "tp_ok": estudo.get("tp_pct") is not None, "to_ok": estudo.get("to_pct") is not None,
-           "sem_volume": None}
-    if geo is None or geo.get("sem_volume"):
-        out["sem_volume"] = (geo or {}).get("sem_volume") or "Lote não identificado no cadastro: o volume não pode ser calculado."
-        return out
-    h_ate = H_MAX if teto_m is None else max(1, min(H_MAX, h_da_lei(teto_m)))
-    curva = curva_por_altura(geo["poly_d"], geo["testadas"], geo["af_por_rua"], estudo.get("af_exc"),
-                             estudo["fator_b"], geo.get("faixa_tp"), geo.get("to_m2_max"),
-                             lat_piso=estudo.get("lat_piso"), h_ate=h_ate, orcamento_s=orcamento_s)
-    por_pd = {}
-    for pd in PES_DIREITOS:
-        hs, parada = niveis_para(curva, pd, teto_m)
-        areas = [curva["por_h"][h][0] for h in hs]
-        por_pd[f"{pd:.1f}"] = {
-            "hs": hs, "parada": parada,
-            "andares_teto": int(math.floor(teto_m / pd + 1e-9)) if teto_m is not None else None,
-            "bas": cenario(areas, pot_bas, parada),
-            "max": cenario(areas, pot_max, parada),
-        }
-    out.update({
-        # índice i = andar com H = i + 1 (m); limitante da projeção: "a" afastamentos, "tp" afastamentos e faixa
-        # permeável, "to" taxa de ocupação
-        "curva": [[v[0], v[1], _LIM.get(v[2], "a")] for _h, v in sorted(curva["por_h"].items())],
-        "h_zero": curva["h_zero"], "truncado_em": curva["truncado_em"],
-        "area_geometria": round(geo["poly_d"].area, 1),
-        "to_m2": round(geo["to_m2_max"], 1) if geo.get("to_m2_max") is not None else None,
-        "tp_m2": round(geo["faixa_tp"].area, 1) if geo.get("faixa_tp") is not None else None,
-        "por_pd": por_pd,
-    })
-    return out
+
+def quota_do_lote(valor, area_lote):
+    """QT da t.10 para este lote. Número; "sem_limite"; ou None (não se aplica / não verificado).
+    Resolve o formato do OM-4 no JSON ("50 se area>220m2; 25 se area<=220m2") pela área do lote."""
+    if valor == "sem_limite":
+        return "sem_limite"
+    n = _num(valor)
+    if n is not None:
+        return n if n > 0 else None
+    achado = _QT_POR_AREA.match(str(valor or ""))
+    if achado and area_lote:
+        acima, limite, abaixo, limite2 = (float(x.replace(",", ".")) for x in achado.groups())
+        if limite == limite2:
+            return acima if area_lote > limite else abaixo
+    return None
+
+
+# ADEs cujo setor o próprio motor identifica e aplica (engine/consulta.py, aplicar_pampulha)
+_MOTOR_RESOLVE_SETOR = {"ADE Pampulha", "ADE Bacia da Pampulha"}
+
+
+def parametros_ca(res: dict, area_lote) -> dict:
+    """CA básico, o teto com outorga (CAmax, ou CAcent em área de centralidade) e a quota,
+    com as exceções de ADE de CA/quota aplicadas quando o texto é inequívoco e LISTADAS sempre.
+
+    Lei 11.181/19, art. 45: o potencial básico (área x CAbas) pode ser superado até o CAmax ou o
+    CAcent "do zoneamento"; art. 108, § 2º: o CAcent vale nas áreas de centralidade (local e
+    regional). CR é a zona de Centralidade Regional; a centralidade local vem da camada do lote.
+    """
+    ficha = res.get("ficha") or {}
+    ca = ficha.get("coef_aproveitamento") or {}
+    sigla = ((res.get("zoneamento") or {}).get("sigla") or "").upper()
+    lote_real = res.get("lote_real") or {}
+    cl = lote_real.get("centralidade_local") if lote_real else None   # None = camada não consultada
+    centralidade = True if sigla == "CR" else cl
+
+    avisos = []
+    sem_cent = sem_max = False
+    qt_area_terreno = None    # True: QT = área do terreno (1 unidade); "setor": depende do setor
+    for e in ficha.get("excecoes_incidentes", []) or []:
+        if e.get("tema") != "CA/Quota":
+            continue
+        regra = e.get("regra")
+        texto = regra if isinstance(regra, str) else (regra or {}).get("regra", str(regra))
+        avisos.append(f"{e.get('ade')}: {texto}")
+        t = str(texto)
+        # só o que vale para a ADE toda; regra que depende de setor fica como aviso
+        if re.match(r"\s*Não se aplica CAcent", t):
+            sem_cent = True
+        if re.match(r"\s*Não se aplica CAmax", t):
+            sem_max = True
+        if "QT = área do terreno" in t and e.get("ade") not in _MOTOR_RESOLVE_SETOR:
+            qt_area_terreno = "setor" if "Setor" in t.split("QT = área do terreno")[0] else True
+    # o motor já resolveu o setor da Pampulha (consulta.aplicar_pampulha): quota = área do terreno vem na observação
+    if "a quota é a área do terreno" in str(ca.get("obs") or ""):
+        qt_area_terreno = True
+
+    ca_bas = _num(ca.get("ca_bas"))
+    ca_max = None if sem_max else _num(ca.get("ca_max"))
+    ca_cent = None if sem_cent else _num(ca.get("ca_cent"))
+    teto, teto_nome = None, None
+    if centralidade and ca_cent is not None:
+        teto, teto_nome = ca_cent, "CA de centralidade"
+    elif ca_max is not None:
+        teto, teto_nome = ca_max, "CA máximo"
+    if centralidade is None and ca_cent is not None and (ca_max is None or ca_cent > ca_max):
+        avisos.append(f"Centralidade local não verificada neste lote: se ele estiver numa área de centralidade, "
+                      f"vale o CA de centralidade ({ca_cent:g}) no lugar do máximo (Lei 11.181/19, art. 108, § 2º).")
+    # Anexo XII, t.10, observação da Agee: "a superação do CAbas é admitida apenas para terrenos com área
+    # superior a 720,0 m²"; e a Lei 11.181/19, art. 110: uso residencial proibido em Agee (§ 2º) e, em Ageuc
+    # privada, residencial limitado a CA 1,0 (§ 4º)
+    residencial_proibido = False
+    if sigla == "AGEE":
+        residencial_proibido = True
+        if teto is not None and (area_lote is None or area_lote <= 720):
+            avisos.append("Agee: a superação do CA básico só é admitida em terreno com mais de 720 m² (Anexo XII, t.10)"
+                          + (": este lote não chega a isso, então não há potencial com outorga." if area_lote is not None
+                             else "; sem a área do lote, o potencial com outorga fica Não verificado."))
+            teto, teto_nome = None, None
+    if sigla == "AGEUC" and teto is not None and ca_bas is not None and teto > ca_bas:
+        avisos.append("Ageuc privada: a parte residencial fica limitada ao CA 1,0; o CA acima disso é para uso não "
+                      "residencial ou misto (Lei 11.181/19, art. 110, § 4º).")
+    if teto is not None and ca_bas is not None and teto <= ca_bas:
+        teto, teto_nome = None, None    # não há o que superar com outorga
+
+    quota_bruta = ca.get("qt_cent_m2_un") if (centralidade and ca.get("qt_cent_m2_un") is not None) else ca.get("qt_m2_un")
+    quota = quota_do_lote(quota_bruta, area_lote)
+    unidades, unidades_txt = None, None
+    if residencial_proibido:
+        quota = None
+        unidades_txt = "não se aplica: uso residencial proibido em Agee (art. 110, § 2º)"
+    elif qt_area_terreno is True:
+        unidades, unidades_txt = 1, "QT igual à área do terreno: só unidade unifamiliar nesta ADE"
+        quota = area_lote
+    elif qt_area_terreno == "setor":
+        unidades, unidades_txt = None, "Não verificado: a quota depende do setor da ADE"
+    elif quota == "sem_limite":
+        unidades_txt = "sem limite pela quota nesta zona"
+    elif isinstance(quota, (int, float)) and area_lote:
+        unidades = int(area_lote // quota + EPS)
+        unidades_txt = f"área do terreno ÷ quota de {quota:g} m²/unidade"
+    else:
+        unidades_txt = "Não verificado: sem quota numérica para este lote"
+
+    return {
+        "ca_bas": ca_bas, "ca_bas_txt": None if ca_bas is not None else (str(ca.get("ca_bas")) if ca.get("ca_bas") else None),
+        "ca_teto": teto, "ca_teto_nome": teto_nome,
+        "centralidade": centralidade,
+        "quota": quota if isinstance(quota, (int, float)) else None,
+        "quota_sem_limite": quota == "sem_limite",
+        "unidades": unidades, "unidades_txt": unidades_txt,
+        "ca_obs": None if sigla == "AGEE" else ca.get("obs"),   # a da Agee (720 m², art. 110) já vem nos avisos acima
+        "avisos_ca": avisos,
+    }
+
+
+# ------------------------------------------------------------------------------------------
+# A conta (espelhada em webapp/static/viabilidade.js)
+# ------------------------------------------------------------------------------------------
+
+def _r(v: float, casas: int) -> float:
+    """Arredonda como o Math.round do JavaScript (meio para cima), para as duas contas darem o mesmo número."""
+    f = 10 ** casas
+    return math.floor(v * f + 0.5) / f
+
+
+def resumir(tabela, pe_direito: float, teto_m, area_lote, ca_bas, ca_teto) -> dict:
+    """Andares que cabem, área de cada um e o confronto com o CA.
+
+    - andar k (1 = térreo): laje de cobertura a k x pé-direito; o afastamento usa o H
+      arredondado pela nota 6 da t.4; a altura do prédio é k x pé-direito (≤ teto do lote);
+    - área possível = mínimo entre o potencial do CA e a soma das áreas dos andares que cabem;
+    - andares para usar o CA = o menor número de andares cuja soma alcança o potencial.
+    Toda a área dos andares é tratada como computável (as áreas não computadas da t.7.1 do
+    Anexo XII ficam fora da conta, e isso é dito na tela)."""
+    por_h = {int(l[0]): l for l in tabela}
+    h_ultimo = max(por_h) if por_h else 0
+    zerou = bool(tabela) and float(tabela[-1][2]) < AREA_MIN_ANDAR   # a tabela termina no primeiro H sem área
+    andares = []
+    fim = None
+    acumulado = 0.0
+    k = 0
+    while True:
+        k += 1
+        altura = _r(k * pe_direito, 4)
+        if teto_m is not None and altura > teto_m + EPS:
+            fim = "teto"
+            break
+        h = arredondar_h(altura)
+        linha = por_h.get(h)
+        if linha is None:
+            # acima do fim da tabela: depois do primeiro zero, não cabe; tabela que parou por tempo
+            # ou nos 100 m, "não calculado" (nunca "cabe")
+            fim = "afastamentos" if (zerou and h > h_ultimo) else "limite_calculo"
+            break
+        area = float(linha[2])
+        if area < AREA_MIN_ANDAR:
+            fim = "afastamentos"
+            break
+        acumulado += area
+        andares.append({"n": k, "h": h, "altura": altura, "lateral": float(linha[1]),
+                        "area": _r(area, 1), "acumulado": _r(acumulado, 1), "limitante": linha[3]})
+        if k > 400:   # trava de segurança (pé-direito mínimo aceito é 2,5 m e H vai até 100 m)
+            fim = "limite_calculo"
+            break
+    n_vol = len(andares)
+    volume = _r(acumulado, 1)
+
+    def confronto(ca):
+        if ca is None or area_lote is None:
+            return None
+        potencial = _r(area_lote * ca, 2)
+        if n_vol == 0:
+            return {"ca": ca, "potencial": potencial, "area": 0.0, "andares": 0,
+                    "limitante": "volume", "cabe_todo": False, "sobra_ca": potencial}
+        if volume + EPS >= potencial:
+            n = next(a["n"] for a in andares if a["acumulado"] + 0.05 >= potencial)
+            return {"ca": ca, "potencial": potencial, "area": potencial, "andares": n,
+                    "limitante": "CA", "cabe_todo": True, "sobra_ca": 0.0}
+        return {"ca": ca, "potencial": potencial, "area": volume, "andares": n_vol,
+                "limitante": "volume", "cabe_todo": False, "sobra_ca": _r(potencial - volume, 1)}
+
+    # o mesmo lote sem escalonar: N andares iguais, todos com o afastamento do último (o que cabe no N-ésimo);
+    # o melhor N, limitado pelo potencial do CA mais alto que houver
+    teto_ca = ca_teto if ca_teto is not None else ca_bas
+    pot = None if (teto_ca is None or area_lote is None) else _r(area_lote * teto_ca, 2)
+    reto, melhor = None, 0.0
+    for a in andares:
+        v = a["n"] * a["area"]
+        if pot is not None:
+            v = min(v, pot)
+        if v > melhor + 0.05:
+            melhor, reto = v, {"andares": a["n"], "area": _r(v, 1), "area_andar": a["area"]}
+
+    terreo = andares[0] if andares else None
+    return {
+        "pe_direito": pe_direito,
+        "andares": andares,
+        "n_volume": n_vol,
+        "area_volume": volume,
+        "altura_volume": _r(n_vol * pe_direito, 2),
+        "fim": fim,                         # teto | afastamentos | limite_calculo
+        "terreo_area": terreo["area"] if terreo else 0.0,
+        "terreo_limitante": terreo["limitante"] if terreo else None,
+        "basico": confronto(ca_bas),
+        "maximo": confronto(ca_teto),
+        "reto": reto,
+    }

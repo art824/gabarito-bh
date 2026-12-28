@@ -1,25 +1,35 @@
 # -*- coding: utf-8 -*-
-"""Estudo de viabilidade (engine/viabilidade.py e a rota /consulta/viabilidade).
+"""Estudo de viabilidade (aba Estudos): a conta de engine/viabilidade.py, a rota /consulta/viabilidade e a cópia
+da conta em webapp/static/viabilidade.js (o navegador refaz quando o pé-direito muda).
 
     python tests/test_viabilidade.py
 
-Parte 1 (sempre roda): a conta pura em lotes desenhados à mão, onde o resultado se confere de cabeça, e os
-casos-limite (sem zoneamento, sem testada, inconstruível, sem quota, teto baixo, TP/TO ausentes).
-Parte 2 (só com data/geo): lotes reais de tests/regressao_lotes.py pela rota e pela página, SEM rede (o
-CINDACTA e o patrimônio são trocados por "não respondeu"), conferindo que cada andar usa exatamente a mesma
-geometria do estudo interativo (/consulta/estudo) e que nada inventa teto.
-Sai com código 1 se algo falhar.
+Precisa de data/geo (sobe o app.py). A parte do JavaScript roda no Node se ele estiver instalado (senão é pulada,
+com aviso). Sai com código 1 se alguma conferência falhar.
+
+O que se confere:
+- regras da lei usadas na conta: arredondamento do H (Anexo XII, t.4, nota 6), fórmula dos laterais, quota do OM-4,
+  Agee (superação do CA só acima de 720 m², sem uso residencial), CA de centralidade na CR;
+- a área de cada andar é a MESMA da planta do lote (_calcular_desenho / POST /consulta/estudo) na mesma altura;
+- lotes reais: Savassi OP-3 597 m², esquina CR com 2 testadas, índice 863004A004 0034 (OP-1, ~1000 m²),
+  Pampulha (AF 5 m, lateral mínimo 3 m e teto de 9 m da ADE);
+- casos-limite: ponto sem zoneamento, lote não identificado, sem testada, formato complexo, inconstruível,
+  sem quota, teto baixo, TO/TP ausentes = "Não verificado" na tela;
+- a rota valida a entrada e entra no freio por visitante (30 por minuto).
 """
-import math
+import json
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RAIZ / "engine"))
+sys.path.insert(0, str(RAIZ / "webapp"))
 
 from shapely.geometry import Polygon  # noqa: E402
 
-import viabilidade as V  # noqa: E402
+from viabilidade import arredondar_h, lateral_para_h, areas_por_h, resumir, quota_do_lote, parametros_ca  # noqa: E402
 
 falhas = []
 
@@ -30,198 +40,198 @@ def confere(cond, msg):
         falhas.append(msg)
 
 
-def perto(a, b, tol=0.15):
+def perto(a, b, tol=0.6):
     return a is not None and b is not None and abs(a - b) <= tol
 
 
-# ---------------------------------------------------------------- parte 1: conta pura
-print("== H da lei (Anexo XII, t.4, nota 6) ==")
-confere(V.h_da_lei(3.0) == 3 and V.h_da_lei(8.4) == 8 and V.h_da_lei(8.5) == 8 and V.h_da_lei(8.51) == 9,
-        "H 3,0→3; 8,4→8; 8,5→8 (inclusive); 8,51→9")
-confere(V.h_da_lei(2.8 * 3) == 8 and V.h_da_lei(2.7 * 5) == 13, "piso a piso 2,8 × 3 = 8,4 → 8; 2,7 × 5 = 13,5 → 13")
-confere(V.lateral_para(7, 4, None) == 1.5 and V.lateral_para(8, 4, None) == 2.3 and V.lateral_para(12, 4, None) == 2.3,
-        "lateral: 1,5 m até H 7; 2,3 m de 8 a 12 (t.4)")
-confere(perto(V.lateral_para(20, 8, None), 3.3, 1e-9) and perto(V.lateral_para(20, 4, None), 4.3, 1e-9),
-        "lateral em H 20: 2,3 + 8/8 = 3,3 (B=8) e 2,3 + 8/4 = 4,3 (B=4)")
-confere(V.lateral_para(3, 4, 3.0) == 3.0, "piso de ADE (3 m) vale acima da fórmula")
+# ---------------------------------------------------------------- regras puras (sem dados)
+confere([arredondar_h(h) for h in (3.0, 8.4, 8.5, 8.51, 9.0, 11.99, 12.5, 12.6)] == [3, 8, 8, 9, 9, 12, 12, 13],
+        "H fracionário: até 0,5 desce, acima sobe (t.4, nota 6)")
+confere([lateral_para_h(h, 4) for h in (7, 8, 12, 13, 20)] == [1.5, 2.3, 2.3, 2.55, 4.3],
+        "laterais e fundos da t.4 com B = 4: 1,5 / 2,3 / 2,3 + (H-12)/B")
+confere(lateral_para_h(5, 8, lat_piso=3.0) == 3.0, "piso de lateral da ADE prevalece sobre a fórmula")
+confere(quota_do_lote("50 se area>220m2; 25 se area<=220m2", 300) == 50.0
+        and quota_do_lote("50 se area>220m2; 25 se area<=220m2", 200) == 25.0, "quota do OM-4 pela área do lote")
+confere(quota_do_lote("sem_limite", 500) == "sem_limite" and quota_do_lote(None, 500) is None, "quota sem limite / ausente")
 
-# lote retangular 12 × 30 m, frente embaixo (y = 0), na convenção de orientar_para_desenho
-lote = Polygon([(-6, 0), (6, 0), (6, 30), (-6, 30)])
-testada = [{"rua": "RUA A", "indices_arestas": [0], "comprimento_m": 12.0}]
-af = {"RUA A": 3.0}
-c = V.curva_por_altura(lote, testada, af, None, 4, None, None, h_ate=40)
-# térreo: largura 12 − 2 × 1,5 = 9; profundidade 30 − 3 − 1,5 = 25,5
-confere(perto(c["por_h"][3][0], 9 * 25.5), f"12 × 30, AF 3, lateral 1,5: térreo {c['por_h'][3][0]} m² = 9 × 25,5")
-confere(perto(c["por_h"][10][0], (12 - 4.6) * (30 - 3 - 2.3)), f"H 10 (lateral 2,3): {c['por_h'][10][0]} m² = 7,4 × 24,7")
-# a área zera quando 2 × lateral ≥ 12 m: 2,3 + (H − 12)/4 ≥ 6 → H ≥ 26,8 → primeiro H inteiro sem área = 27
-confere(c["h_zero"] == 27 and 26 in c["por_h"] and 27 not in c["por_h"], f"lote de 12 m de frente zera em H 27 (achou {c['h_zero']})")
+# tabela sintética: 100 m² por andar até H 9, 60 m² de 10 a 14, zero em 15
+TAB = [[h, 1.5, 100.0 if h <= 9 else 60.0, "afastamentos"] for h in range(1, 15)] + [[15, 3.0, 0.0, None]]
+r = resumir(TAB, 3.0, None, 200.0, 1.0, 2.0)
+confere(r["n_volume"] == 4 and r["fim"] == "afastamentos" and r["area_volume"] == 360.0,
+        "andares param no primeiro H sem área (4 andares de 3 m, 360 m²)")
+confere(r["basico"]["andares"] == 2 and r["basico"]["limitante"] == "CA" and r["basico"]["area"] == 200.0,
+        "CA básico alcançado no 2º andar")
+confere(r["reto"] == {"andares": 3, "area": 300.0, "area_andar": 100.0},
+        "sem escalonar: 3 andares iguais de 100 m² (o 4º, de 60 m², puxaria todos para 240)")
+confere(r["maximo"]["limitante"] == "volume" and r["maximo"]["area"] == 360.0 and r["maximo"]["sobra_ca"] == 40.0,
+        "CA máximo maior que o volume: limita o volume e sobra potencial")
+r = resumir(TAB, 3.0, 7.5, 200.0, 1.0, 2.0)
+confere(r["n_volume"] == 2 and r["fim"] == "teto" and r["maximo"]["area"] == 200.0, "teto de 7,5 m: 2 andares de 3 m")
+r = resumir(TAB, 4.0, None, 200.0, 1.0, None)
+confere(r["n_volume"] == 3 and r["fim"] == "afastamentos" and r["maximo"] is None,
+        "pé-direito de 4 m pula o H 15 e para depois do zero; sem CA máximo")
+r = resumir([[h, 1.5, 50.0, "TO"] for h in range(1, 101)], 3.0, None, 100.0, 1.0, 100.0)
+confere(r["fim"] == "limite_calculo" and r["n_volume"] == 33, "tabela que não zerou até 100 m: para no limite do cálculo")
+r = resumir([[1, 1.5, 0.0, None]], 3.0, None, 100.0, 1.0, 2.0)
+confere(r["n_volume"] == 0 and r["basico"]["area"] == 0.0 and r["basico"]["limitante"] == "volume",
+        "inconstruível: nenhum andar, área possível zero")
+r = resumir(TAB, 3.0, None, None, 1.0, 2.0)
+confere(r["basico"] is None and r["maximo"] is None, "sem a área do lote não há m² (Não verificado na tela)")
 
-c_to = V.curva_por_altura(lote, testada, af, None, 4, None, 100.0, h_ate=10)
-confere(perto(c_to["por_h"][3][0], 100.0, 0.05) and c_to["por_h"][3][2] == "TO", "TO de 100 m² limita o andar e diz que foi a TO")
+# geometria sintética: lote de 2,5 m de largura não tem área com 1,5 m de cada lado (inconstruível); 6 m tem
+estreito = Polygon([(-1.25, 0), (1.25, 0), (1.25, 30), (-1.25, 30)])
+frente = [{"rua": "RUA X", "indices_arestas": [0]}]
+v = areas_por_h(estreito, frente, {"RUA X": 3.0}, None, 4, None, None)
+confere(v["tabela"][0][2] == 0.0 and v["h_zero"] == 1, "lote de 2,5 m de largura: inconstruível já no térreo")
+largo = Polygon([(-3, 0), (3, 0), (3, 30), (-3, 30)])
+v = areas_por_h(largo, frente, {"RUA X": 3.0}, None, 4, None, None)
+confere(perto(v["tabela"][0][2], 3.0 * 25.5, 0.2) and v["tabela"][0][3] == "afastamentos",
+        "lote 6 x 30 sem TP/TO: térreo = (6 - 2x1,5) x (30 - 3 - 1,5)")
+v2 = areas_por_h(largo, frente, {"RUA X": 3.0}, None, 4, 40.0, 36.0)
+confere(v2["tabela"][0][2] == 40.0 and v2["tabela"][0][3] == "TO", "TO menor que o envelope corta a área do andar")
+v3 = areas_por_h(largo, frente, {"RUA X": 3.0}, None, 4, None, 150.0)
+confere(v3["tabela"][0][2] == 30.0 and v3["tabela"][0][3] == "TP", "sem TO, a TP limita: lote de 180 m² com 150 m² permeáveis")
 
-hs, parada = V.niveis_para(c, 3.0, 9.0)
-confere(hs == [3, 6, 9] and parada == "teto", "teto 9 m, pé-direito 3 m: 3 andares (H 3, 6, 9), para no teto")
-hs, parada = V.niveis_para(c, 3.0, 8.9)
-confere(len(hs) == 2 and parada == "teto", "teto 8,9 m: só 2 andares de 3 m inteiros")
-hs, parada = V.niveis_para(c, 3.0, None)
-confere(len(hs) == 8 and parada == "afastamentos", f"sem teto: 8 andares de 3 m (o 9º teria H 27, sem área) → {len(hs)}, {parada}")
-hs, parada = V.niveis_para(c, 3.0, 2.5)
-confere(hs == [] and parada == "teto", "teto baixo (2,5 m < pé-direito): nenhum andar, limitado pelo teto")
-hs, _ = V.niveis_para(c, 2.8, 9.0)
-confere(hs == [3, 6, 8], "pé-direito 2,8: H 2,8→3, 5,6→6, 8,4→8 (nota 6)")
+# ---------------------------------------------------------------- com os dados (sobe o app)
+import app as A  # noqa: E402
 
-cen = V.cenario([100, 100, 100], 250, "teto")
-confere(cen["limitante"] == "ca" and cen["andares"] == 3 and cen["area"] == 250 and cen["ultimo_andar"] == 50 and cen["sobra_volume"] == 50,
-        "CA limita: 250 m² em 3 andares (o 3º usa 50 m²)")
-cen = V.cenario([100, 100], 250, "teto")
-confere(cen["limitante"] == "teto" and cen["area"] == 200 and cen["falta_ca"] == 50, "volume limita: 200 m², faltam 50 do CA")
-cen = V.cenario([], 250, "afastamentos")
-confere(cen["area"] == 0 and cen["limitante"] == "inconstruivel", "sem andar: 0 m², inconstruível")
-confere(V.cenario([100], None, "teto") is None, "sem potencial (CA não verificado): sem cenário, nunca 0")
+cli = A.app.test_client()
 
-print("== coeficiente com contrapartida (t.10; art. 45) ==")
-t = V.teto_ca({"ca_max": None, "ca_cent": 5.0}, "CR", None, 400)
-confere(t["valor"] == 5.0 and t["nome"] == "CA de centralidade", "Centralidade Regional: CAcent 5,0")
-t = V.teto_ca({"ca_max": 2.0, "ca_cent": 2.4}, "OP-1", True, 400)
-confere(t["valor"] == 2.4, "OP-1 em centralidade local: CAcent 2,4")
-t = V.teto_ca({"ca_max": 2.0, "ca_cent": 2.4}, "OP-1", False, 400)
-confere(t["valor"] == 2.0 and t["aviso"] is None, "OP-1 fora de centralidade: CAmax 2,0")
-t = V.teto_ca({"ca_max": 2.0, "ca_cent": 2.4}, "OP-1", None, 400)
-confere(t["valor"] == 2.0 and "2,4" in (t["aviso"] or ""), "centralidade não verificada: CAmax, com aviso do CAcent")
-t = V.teto_ca({"ca_max": 4.0, "ca_cent": 4.0}, "AGEE", None, 700)
-confere(t["valor"] is None and "720" in t["aviso"], "Agee de 700 m²: sem superação do básico (t.10, obs. 1)")
-t = V.teto_ca({"ca_max": None, "ca_cent": 1.2}, "OM-4", False, 400)
-confere(t["valor"] is None, "OM-4 fora de centralidade: não há CA acima do básico")
 
-print("== quota (unidades = área do TERRENO ÷ QT) ==")
-q = V.quota_unidades({"qt_m2_un": 17}, "OP-2", [], 597.47)
-confere(q["estado"] == "ok" and q["unidades"] == 35, "OP-2, 597 m², QT 17: 35 unidades")
-q = V.quota_unidades({"qt_m2_un": "50 se area>220m2; 25 se area<=220m2"}, "OM-4", [], 200)
-confere(q["unidades"] == 8 and q["qt"] == 25, "OM-4 de 200 m²: QT 25 → 8 unidades")
-q = V.quota_unidades({"qt_m2_un": "50 se area>220m2; 25 se area<=220m2"}, "OM-4", [], 300)
-confere(q["unidades"] == 6 and q["qt"] == 50, "OM-4 de 300 m²: QT 50 → 6 unidades")
-confere(V.quota_unidades({"qt_m2_un": "sem_limite"}, "OP-3", [], 500)["estado"] == "sem_limite", "OP-3: sem limite pela quota")
-confere(V.quota_unidades({"qt_m2_un": None}, "AGEE", [], 900)["estado"] == "nao_se_aplica", "Agee: quota não se aplica")
-confere(V.quota_unidades({"qt_m2_un": 40}, "OM-2", ["ADE Belvedere"], 900)["unidades"] == 1, "ADE Belvedere: uma unidade (unifamiliar)")
-confere(V.quota_unidades({"qt_m2_un": 40}, "OM-2", ["ADE Sao Bento"], 900)["estado"] == "nao_verificado", "ADE São Bento sem setor: Não verificado")
-confere(V.quota_unidades({"qt_m2_un": 30}, "OP-1", [], None)["unidades"] is None, "sem área do lote: sem número de unidades")
+def viab(lat, lon):
+    return A._montar_viabilidade(lat, lon)
 
-print("== casos-limite de calcular() ==")
-est = {"ca_bas": 1.0, "teto_ca": {"valor": 3.5, "nome": "CA máximo"}, "tp_pct": 20.0, "to_pct": 80.0,
-       "fator_b": 4, "af_exc": None, "lat_piso": None}
-r = V.calcular(None, None, 360, 30)
-confere(r["ok"] is False and "zoneamento" in r["motivo"], "sem zoneamento: não calcula e diz por quê")
-r = V.calcular({"sem_volume": "Não identificamos a rua de frente deste lote."}, est, 360, 30)
-confere(r["ok"] and r["sem_volume"] and r["potencial_bas"] == 360 and r["potencial_max"] == 1260 and "por_pd" not in r,
-        "sem testada: volume Não verificado, potencial pelo CA continua (360 e 1.260 m²)")
-r = V.calcular(None, est, None, 30)
-confere(r["sem_volume"] and r["potencial_bas"] is None, "lote não identificado: sem área, sem m² (nunca inventa)")
-mini = Polygon([(-1.5, 0), (1.5, 0), (1.5, 3), (-1.5, 3)])
-geo = {"poly_d": mini, "testadas": [{"rua": "RUA A", "indices_arestas": [0]}], "af_por_rua": {"RUA A": 3.0}, "faixa_tp": None, "to_m2_max": None}
-r = V.calcular(geo, dict(est, tp_pct=None, to_pct=None), 9, 30)
-p = r["por_pd"]["3.0"]
-confere(p["hs"] == [] and p["max"]["area"] == 0 and p["max"]["limitante"] == "inconstruivel", "lote de 3 × 3 com AF 3 m: inconstruível, 0 m²")
-confere(r["tp_ok"] is False and r["to_ok"] is False, "TP/TO ausentes: a resposta marca como não verificadas")
-geo = {"poly_d": lote, "testadas": testada, "af_por_rua": af, "faixa_tp": None, "to_m2_max": None}
-r = V.calcular(geo, dict(est, teto_ca={"valor": None}), 360, 2.5)
-p = r["por_pd"]["3.0"]
-confere(p["hs"] == [] and p["bas"]["limitante"] == "teto" and p["max"] is None and p["andares_teto"] == 0,
-        "teto de 2,5 m: nenhum andar de 3 m, quem limita é o teto; sem CA máximo, sem cenário máximo")
-r = V.calcular(geo, est, 360, None)
-p = r["por_pd"]["3.0"]
-confere(len(p["hs"]) == 8 and p["parada"] == "afastamentos" and p["andares_teto"] is None and r["teto_m"] is None,
-        "sem teto (Aeronáutica não verificada): para nos afastamentos, sem teto inventado")
-confere(set(r["por_pd"]) == {f"{x:.1f}" for x in V.PES_DIREITOS} and len(V.PES_DIREITOS) == 20 and V.PES_DIREITOS[-1] == 4.5,
-        "uma resposta traz os 20 pés-direitos (2,6 a 4,5 m)")
-soma = sum(r["curva"][h - 1][0] for h in p["hs"])
-confere(p["max"]["limitante"] == "afastamentos" and p["max"]["area"] == round(soma) == 1164 and p["max"]["falta_ca"] == 1260 - 1164,
-        f"12 × 30 com CA 3,5 (1.260 m²): os 8 andares somam {round(soma)} m², quem limita são os afastamentos")
-r = V.calcular(geo, dict(est, teto_ca={"valor": 3.0, "nome": "CA máximo"}), 360, None)
-p = r["por_pd"]["3.0"]
-confere(p["max"]["limitante"] == "ca" and p["max"]["area"] == 1080 and p["max"]["sobra_volume"] == 1164 - 1080,
-        f"o mesmo com CA 3,0: 1.080 m² pelo CA em {p['max']['andares']} andares; sobram 84 m² de volume")
-r = V.calcular(geo, est, 360, None, orcamento_s=0)
-confere(r["truncado_em"] == 8 and r["por_pd"]["3.0"]["parada"] == "calculo",
-        "orçamento de tempo esgotado: para no próximo afastamento novo e diz 'cálculo', sem chutar andares")
 
-# ---------------------------------------------------------------- parte 2: lotes reais
-if not (RAIZ / "data" / "geo").exists():
-    print("\n(sem data/geo: parte 2 pulada)")
+# 1. Savassi, OP-3, 597 m², via arterial
+d = viab(-19.938447, -43.937851)
+vol = d.get("volume") or {}
+confere(d["ok"] and d["sigla"] == "OP-3" and perto(d["area_lote"], 597.47, 0.1), "Savassi: OP-3, 597 m² do CTM")
+confere(d["ca_bas"] == 1.0 and d["ca_teto"] == 5.0 and d["ca_teto_nome"] == "CA máximo", "Savassi: CA 1,0 e 5,0 (t.10)")
+confere(d["quota_sem_limite"] and d["unidades"] is None, "Savassi: OP-3 sem limite de quota")
+confere(d["fator_b"] == 8 and vol.get("frentes", [{}])[0].get("af") == 4.0, "Savassi: B = 8 (OP-3) e AF 4 m (arterial)")
+confere(vol.get("completo") and vol.get("h_zero") and vol["tabela"][-1][2] == 0.0, "Savassi: tabela até o primeiro zero")
+# a área de cada andar sai do MESMO envelope da planta (_calcular_desenho) na mesma altura, limitado pela TO
+for h in (3, 9, 15, 30):
+    desenho = A._calcular_desenho(-19.938447, -43.937851, float(h))
+    linha = next(l for l in vol["tabela"] if l[0] == h)
+    esperado = min(desenho["envelope_area"], vol["to_m2"], vol["area_desenho"] - vol["tp_m2"])
+    confere(perto(linha[2], esperado, 0.15), f"Savassi: andar com laje a {h} m = envelope da planta limitado pela TO "
+                                            f"({linha[2]} x {round(esperado, 1)})")
+r = resumir(vol["tabela"], 3.0, 46.0, d["area_lote"], d["ca_bas"], d["ca_teto"])
+confere(r["maximo"]["limitante"] == "CA" and r["maximo"]["andares"] == 10 and perto(r["maximo"]["area"], 2987.35, 0.05),
+        "Savassi, teto 46 m, pé-direito 3 m: 2.987 m² em 10 andares, limitado pelo CA")
+confere(r["n_volume"] == 15 and r["fim"] == "teto", "Savassi: 15 andares cabem até o teto de 46 m")
+confere(r["reto"]["area"] < r["maximo"]["area"] and r["reto"]["andares"] * r["reto"]["area_andar"] >= r["reto"]["area"] - 0.1,
+        f"Savassi: sem escalonar cabe menos ({r['reto']['area']} m² em {r['reto']['andares']} andares iguais)")
+r28 = resumir(vol["tabela"], 2.8, 46.0, d["area_lote"], d["ca_bas"], d["ca_teto"])
+confere(r28["n_volume"] == 16, "Savassi: com 2,8 m cabem 16 andares (16 x 2,8 = 44,8 m)")
+
+# 2. Esquina, CR (Centralidade Regional): CAcent, 2 testadas
+d = viab(-19.931656, -43.969709)
+vol = d.get("volume") or {}
+confere(d["sigla"] == "CR" and d["ca_teto"] == 5.0 and d["ca_teto_nome"] == "CA de centralidade",
+        "esquina CR: vale o CA de centralidade 5,0 (art. 108, § 2º; t.10 não tem CAmax)")
+confere(len(vol.get("frentes") or []) == 2 and all(f["af"] == 3.0 for f in vol["frentes"]), "esquina: 2 frentes LOCAL, AF 3 m cada")
+
+# 3. Índice cadastral do teste de regressão (OP-1, ~1000 m²)
+from indice_cadastral import buscar_por_indice  # noqa: E402
+g = buscar_por_indice("863004A004 0034", A.EXTRAS.get("indice_cadastral"), A.EXTRAS.get("lote_ctm"))
+d = viab(g["lat"], g["lon"])
+confere(d["sigla"] == "OP-1" and d["ca_bas"] == 1.0 and perto(d["area_lote"], 1000, 50), "índice 863004A004 0034: OP-1, ~1000 m²")
+if d.get("quota"):
+    confere(d["unidades"] == int(d["area_lote"] // d["quota"]), "índice: unidades = área do terreno ÷ quota")
+confere(d.get("volume") is not None, "índice: volume calculado")
+
+# 4. Pampulha: AF 5 m e lateral 3 m da ADE; teto de 9 m (Anexo XII, t.12)
+res = A.consultar(-19.855009, -43.965626, A.ZON, A.ADE, A.VIA, A.EXTRAS)
+alt_ade = (res["ficha"].get("especiais") or {}).get("alt_max")
+d = viab(-19.855009, -43.965626)
+vol = d.get("volume") or {}
+confere(d["af_exc"] == 5.0 and d["lat_piso"] == 3.0 and vol["tabela"][0][1] == 3.0, "Pampulha: AF 5 m e lateral mínimo 3 m")
+confere(alt_ade == 9.0, "Pampulha: teto de 9 m da ADE no motor")
+r = resumir(vol["tabela"], 3.0, alt_ade, d["area_lote"], d["ca_bas"], d["ca_teto"])
+confere(r["n_volume"] == 3 and r["fim"] == "teto", "Pampulha: teto baixo, 3 andares de 3 m")
+r = resumir(vol["tabela"], 3.2, alt_ade, d["area_lote"], d["ca_bas"], d["ca_teto"])
+confere(r["n_volume"] == 2, "Pampulha: com 3,2 m só 2 andares cabem em 9 m")
+confere(d["unidades"] is not None or "Não verificado" in (d["unidades_txt"] or "") or d["quota"] is not None,
+        "Pampulha: unidades com número ou dito Não verificado")
+
+# 5. casos-limite reais
+d = viab(-19.870788, -43.887844)
+confere(d["ok"] is False and "zoneamento" in d["motivo"], "ponto sem zoneamento: não há o que estudar")
+d = viab(-19.966478, -43.996514)
+confere(d["ok"] and d["volume"] is None and d["area_lote"] is None and "não identificado" in d["motivo_volume"],
+        "lote não identificado: sem volume e sem área (Não verificado)")
+d = viab(-19.985713, -43.960746)
+confere(d["ok"] and d["volume"] is None and "rua de frente" in (d["motivo_volume"] or ""), "lote sem testada: andares Não verificado")
+d = viab(-19.888182, -43.975147)
+confere(d["ok"] and d["volume"] is None and "complexo" in (d["motivo_volume"] or ""), "lote de formato complexo: andares Não verificado")
+d = viab(-19.868093, -43.922351)   # sobra de lote de 24 m² com 9 m de frente: o AF de 3 m já consome a profundidade
+r = resumir(d["volume"]["tabela"], 3.0, None, d["area_lote"], d["ca_bas"], d["ca_teto"])
+confere(d["area_lote"] < 30 and r["n_volume"] == 0 and r["basico"]["area"] == 0.0, "lote inconstruível pelos afastamentos: nenhum andar")
+d = viab(-19.837111, -43.906039)   # PA-1: TP 95% e TO 3%. Com a permeabilidade como faixa desenhada saía "sem área"
+r = resumir(d["volume"]["tabela"], 3.0, None, d["area_lote"], d["ca_bas"], d["ca_teto"])
+confere(d["to_pct"] == 3.0 and r["n_volume"] > 0 and r["terreo_limitante"] == "TO" and perto(r["terreo_area"], d["volume"]["to_m2"], 0.1),
+        "PA-1 (TP 95%, TO 3%): constrói os 3% da TO; a permeabilidade cabe nos afastamentos")
+d = viab(-19.87982, -43.961569)
+confere(d["sigla"] == "AGEE" and d["area_lote"] < 720 and d["ca_teto"] is None and d["unidades"] is None
+        and "residencial" in d["unidades_txt"], "Agee com menos de 720 m²: sem potencial com outorga e sem quota (art. 110)")
+
+# ---------------------------------------------------------------- a rota
+resp = cli.post("/consulta/viabilidade", json={"lat": "x", "lon": 1})
+confere(resp.status_code == 400, "rota: entrada inválida = 400")
+resp = cli.post("/consulta/viabilidade", json={"lat": -23.5, "lon": -46.6})
+confere(resp.status_code == 400, "rota: ponto fora de BH = 400")
+ip = {"CF-Connecting-IP": "203.0.113.77"}
+codigos = [cli.post("/consulta/viabilidade", json={"lat": -19.938447, "lon": -43.937851}, headers=ip).status_code
+           for _ in range(31)]
+confere(codigos[:30] == [200] * 30 and codigos[30] == 429, "rota: freio por visitante, 30 por minuto")
+corpo = cli.post("/consulta/viabilidade", json={"lat": -19.938447, "lon": -43.937851},
+                 headers={"CF-Connecting-IP": "203.0.113.78"}).get_json()
+confere(len(json.dumps(corpo)) < 20000, f"rota: resposta pequena ({len(json.dumps(corpo))} bytes)")
+
+# ---------------------------------------------------------------- o JavaScript faz a mesma conta
+node = shutil.which("node")
+if not node:
+    print("AVISO Node não instalado: a conferência do viabilidade.js foi pulada")
 else:
-    print("\n== lotes reais (sem rede) ==")
-    sys.path.insert(0, str(RAIZ / "webapp"))
-    import app as A  # noqa: E402
-    A._montar_cindacta = lambda lat, lon: {"disponivel": None}       # CINDACTA "não respondeu"
-    A.montar_altimetria = lambda ponto: {"ok": False}                # patrimônio "não respondeu"
-    cli = A.app.test_client()
+    casos = []
+    for lat, lon in [(-19.938447, -43.937851), (-19.931656, -43.969709), (-19.855009, -43.965626), (-19.837111, -43.906039)]:
+        d = viab(lat, lon)
+        for pe, teto in [(3.0, None), (2.8, 46.0), (3.5, 9.0), (4.2, 30.0), (2.5, None)]:
+            casos.append({"tab": d["volume"]["tabela"], "pe": pe, "teto": teto, "area": d["area_lote"],
+                          "bas": d["ca_bas"], "max": d["ca_teto"],
+                          "py": resumir(d["volume"]["tabela"], pe, teto, d["area_lote"], d["ca_bas"], d["ca_teto"])})
+    js = ("const V=require(process.argv[1]);let n=0,m=[];const C=JSON.parse(require('fs').readFileSync(0,'utf8'));"
+          "for(const c of C){const r=V.resumir(c.tab,c.pe,c.teto,c.area,c.bas,c.max);"
+          "const k=['n_volume','area_volume','fim','terreo_area','basico','maximo','andares','reto'];"
+          "for(const x of k){const a=JSON.stringify(r[x]),b=JSON.stringify(c.py[x]);if(a!==b)m.push(x+': '+a+' x '+b)}n++}"
+          "console.log(JSON.stringify({n,m:m.slice(0,5)}))")
+    # o resultado do Python passa pelo JSON.parse do Node antes de comparar: 597.0 e 597 viram o mesmo número
+    out = subprocess.run([node, "-e", js, str(RAIZ / "webapp" / "static" / "viabilidade.js")],
+                         input=json.dumps(casos), capture_output=True, text=True, timeout=60)
+    try:
+        rel = json.loads(out.stdout.strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        rel = {"n": 0, "m": [out.stderr[-400:]]}
+    confere(rel["n"] == len(casos) and not rel["m"], f"viabilidade.js = engine/viabilidade.py em {rel['n']} casos {rel['m']}")
 
-    def viab(lat, lon, teto=None):
-        return cli.post("/consulta/viabilidade", json={"lat": lat, "lon": lon, "teto_m": teto})
-
-    SAV = (-19.938447, -43.937851)
-    rr = viab(*SAV, 29)
-    d = rr.get_json()
-    confere(rr.status_code == 200 and d["ok"], "Savassi (OP-3, 597 m²): rota responde")
-    confere(d["potencial_bas"] == 597 and d["potencial_max"] == 2987, f"Savassi: 597 × 1,0 e × 5,0 = {d['potencial_bas']} e {d['potencial_max']} m²")
-    p = d["por_pd"]["3.0"]
-    confere(p["andares_teto"] == 9 and len(p["hs"]) == 9 and p["parada"] == "teto", "Savassi, teto 29 m ÷ 3 m: 9 andares")
-    confere(all(a <= d["to_m2"] + 0.1 for a, _l, _x in d["curva"]), "nenhum andar passa da TO (80%)")
-    # a mesma geometria do estudo interativo: a projeção do andar com H = h é a mancha de /consulta/estudo na altura h
-    for h in (3, 9, 15, 27):
-        e = cli.post("/consulta/estudo", json={"lat": SAV[0], "lon": SAV[1], "altura": h, "altura_maxima": 100}).get_json()
-        confere(perto(d["curva"][h - 1][0], e["mancha_area"], 0.2) and perto(d["curva"][h - 1][1], e["lateral_m"], 0.01),
-                f"H {h}: {d['curva'][h - 1][0]} m² e lateral {d['curva'][h - 1][1]} m = estudo interativo ({e['mancha_area']} m², {e['lateral_m']} m)")
-    cen = p["max"]
-    soma = sum(d["curva"][h - 1][0] for h in p["hs"])
-    confere(cen["area"] == min(2987, round(soma)), f"Savassi: área = menor entre 2.987 (CA) e {round(soma)} (volume) = {cen['area']}")
-
-    d0 = viab(*SAV).get_json()
-    confere(d0["teto_m"] is None and d0["por_pd"]["3.0"]["andares_teto"] is None,
-            "Savassi sem teto informado: não inventa teto (Aeronáutica fica Não verificado na tela)")
-
-    ESQ = (-19.931656, -43.969709)
-    d = viab(*ESQ, 45).get_json()
-    confere(d["ok"] and d["potencial_max"] == round(393.45 * 5) and d["por_pd"]["3.0"]["andares_teto"] == 15,
-            f"esquina (CR, 2 testadas): CA de centralidade 5,0 → {d['potencial_max']} m²; teto 45 m → 15 andares")
-
-    from indice_cadastral import buscar_por_indice  # noqa: E402
-    g = buscar_por_indice("863004A004 0034", A.EXTRAS.get("indice_cadastral"), A.EXTRAS.get("lote_ctm"))
-    d = viab(g["lat"], g["lon"], 75).get_json()
-    area = d["potencial_bas"]
-    confere(d["ok"] and 950 <= area <= 1050 and abs(d["potencial_max"] - 2 * area) <= 1,
-            f"índice 863004A004 0034 (OP-1, ~1.000 m²): básico {area} m², máximo (CA 2,0) {d['potencial_max']} m²")
-
-    # Pampulha: altimetria da ADE (9 m) vale mesmo que a página mande teto maior
-    d = viab(-19.855009, -43.965626, 40).get_json()
-    confere(d["teto_m"] == 9.0 and d["por_pd"]["3.0"]["andares_teto"] == 3, "ADE Pampulha: teto de 9 m da ADE prevalece sobre o informado (40 m)")
-
-    print("== validação e freio da rota ==")
-    confere(viab(-23.55, -46.63).status_code == 400, "ponto fora de BH: 400")
-    confere(viab(*SAV, 0).status_code == 400 and viab(*SAV, 999).status_code == 400 and viab(*SAV, "abc").status_code == 400,
-            "teto 0, 999 ou texto: 400")
-    confere(cli.post("/consulta/viabilidade", json={"lat": "x"}).status_code == 400, "lat inválida: 400")
-    confere("/consulta/viabilidade" in A._TETO_POR_MIN, "rota no teto por visitante (_TETO_POR_MIN)")
-    with A.app.test_request_context("/consulta/viabilidade", method="POST"):
-        confere(A._e_pedido_pesado(), "rota conta como pedido pesado no porteiro")
-
-    print("== página ==")
-    html = cli.get(f"/consulta?lat={SAV[0]}&lon={SAV[1]}").get_data(as_text=True)
-    confere('id="viabilidade"' in html and 'id="dados-viab"' in html and "viab.js" in html, "a ficha traz o estudo de viabilidade e o viab.js")
-    confere('data-estudo-tipo="viab"' in html and 'data-estudo-tipo="sol"' in html, "seletor Viabilidade | Sol na aba Estudos")
-    i = html.index('id="viabilidade"')
-    trecho = html[i:html.index("</section>", i)]
-    confere("Não verificado" in trecho and "Aeronáutica" in trecho, "CINDACTA sem resposta: Teto de altura = Não verificado (Aeronáutica)")
-    confere("2.987" in trecho and "597" in trecho, "potenciais 597 e 2.987 m² na página")
-    confere("não substitui responsável técnico" in trecho and "O que esta conta não verifica" in trecho, "aviso e lista do que não verifica")
-    # quota na ficha da lei: área do terreno ÷ QT (antes era o potencial básico ÷ QT)
-    hl = cli.get(f"/consulta?indice=863004A004%200034").get_data(as_text=True)
-    j = hl.index('id="potencial-construtivo"')
-    bloco = hl[j:hl.index("</section>", j)]
-    esperado = int(area // 30)
-    confere(f"≈ {esperado}" in bloco, f"A lei, potencial: unidades = {area} m² ÷ 30 = {esperado}")
+    # o texto da tela: Não verificado onde falta dado e o aviso de sempre
+    d = viab(-19.938447, -43.937851)
+    d["to_pct"] = d["tp_pct"] = None
+    est = {"tetos": {"cindacta": "nao_verificado", "patrimonio": "nao_verificado"}, "iptu_area": 376.0}
+    js2 = ("const V=require(process.argv[1]);const a=JSON.parse(require('fs').readFileSync(0,'utf8'));"
+           "process.stdout.write(V.html(a.d,a.e,3))")
+    out = subprocess.run([node, "-e", js2, str(RAIZ / "webapp" / "static" / "viabilidade.js")],
+                         input=json.dumps({"d": d, "e": est}), capture_output=True, text=True, timeout=60)
+    h = out.stdout
+    confere("Altura da Aeronáutica (CINDACTA): Não verificado" in h, "tela: CINDACTA não consultado = Não verificado")
+    confere("Taxa de ocupação (TO): Não verificado" in h and "Taxa de permeabilidade (TP): Não verificado" in h,
+            "tela: TO/TP ausentes = Não verificado")
+    confere("Altura liberada no lote: falta verificar a Aeronáutica (CINDACTA)" in h, "tela: andares sem teto verificado vêm com alerta")
+    confere("Não substitui responsável técnico" in h and "Plano Diretor está em revisão" in h, "tela: aviso de estimativa")
+    confere("De onde vêm estes dados?" in h and "Anexo XII, tabela 4" in h, "tela: bloco de fontes com a tabela da lei")
 
 print()
-if falhas:
-    print(f"{len(falhas)} FALHA(S)")
-    sys.exit(1)
-print("Tudo certo.")
+print(f"{len(falhas)} falha(s)" if falhas else "Viabilidade ok — todas as conferências bateram.")
+sys.exit(1 if falhas else 0)
