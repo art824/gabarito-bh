@@ -133,3 +133,14 @@
 .hero .prova-abaixo .confianca-card { display: flex; width: 100%; max-width: none; }
 .hero .prova-abaixo .confianca-corpo { flex: 1; }
 .hero .container.prova-abaixo { display: block; }
+
+/* um banner por recurso: texto de um lado, prévia do outro, alternando */
+.est2 > * { min-width: 0; }
+.est2-lista { flex-wrap: wrap; row-gap: 6px; }
+.para-quem { font-size: 14px; line-height: 1.6; opacity: .82; max-width: 560px; }
+#a-ficha .para-quem { margin: -26px 0 30px; max-width: 640px; }
+.baixar-botoes p { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 14px 0 0; font-size: 14px; }
+.baixar-botoes p a { color: inherit; font-weight: 600; text-underline-offset: 4px; }
+#baixar-cad .tag-novo { margin-right: 6px; }
+/* "antes e depois" agora cai numa faixa escura: as peças de dentro usam a paleta escura (o fundo da faixa não muda) */
+#antes-depois > .container { --papel: #1A1A1A; --papel-vivo: #242424; --elevado: #2A2A2A; --tinta: #F2EDE0; --tinta-2: #C9C5BA; --grafite: #9C988D; --terra: #E08D74; --linha: #3A3A3A; --ok: #C9C5BA; color: var(--tinta); }

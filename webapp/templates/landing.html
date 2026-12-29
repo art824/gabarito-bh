@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block titulo %}Gabarito: zoneamento de lote em BH e DXF (SIURBE, BHMAP){% endblock %}
-{% block descricao %}Zoneamento, coeficientes e afastamentos de um lote de BH por endereço. Baixe o lote em DXF para CAD; o entorno em 3D vem em breve. Grátis e sem cadastro.{% endblock %}
+{% block descricao %}Busque um lote de BH e veja o que pode construir, transporte, o que tem por perto, sol, vento, DXF e o mercado do bairro. Grátis e sem cadastro.{% endblock %}
 
 {% block cabeca %}<link rel="stylesheet" href="{{ asset('onde.css') }}"><link rel="stylesheet" href="{{ asset('abas.css') }}"><link rel="stylesheet" href="{{ asset('inicio.css') }}"><link rel="stylesheet" href="{{ asset('inicio2.css') }}"><script src="{{ asset('abas.js') }}" defer></script>{% endblock %}
 {% block conteudo %}
@@ -21,9 +21,9 @@
         Os parâmetros urbanísticos de qualquer lote de BH, em segundos.
       </p>
       <p class="apoio">
-        Zoneamento, coeficientes, afastamentos, proteção cultural e altura do
-        CINDACTA, direto das camadas oficiais da Prefeitura. Com o desenho do
-        lote e o arquivo para o CAD.
+        Busque o lote uma vez e escolha o que ver: o que pode construir,
+        transporte, o que tem por perto, sol e vento, arquivo para o CAD e o
+        mercado do bairro.
       </p>
       <div class="peca" data-escolha>
         {% include "_escolha.html" %}
@@ -72,8 +72,9 @@
 
 <section class="faixa-escura" id="a-ficha">
   <div class="container reveal">
-    <p class="rotulo-secao">A ficha</p>
+    <p class="rotulo-secao">A ficha do lote</p>
     <h2 class="titulo-secao">Tudo que você levantaria em horas na Prefeitura, numa consulta só.</h2>
+    <p class="para-quem">Para quem vai comprar um terreno, projetar ou reformar: saber o que a lei permite antes de gastar com projeto.</p>
 
     <div class="fc" id="ficha-carrossel">
       <div class="fc-foco">
@@ -105,66 +106,7 @@
     ]</script>
 
     <div class="cta-meio">
-      <a class="botao botao-claro" href="/consulta" data-ga="cta_consultar" data-ga-onde="home_a_ficha">Consultar um lote agora →</a>    </div>
-  </div>
-</section>
-
-<section class="faixa" id="antes-depois">
-  <div class="container reveal">
-    <p class="rotulo-secao">Antes e depois</p>
-    <h2 class="titulo-secao">O caminho até os parâmetros de um lote...</h2>
-    <div class="versus">
-      <div class="versus-lado">
-        <span class="versus-titulo">Hoje · sem o Gabarito</span>
-        <ol class="versus-lista">
-          <li><b>SIURBE / Ibed</b><span>exige índice cadastral + CPF + cadastro</span></li>
-          <li><b>Consulta ao GeoSiurbe</b><span>os parâmetros urbanísticos ficam num serviço à parte</span></li>
-          <li><b>Plantas CP online</b><span>porque o croqui do Ibed não é a planta aprovada</span></li>
-          <li><b>BHMAP</b><span>~200 camadas — saber qual ligar é com você</span></li>
-          <li><b>Anexo XII na mão</b><span>fórmulas condicionais + dezenas de exceções de ADE</span></li>
-          <li><b>Altura do CINDACTA</b><span>consulta à parte, e o número do Ibed pode estar desatualizado</span></li>
-        </ol>
-      </div>
-      <div class="versus-meio" aria-hidden="true">→</div>
-      <div class="versus-lado">
-        <span class="versus-titulo versus-titulo-terra">Com o Gabarito</span>
-        <div class="versus-uno">
-          <div class="versus-uno-miolo">
-            <b>1 busca.</b>
-            <p>Endereço ou índice cadastral → ficha com os parâmetros da zona, as principais exceções e o desenho do lote em escala.</p>
-          </div>
-          <span class="versus-selo mono">sem cadastro · sem CPF · na hora</span>
-        </div>
-      </div>
-    </div>
-    <div class="prova-cta">
-      <p class="versus-prova">O plantão on-line de regulação urbana da Prefeitura de BH distribuiu <b>mais de 3,3 mil senhas em 2025</b> (<a href="https://prefeitura.pbh.gov.br/politica-urbana/informes-tecnicos/plantao-line-de-regulacao-urbana-oferece-orientacao-gratuita-populacao" rel="noopener">fonte: PBH, 26/03/2026</a>) — gente fazendo fila pra perguntar o que esta página responde em segundos.</p>
-      <a class="botao" href="/consulta" data-ga="cta_consultar" data-ga-onde="home_pular_fila">Pular a fila →</a>
-    </div>
-  </div>
-</section>
-
-<section class="faixa-escura" id="baixar-cad">
-  <div class="container reveal">
-    <div class="card3d card3d-sobe" id="baixar-3d">
-      <div class="card3d-texto">
-        <p class="rotulo-secao"><span class="tag-novo">Em breve</span>Entorno em 3D</p>
-        <h2 class="titulo-secao">Baixe o lote com a volumetria do entorno, em 3D.</h2>
-        <p>Além do lote, você leva os prédios em volta, num raio de 150, 300 ou 500 m, com a altura de cada um. É o que falta para estudar insolação, vista, gabarito da rua e o impacto de um volume novo, direto no SketchUp, Rhino, Blender, ArchiCAD ou AutoCAD.</p>
-        <ul class="card3d-lista">
-          <li><b>Você escolhe o que baixar.</b> Lote, prédios do entorno, ruas e o terreno (topografia), em malha de 5 m ou 10 m, ou de 1 m até 150 m de raio.</li>
-          <li><b>DAE (SketchUp), DXF 3D ou OBJ.</b> E coordenadas em UTM real, para alinhar com o DXF do lote.</li>
-          <li><b>O download ainda não está liberado.</b> Na ficha você já vê as opções e o tamanho do arquivo.</li>
-        </ul>
-        <div class="cta-meio">
-          <a class="botao botao-claro" href="/baixar-lote-dxf-bh#entorno-3d" data-ga="cta_3d" data-ga-onde="home_baixar_3d">Ver como funciona →</a>
-          <a class="botao botao-claro" href="/baixar-lote-dxf-bh" data-ga="cta_dxf" data-ga-onde="home_baixar_cad">Só o lote em DXF (já disponível) →</a>
-        </div>
-      </div>
-      <figure class="card3d-fig">
-        <video class="laco" muted loop playsinline preload="none" data-poster="{{ asset('home-volume.jpg') }}" data-src="{{ asset('home-volume.mp4') }}" aria-label="Prédios de um trecho de Belo Horizonte em 3D, girando, com o lote em destaque"></video>
-        <figcaption class="mono">Modelo real de um lote de BH, raio de 300 m. Prédios: Overture Maps e OpenStreetMap; altura e curvas de nível: Prefeitura de BH (2015).</figcaption>
-      </figure>
+      <a class="botao botao-claro" href="/consulta" data-ga="cta_consultar" data-ga-onde="home_a_ficha">Consultar um lote agora →</a>
     </div>
   </div>
 </section>
@@ -173,25 +115,79 @@
   <div class="container reveal est2 est2-inv">
     <div>
       <p class="rotulo-secao">Estudos</p>
-      <h2 class="titulo-secao">Veja o sol no seu lote antes de desenhar.</h2>
-      <p>Sombras em qualquer dia e hora sobre os prédios vizinhos, o caminho do sol no céu, as horas de sol no chão e a altura que a lei permite.</p>
-      <ul class="est2-lista"><li><b>Sol</b> na ficha, aba Estudos</li><li><b>Vento</b> em 3D, na mesma aba</li></ul>
+      <h2 class="titulo-secao">Veja se o terreno serve, antes de desenhar.</h2>
+      <p>Quantos metros quadrados e andares cabem, onde bate sol e de onde vem o vento. As sombras saem em qualquer dia e hora, sobre os prédios vizinhos.</p>
+      <p class="para-quem"><b>Vai comprar ou morar:</b> descubra se o quintal ou a janela vão ficar na sombra. <b>Estudante ou arquiteto:</b> comece o partido já sabendo por onde vêm o sol e o vento.</p>
+      <ul class="est2-lista"><li><b>Viabilidade</b> m² e andares</li><li><b>Sol</b> e sombra</li><li><b>Vento</b> em 3D</li></ul>
       <div class="cta-meio"><a class="botao" href="/consulta" data-ga="cta_consultar" data-ga-onde="home_estudos">Estudar um lote →</a></div>
     </div>
     <figure class="quadro"><video class="laco" muted loop playsinline preload="none" data-poster="{{ asset('home-estudos.jpg') }}" data-src="{{ asset('home-estudos.mp4') }}" aria-label="O sol e o vento passando por um lote e seus vizinhos, em 3D"></video><figcaption class="mono">Ilustração sobre prédios reais de um lote de BH.</figcaption></figure>
   </div>
 </section>
 
+<section class="faixa-escura" id="transporte">
+  <div class="container reveal est2">
+    <div>
+      <p class="rotulo-secao">Transporte</p>
+      <h2 class="titulo-secao">Como se sai daqui?</h2>
+      <p>As linhas de ônibus e metrô perto do lote, para onde elas vão e quanto tempo leva até o Centro e outros destinos.</p>
+      <p class="para-quem"><b>Vai morar ou trabalhar ali:</b> saiba como será o caminho antes de assinar contrato. <b>Arquiteto ou estudante:</b> a análise de acesso do terreno já vem pronta.</p>
+      <div class="cta-meio"><a class="botao botao-claro" href="/consulta" data-ga="cta_consultar" data-ga-onde="home_transporte">Ver o transporte de um lote →</a></div>
+    </div>
+    {% include "home/_transporte.html" %}
+  </div>
+</section>
 
+<section class="faixa" id="por-perto">
+  <div class="container reveal est2 est2-inv">
+    <div>
+      <p class="rotulo-secao">O que tem por perto</p>
+      <h2 class="titulo-secao">Escola, posto de saúde, praça: dá para ir a pé?</h2>
+      <p>O lugar mais perto de cada tipo e quantos há a 5, 10 e 15 minutos de caminhada: escolas, saúde, praças e parques. E os projetos de obra aprovados na vizinhança.</p>
+      <p class="para-quem"><b>Família procurando onde morar:</b> confira o entorno sem precisar rodar o bairro. <b>Quem vai comprar:</b> veja o que já foi aprovado para construir ali perto.</p>
+      <div class="cta-meio"><a class="botao" href="/consulta" data-ga="cta_consultar" data-ga-onde="home_perto">Ver o entorno de um lote →</a></div>
+    </div>
+    {% include "home/_perto.html" %}
+  </div>
+</section>
 
-{# Explore a cidade pela lei (v5, enquadramento de 23/12/2026; antes "a pergunta ao contrário"). As faixas alternam escuro/claro pela posição: esta entra escura. A frase é a
-   mesma de /onde; aqui ela só monta o link (o índice de 6 MB só desce lá). #}
+<section class="faixa-escura" id="baixar-cad">
+  <div class="container reveal est2" id="baixar-3d">
+    <div>
+      <p class="rotulo-secao">Baixar arquivos</p>
+      <h2 class="titulo-secao">Leve o lote para o seu programa.</h2>
+      <p>O lote sai em DXF, em camadas e em coordenadas UTM reais, para abrir no CAD.</p>
+      <p class="para-quem"><b>Arquiteto ou estudante de arquitetura:</b> comece o desenho com o lote no lugar certo, sem redesenhar a partir de um print de mapa.</p>
+      <p><span class="tag-novo">Em breve</span> <b>Entorno em 3D:</b> os prédios em volta, num raio de 150, 300 ou 500 m, com a altura de cada um, mais ruas e terreno, em DAE (SketchUp), DXF 3D ou OBJ. O download ainda não está liberado.</p>
+      <div class="cta-meio baixar-botoes">
+        <a class="botao botao-claro" href="/consulta" data-ga="cta_consultar" data-ga-onde="home_baixar">Baixar o DXF de um lote →</a>
+        <p><a href="/baixar-lote-dxf-bh" data-ga="cta_dxf" data-ga-onde="home_baixar_cad">Como funciona o DXF</a> <a href="/baixar-lote-dxf-bh#entorno-3d" data-ga="cta_3d" data-ga-onde="home_baixar_3d">Como vai ser o 3D</a></p>
+      </div>
+    </div>
+    <figure class="quadro"><video class="laco" muted loop playsinline preload="none" data-poster="{{ asset('home-volume.jpg') }}" data-src="{{ asset('home-volume.mp4') }}" aria-label="Prédios de um trecho de Belo Horizonte em 3D, girando, com o lote em destaque"></video><figcaption class="mono">Modelo real de um lote de BH, raio de 300 m. Prédios: Overture Maps e OpenStreetMap; altura e curvas de nível: Prefeitura de BH (2015).</figcaption></figure>
+  </div>
+</section>
+
+<section class="faixa" id="mercado">
+  <div class="container reveal est2 est2-inv">
+    <div>
+      <p class="rotulo-secao">Mercado do bairro · aqui o assunto muda</p>
+      <h2 class="titulo-secao">Do lote para o bairro: quanto vale o m² das compras?</h2>
+      <p>O valor por m² que a Prefeitura considerou no ITBI (o imposto pago na compra), para terreno, apartamento e casa, além das obras do bairro. Não é o preço deste lote nem uma avaliação.</p>
+      <p class="para-quem"><b>Quem está escolhendo onde comprar:</b> compare o bairro com os vizinhos e veja como mudou ano a ano.</p>
+      <div class="cta-meio"><a class="botao" href="/consulta" data-ga="cta_consultar" data-ga-onde="home_mercado">Ver o mercado de um bairro →</a></div>
+    </div>
+    {% include "home/_mercado.html" %}
+  </div>
+</section>
+
 <section class="faixa-escura" id="encontrar">
   <div class="container reveal exp2">
     <div>
       <p class="rotulo-secao"><span class="tag-novo">Em breve</span>Explorar a cidade</p>
       <h2 class="titulo-secao">Onde em BH a lei deixa construir mais?</h2>
       <p>Em vez de consultar um lote de cada vez, olhe a cidade inteira: regional, bairro, lote.</p>
+      <p class="para-quem"><b>Ainda sem endereço?</b> Para quem procura onde comprar ou quer entender a cidade pela lei.</p>
       <div class="exp2-perguntas">
         <a href="/onde#c=alto" data-ga="cta_buscar" data-ga-onde="home_pronta_alto">Construir mais</a>
         <a href="/onde#c=baixo" data-ga="cta_buscar" data-ga-onde="home_pronta_baixo">Bairro baixo</a>
@@ -264,13 +260,52 @@
   </div>
 </section>
 
+<section class="faixa-escura" id="antes-depois">
+  <div class="container reveal">
+    <p class="rotulo-secao">Antes e depois</p>
+    <h2 class="titulo-secao">O caminho até os parâmetros de um lote...</h2>
+    <div class="versus">
+      <div class="versus-lado">
+        <span class="versus-titulo">Hoje · sem o Gabarito</span>
+        <ol class="versus-lista">
+          <li><b>SIURBE / Ibed</b><span>exige índice cadastral + CPF + cadastro</span></li>
+          <li><b>Consulta ao GeoSiurbe</b><span>os parâmetros urbanísticos ficam num serviço à parte</span></li>
+          <li><b>Plantas CP online</b><span>porque o croqui do Ibed não é a planta aprovada</span></li>
+          <li><b>BHMAP</b><span>~200 camadas — saber qual ligar é com você</span></li>
+          <li><b>Anexo XII na mão</b><span>fórmulas condicionais + dezenas de exceções de ADE</span></li>
+          <li><b>Altura do CINDACTA</b><span>consulta à parte, e o número do Ibed pode estar desatualizado</span></li>
+        </ol>
+      </div>
+      <div class="versus-meio" aria-hidden="true">→</div>
+      <div class="versus-lado">
+        <span class="versus-titulo versus-titulo-terra">Com o Gabarito</span>
+        <div class="versus-uno">
+          <div class="versus-uno-miolo">
+            <b>1 busca.</b>
+            <p>Endereço ou índice cadastral → ficha com os parâmetros da zona, as principais exceções e o desenho do lote em escala.</p>
+          </div>
+          <span class="versus-selo mono">sem cadastro · sem CPF · na hora</span>
+        </div>
+      </div>
+    </div>
+    <div class="prova-cta">
+      <p class="versus-prova">O plantão on-line de regulação urbana da Prefeitura de BH distribuiu <b>mais de 3,3 mil senhas em 2025</b> (<a href="https://prefeitura.pbh.gov.br/politica-urbana/informes-tecnicos/plantao-line-de-regulacao-urbana-oferece-orientacao-gratuita-populacao" rel="noopener">fonte: PBH, 26/03/2026</a>) — gente fazendo fila pra perguntar o que esta página responde em segundos.</p>
+      <a class="botao" href="/consulta" data-ga="cta_consultar" data-ga-onde="home_pular_fila">Pular a fila →</a>
+    </div>
+  </div>
+</section>
+
 <section class="faixa" id="perguntas">
   <div class="container reveal">
     <p class="rotulo-secao">Perguntas frequentes</p>
     <h2 class="titulo-secao">Dúvidas comuns sobre o Gabarito.</h2>
     <div class="faq">
+      <details class="faq-item"><summary><h3>O que dá para ver depois de buscar um lote?</h3></summary><p>Você escolhe: a ficha (o que pode construir), os estudos (m² e andares, sol e vento), o transporte, o que tem por perto, os arquivos para baixar e, sobre o bairro, o mercado.</p></details>
+      <details class="faq-item"><summary><h3>De onde vêm o transporte e o que tem por perto?</h3></summary><p>Dos dados abertos da Prefeitura de BH. Os ônibus usam os horários programados de um dia útil; os tempos do metrô são estimados. As caminhadas são uma aproximação pela distância em linha reta. Trânsito e atrasos não entram na conta.</p></details>
+      <details class="faq-item"><summary><h3>O mercado do bairro mostra o preço do lote?</h3></summary><p>Não. É o valor por m² que a Prefeitura considerou para calcular o ITBI nas compras do bairro. Não é preço de anúncio nem avaliação, e não deve ser multiplicado pela área do lote.</p></details>
+      <details class="faq-item"><summary><h3>Já dá para baixar o entorno em 3D?</h3></summary><p>Ainda não: está em breve. O lote em DXF para CAD já está disponível.</p></details>
       <details class="faq-item"><summary><h3>Posso confiar nos dados do site?</h3></summary><p>Os dados vêm de bases públicas da Prefeitura e do texto da lei, e cada número da ficha indica a fonte. A ficha é montada por regras fixas, sem inteligência artificial inventando valores. Quando uma camada não está disponível, ela diz "Não verificado" em vez de "Não". Ainda assim, é uma ferramenta de apoio ao estudo preliminar: o responsável técnico e a consulta oficial continuam necessários.</p></details>
-      <details class="faq-item"><summary><h3>Os dados estão atualizados?</h3></summary><p>A altura do CINDACTA é consultada no serviço da Prefeitura na hora da busca (a resposta pode ficar guardada por até 6 horas). O resto (zoneamento, ADEs, proteção cultural, lotes) fica guardado no site, e eu atualizo quando as camadas oficiais mudam. A fonte de cada dado aparece no fim da ficha, no bloco "Fontes dos dados". O Plano Diretor está em revisão, então confira a lei vigente antes de protocolar qualquer coisa.</p></details>
+      <details class="faq-item"><summary><h3>Os dados estão atualizados?</h3></summary><p>A altura do CINDACTA é consultada no serviço da Prefeitura na hora da busca (a resposta pode ficar guardada por até 6 horas). O resto (zoneamento, ADEs, proteção cultural, lotes, transporte, lugares por perto e mercado) fica guardado no site, e eu atualizo quando as bases oficiais mudam. A fonte de cada dado aparece no fim da ficha, no bloco "Fontes dos dados". O Plano Diretor está em revisão, então confira a lei vigente antes de protocolar qualquer coisa.</p></details>
       <details class="faq-item"><summary><h3>O site é oficial? Tem ligação com a Prefeitura?</h3></summary><p>Não. O Gabarito é um projeto independente, feito por um estudante de arquitetura. Ele usa os dados abertos que a Prefeitura de Belo Horizonte publica e o texto da lei, mas não tem vínculo com ela. Por isso a ficha serve de apoio ao estudo preliminar, e a consulta oficial continua valendo para o projeto que vai ser protocolado.</p></details>
       <details class="faq-item"><summary><h3>Preciso de cadastro, CPF ou e-mail?</h3></summary><p>Não. Você digita o endereço e a ficha aparece. Não guardo o texto do endereço quando você só consulta. Os detalhes, inclusive o que fica nos registros técnicos, estão na <a href="/privacidade">página de privacidade</a>.</p></details>
       <details class="faq-item"><summary><h3>Posso buscar só pelo endereço, ou preciso do índice cadastral?</h3></summary><p>Os dois funcionam. O endereço é o caminho mais rápido. Se você tiver o índice cadastral (ele costuma aparecer no IPTU), a busca por ele vai direto ao lote, sem depender de o endereço ser localizado no mapa. Quer comparar os caminhos? Veja o <a href="/como-consultar-zoneamento-bh" data-ga="clique_guia" data-ga-onde="home_faq">guia: como consultar o zoneamento de um lote em BH</a>.</p></details>

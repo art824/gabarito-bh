@@ -1,0 +1,33 @@
+/* Prévias da home (Transporte, Por perto, Mercado). Tudo em currentColor + --vz-a, para servir em faixa clara e escura. */
+.vz { --vz-a: #B0402C; --vz-escola: #6d28d9; --vz-saude: #be185d; --vz-praca: #8a6414; --vz-cultura: #1d4ed8; --vz-esporte: #0e7490; --vz-social: #475569; --vz-mercado: #c2410c; min-width: 0; width: 100%; }
+.faixa-escura .vz, html[data-tema="escuro"] .vz { --vz-a: #E08D74; --vz-escola: #b79cff; --vz-saude: #ff8fc4; --vz-praca: #e0b354; --vz-cultura: #86b4ff; --vz-esporte: #5fd0e8; --vz-social: #b9c4d4; --vz-mercado: #ff9a62; }
+.vz-tela { aspect-ratio: 4 / 3; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+.vz .vz-chips { flex: none; display: flex; gap: 4px; padding: 8px 6px 0; overflow-x: auto; scrollbar-width: none; }
+.vz .vz-chips button { flex: 1 0 auto; white-space: nowrap; margin: 0; width: auto; min-height: 30px; padding: 3px 4px; border: 1px solid rgba(128,128,128,.45); border-radius: 0; background: transparent; color: inherit; box-shadow: none; font: 600 10.5px/1.2 var(--sans); letter-spacing: 0; text-transform: none; cursor: pointer; transition: background .25s, border-color .25s; }
+.vz .vz-chips button[aria-pressed="true"] { border-color: var(--vz-a); background: color-mix(in srgb, var(--vz-a) 20%, transparent); }
+.vz .vz-chips button i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 4px; background: var(--c); }
+.vz .vz-chips button b { margin-left: 4px; font-weight: 700; opacity: .75; }
+.vz .vz-palco { flex: 1; min-height: 0; position: relative; }
+.vz svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.vz .vz-leitura { flex: none; min-height: 40px; display: flex; align-items: center; justify-content: center; text-align: center; padding: 3px 10px 5px; font: 500 12px/1.3 var(--sans); border-top: 1px solid rgba(128,128,128,.25); }
+.vz svg text { font-family: var(--sans); fill: currentColor; }
+.vz .vz-fino { fill: none; stroke: currentColor; stroke-width: 1.6; opacity: .22; stroke-linejoin: round; stroke-linecap: round; transition: opacity .3s; }
+.vz .vz-rota { fill: none; stroke: var(--vz-a); stroke-width: 3.2; stroke-linejoin: round; stroke-linecap: round; stroke-dasharray: 1; animation: vz-traco 1.3s ease-out both; }
+.vz .vz-toque { fill: none; stroke: transparent; stroke-width: 16; cursor: pointer; }
+.vz .vz-alvo { cursor: pointer; }
+.vz .vz-lote { fill: var(--vz-a); stroke: currentColor; stroke-width: 1.5; }
+.vz .vz-pulso { fill: none; stroke: var(--vz-a); stroke-width: 1.5; transform-box: fill-box; transform-origin: center; animation: vz-pulso 2.4s ease-out infinite; }
+.vz .vz-anel { fill: none; stroke: currentColor; stroke-width: 1; stroke-dasharray: 3 5; opacity: .28; transition: opacity .4s; }
+.vz .vz-anel.on { opacity: .85; stroke: var(--vz-a); }
+.vz .vz-ponto { fill: var(--c); cursor: pointer; opacity: 0; transform: scale(.2); transform-box: fill-box; transform-origin: center; transition: opacity .35s, transform .35s; pointer-events: none; }
+.vz .vz-ponto.on { opacity: 1; transform: none; pointer-events: auto; }
+.vz .vz-ponto.sel { stroke: currentColor; stroke-width: 2.5; }
+.vz .vz-bairro { fill: var(--vz-a); stroke: currentColor; stroke-width: .8; stroke-opacity: .45; cursor: pointer; transition: fill-opacity .4s; }
+.vz .vz-bairro.sem { fill: transparent; stroke-dasharray: 2 3; }
+.vz .vz-contorno { fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linejoin: round; pointer-events: none; }
+.vz .vz-rotulo { pointer-events: none; paint-order: stroke; stroke: var(--vz-halo, #F2EDE0); stroke-width: 3px; stroke-linejoin: round; }
+.faixa-escura .vz { --vz-halo: #14202C; }
+html[data-tema="escuro"] .vz { --vz-halo: #171717; }
+.vz-parado * { animation-play-state: paused !important; }
+@keyframes vz-traco { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes vz-pulso { from { transform: scale(1); opacity: .9; } to { transform: scale(3.4); opacity: 0; } }
