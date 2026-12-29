@@ -1024,3 +1024,19 @@ Planejamento Urbano) escreveu por causa do site oferecendo entrevista de estági
 trabalha com automação de diagnóstico de cenários de intervenções e legislações urbanas:
 é o mesmo problema do Gabarito, pelo lado de dentro do órgão que produz o dado. Nome,
 condições e conversa ficam NAS NOTAS PRIVADAS do Arthur (não neste repositório público).
+
+## 26 a 29/12/2026: redesenho na nuvem (Duet) e volta para o PC
+
+Detalhe em `docs/RELATORIO_DUET_2026-12-29.md`. Nada disso foi para a `master` (segue em `ce83dfd`).
+
+- **Base de trabalho:** branch `preview` (= `redesenho` + o trabalho do Duet). Com `GABARITO_PREVIEW=1` o site
+  desliga GA4, coleta e recados e sai dos buscadores.
+- **Decisões do Arthur:** trocas de aba animadas, sem tela branca; ficha do Mercado no modelo da lei, sem abinhas;
+  Baixar como lista que abre um item por vez; os três estudos (Viabilidade, Sol, Vento) com a mesma montagem;
+  Viabilidade voltada também para quem não é da área.
+- **Viabilidade física (m² e andares):** escolhida entre duas versões; a outra tratava a faixa de TP da planta como
+  lugar fixo e dava PA-1 como inconstruível. TP entra como área (art. 161). Em R$, não feita.
+- **Em aberto:** manter na aba A lei a mesma regra de CA/quota da viabilidade; adiar o GA4; critérios para ir à `master`.
+- **Armadilhas:** `INSTALL spatial` do DuckDB usa http e falha onde só passa https (baixar o `.gz` por https);
+  pedido sem gzip ao índice do Explorar levava a RAM a ~555 MB (na `preview`, descompacta aos poucos); `?v=` precisa
+  contar os arquivos derivados; nunca `git add -A` com os vídeos juntados em `webapp/static`.

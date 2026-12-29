@@ -65,7 +65,7 @@ Arquivos fora do Git somem quando a máquina é reciclada: dê push antes de enc
 | Segredos do servidor (`MAPBOX_TOKEN`, `SMTP_*`, `SUPABASE_KEY`, `CONTAGEM_CHAVE`, `PAINEL_SAL`) | Não estão no repositório. Os de produção ficam no painel do Render. Não pedir nem gravar em arquivo. |
 | Trocar o pacote de dados (release `dados-v1`) | Manual, pelo dono. |
 | Regerar o pacote a partir dos brutos da Prefeitura | Os CSV e shapes brutos não foram encontrados no computador do dono. Precisaria baixar de novo da Prefeitura (não testado). `scripts/preparar_dados.py` faz a conversão. |
-| Camada APP (área de preservação) | `APP.parquet` não está no pacote. Precisa dos brutos (linha acima). |
+| Camada APP (área de preservação) | `APP.parquet` não está no pacote `dados-v1`; já existe pronto num pacote mais novo, só no PC. O que impede ligar em produção é a RAM do Render. |
 | `scripts/exportar_base_legal.py` | Lê um repositório privado de legislação. O resultado já está em `data/params/base_legal.json`; não regerar. |
 | Gravar os vídeos da home de novo | Script de captura fora do repositório. |
 | Teste visual | Celular de verdade e placa de vídeo: só o dono. Capturas com navegador sem tela podem funcionar aí (não testado). |
