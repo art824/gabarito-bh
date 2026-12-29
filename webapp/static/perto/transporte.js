@@ -123,6 +123,7 @@
 
   const E = { per: "p", sel: null, dest: null, todas: false, linhas: true, alc: 0 };
   let ativa = false, vez = 0, res = null, hosp = null, cores = new Map(), abaAntes = ficha.getAttribute("data-aba") || "lei";
+  let surgindo = false;
   let mapa = null, marcador = null, gestosAntes = null, minAntes = null, relogio = 0, relogioRedim = 0, ligado = [];
 
   const escuro = () => document.documentElement.getAttribute("data-tema") === "escuro";
@@ -235,14 +236,17 @@
     mapa.addSource("tp-rotas", { type: "geojson", data: vazio() });
     mapa.addSource("tp-pt", { type: "geojson", data: vazio() });
     const redondo = { "line-cap": "round", "line-join": "round" };
+    surgindo = true;   // tudo entra por transparência, em vez de estalar na tela
+    const fade = { duration: 700 };
     mapa.addLayer({ id: "tp-alcance", type: "raster", source: "tp-alc", paint: { "raster-opacity": 0, "raster-opacity-transition": { duration: 500 }, "raster-fade-duration": 0 } });
-    mapa.addLayer({ id: "tp-linhas-base", type: "line", source: "tp-rotas", layout: redondo, paint: {} });
-    mapa.addLayer({ id: "tp-linhas", type: "line", source: "tp-rotas", layout: redondo, paint: {} });
+    mapa.addLayer({ id: "tp-linhas-base", type: "line", source: "tp-rotas", layout: redondo, paint: { "line-opacity": 0, "line-opacity-transition": fade } });
+    mapa.addLayer({ id: "tp-linhas", type: "line", source: "tp-rotas", layout: redondo, paint: { "line-opacity": 0, "line-opacity-transition": fade } });
     mapa.addLayer({ id: "tp-sel", type: "line", source: "tp-rotas", filter: ["==", ["get", "r"], -1], layout: redondo, paint: {} });
-    mapa.addLayer({ id: "tp-rotulos", type: "symbol", source: "tp-rotas", layout: { "symbol-placement": "line", "symbol-spacing": 220, "text-field": ["get", "n"], "text-font": ["Noto Sans Bold"], "text-size": 11.5 }, paint: {} });
-    mapa.addLayer({ id: "tp-pontos", type: "circle", source: "tp-pt", paint: {} });
-    mapa.addLayer({ id: "tp-nomes", type: "symbol", source: "tp-pt", layout: { "text-field": ["get", "t"], "text-font": ["Noto Sans Bold"], "text-size": 11.5, "text-anchor": "top", "text-offset": [0, 0.8], "text-max-width": 9 }, paint: {} });
+    mapa.addLayer({ id: "tp-rotulos", type: "symbol", source: "tp-rotas", layout: { "symbol-placement": "line", "symbol-spacing": 220, "text-field": ["get", "n"], "text-font": ["Noto Sans Bold"], "text-size": 11.5 }, paint: { "text-opacity": 0, "text-opacity-transition": fade } });
+    mapa.addLayer({ id: "tp-pontos", type: "circle", source: "tp-pt", paint: { "circle-opacity": 0, "circle-stroke-opacity": 0, "circle-opacity-transition": fade, "circle-stroke-opacity-transition": fade } });
+    mapa.addLayer({ id: "tp-nomes", type: "symbol", source: "tp-pt", layout: { "text-field": ["get", "t"], "text-font": ["Noto Sans Bold"], "text-size": 11.5, "text-anchor": ["get", "a"], "text-offset": ["match", ["get", "a"], "bottom", ["literal", [0, -0.8]], ["literal", [0, 0.8]]], "text-max-width": 9 }, paint: { "text-opacity": 0, "text-opacity-transition": fade } });
     cor();
+    setTimeout(() => { surgindo = false; cor(); }, 80);
   }
   /* reaplicada na troca de tema: mapa.js repinta todas as linhas e textos do mapa, inclusive os nossos */
   function cor() {
@@ -250,11 +254,14 @@
     const halo = escuro() ? "#141414" : "#FBF8F0", tinta = escuro() ? "#E6E2D8" : "#14202C";
     const ids = E.sel != null ? [E.sel] : E.dest != null && res && res.destinos[E.dest] ? res.destinos[E.dest].viaR : [];
     const on = ids.length > 0, cond = ["in", ["get", "r"], ["literal", ids]], P = (l, k, v) => mapa.setPaintProperty(l, k, v);
-    P("tp-linhas-base", "line-color", halo); P("tp-linhas-base", "line-width", 5.5); P("tp-linhas-base", "line-opacity", on ? 0.15 : 0.75);
-    P("tp-linhas", "line-color", ["get", "c"]); P("tp-linhas", "line-width", 3); P("tp-linhas", "line-opacity", on ? ["case", cond, 1, 0.18] : 0.95);
+    P("tp-linhas-base", "line-color", halo); P("tp-linhas-base", "line-width", 5.5); if (!surgindo) P("tp-linhas-base", "line-opacity", on ? 0.15 : 0.75);
+    P("tp-linhas", "line-color", ["get", "c"]); P("tp-linhas", "line-width", 3); if (!surgindo) P("tp-linhas", "line-opacity", on ? ["case", cond, 1, 0.18] : 0.95);
     mapa.setFilter("tp-sel", on ? cond : ["==", ["get", "r"], -1]);
     P("tp-sel", "line-color", ["get", "c"]); P("tp-sel", "line-width", 5.5);
-    P("tp-rotulos", "text-color", ["get", "c"]); P("tp-rotulos", "text-halo-color", halo); P("tp-rotulos", "text-halo-width", 2.2); P("tp-rotulos", "text-opacity", on ? ["case", cond, 1, 0.15] : 1);
+    P("tp-rotulos", "text-color", ["get", "c"]); P("tp-rotulos", "text-halo-color", halo); P("tp-rotulos", "text-halo-width", 2.2); if (!surgindo) {
+      P("tp-rotulos", "text-opacity", on ? ["case", cond, 1, 0.15] : 1); P("tp-nomes", "text-opacity", 1);
+      P("tp-pontos", "circle-opacity", 1); P("tp-pontos", "circle-stroke-opacity", 1);
+    }
     if (escuro()) P("tp-rotulos", "text-color", tinta);
     P("tp-pontos", "circle-radius", ["match", ["get", "k"], "parada", 6, 5]); P("tp-pontos", "circle-color", ["match", ["get", "k"], "parada", tinta, "metro", COR_METRO, halo]);
     P("tp-pontos", "circle-stroke-color", ["match", ["get", "k"], "destino", tinta, halo]); P("tp-pontos", "circle-stroke-width", 2.2);
@@ -272,7 +279,7 @@
     const fc = M.tracado(idsNoMapa());
     for (const f of fc.features) f.properties.c = f.properties.metro ? COR_METRO : corLinha(f.properties.r);
     mapa.getSource("tp-rotas").setData(fc);
-    const pts = [], pt = (lon, lat, k, t) => pts.push({ type: "Feature", geometry: { type: "Point", coordinates: [lon, lat] }, properties: { k, t } });
+    const pts = [], pt = (lon, lat, k, t) => pts.push({ type: "Feature", geometry: { type: "Point", coordinates: [lon, lat] }, properties: { k, t, a: k === "parada" && lat >= LAT ? "bottom" : "top" } });
     if (res.parada) pt(R.lon[res.parada.i], R.lat[res.parada.i], "parada", "Parada mais perto");
     const mt = metroPerto(R); if (mt) pt(mt.lon, mt.lat, "metro", "Metrô " + mt.n);
     res.destinos.forEach((d) => pt(d.lon, d.lat, "destino", d.k === "hospital" ? d.n : d.n.replace(" (Praça Sete)", "")));
@@ -316,6 +323,9 @@
     } else {
       p.left = p.right = 28; p.top = 28;
       p.bottom = Math.max(28, f.top < m.bottom && f.top > m.top ? m.bottom - f.top + 16 : 28);
+      /* a caixa de busca cobre o alto do mapa: o desenho se enquadra abaixo dela */
+      const busca = document.querySelector(".consulta-topo > .caixa-busca"), bb = busca && busca.getBoundingClientRect();
+      if (bb && bb.height && bb.bottom > m.top && bb.bottom < m.bottom) p.top = bb.bottom - m.top + 10;
     }
     /* nunca deixa menos de um terço da caixa para o desenho */
     const ey = (m.height * 0.66) / Math.max(1, p.top + p.bottom); if (ey < 1) { p.top *= ey; p.bottom *= ey; }
@@ -345,7 +355,8 @@
       return enquadra(caixa, 15.5, ms);
     }
     if (E.alc) { for (const q of M.alcance(res.tempo, [E.alc])) junta(q.x, q.y); return enquadra(caixa, 15, ms); }
-    const dLat = 600 / 110540, dLon = 600 / (111320 * Math.cos((LAT * Math.PI) / 180));
+    const raio = window.innerWidth < 900 ? 320 : 600;   // na tela estreita sobra pouco mapa: enquadra mais de perto
+    const dLat = raio / 110540, dLon = raio / (111320 * Math.cos((LAT * Math.PI) / 180));
     enquadra([LON - dLon, LAT - dLat, LON + dLon, LAT + dLat], 16, ms);
   }
 
@@ -354,7 +365,8 @@
   function ligaMapa(v, R, anterior, desde) {
     if (v !== vez || !ativa) return;
     const m = window.GabaritoMapa;
-    if (!m || window.gabTrocando || (m.isMoving() && Date.now() - desde < 9000)) {
+    const espera = anterior === "mercado" || anterior === "levar" ? 1300 : 0;   // o palco termina de devolver a câmera
+    if (!m || window.gabTrocando || Date.now() - desde < espera || (m.isMoving() && Date.now() - desde < 9000)) {
       if (Date.now() - desde < 45000) relogio = setTimeout(() => ligaMapa(v, R, anterior, desde), 250);
       return;
     }
@@ -364,13 +376,19 @@
         const c = m.getCenter();
         window.GabaritoPertoPose = { center: [c.lng, c.lat], zoom: m.getZoom(), pitch: m.getPitch(), bearing: m.getBearing(), padding: { ...m.getPadding() }, minZoom: m.getMinZoom() };
       }
+      if (!window.GabaritoPertoPose && !m.isMoving()) {   // veio de Mercado, Estudos ou Baixar: a câmera já voltou para a da lei
+        const c = m.getCenter();
+        window.GabaritoPertoPose = { center: [c.lng, c.lat], zoom: m.getZoom(), pitch: m.getPitch(), bearing: m.getBearing(), padding: { ...m.getPadding() }, minZoom: m.getMinZoom() };
+      }
       if (minAntes == null) minAntes = window.GabaritoPertoPose ? window.GabaritoPertoPose.minZoom : m.getMinZoom();
       gestosAntes = {};
       const toque = window.matchMedia("(pointer: coarse)").matches;
       for (const g of GESTOS) if (m[g]) { gestosAntes[g] = m[g].isEnabled(); if (!(toque && g === "dragPan")) m[g].enable(); }
       camadas(); desenha(R);
-      const el = document.createElement("div"); el.className = "tp-lote"; el.innerHTML = "<span>Lote</span>";
-      marcador = new window.maplibregl.Marker({ element: el, anchor: "bottom" }).setLngLat([LON, LAT]).addTo(m);
+      /* parada ao norte do lote: o "Lote" vai para baixo, para um não cobrir o outro */
+      const abaixo = !!res.parada && R.lat[res.parada.i] >= LAT;
+      const el = document.createElement("div"); el.className = "tp-lote" + (abaixo ? " abaixo" : ""); el.innerHTML = "<span>Lote</span>";
+      marcador = new window.maplibregl.Marker({ element: el, anchor: abaixo ? "top" : "bottom" }).setLngLat([LON, LAT]).addTo(m);
       ouve(m, "click", "tp-linhas", (ev) => { const f = ev.features && ev.features[0]; if (f) escolheLinha(f.properties.r); });
       ouve(m, "mouseenter", "tp-linhas", () => { m.getCanvas().style.cursor = "pointer"; });
       ouve(m, "mouseleave", "tp-linhas", () => { m.getCanvas().style.cursor = ""; });
@@ -429,7 +447,10 @@
       if ((nova === "lei" || nova === "inicio") && q) {
         m.once("moveend", limite);
         m.easeTo({ center: q.center, zoom: q.zoom, pitch: q.pitch, bearing: q.bearing, padding: q.padding, duration: 900, easing: suave, essential: true });
-      } else limite();
+      } else {
+        limite();
+        if (q && nova !== "entorno") window.gabPoseLei = q;   // Mercado, Estudos e Baixar voltam para a câmera da lei, não para a daqui
+      }
     } catch (e) { console.warn("transporte: saída", e); }
     minAntes = null;
   }
@@ -438,6 +459,10 @@
     if (aba === "transporte" && !ativa) entra(anterior);
     else if (aba !== "transporte" && ativa) sai(aba);
   }
+  /* os dados (1 MB) vêm quando o mouse, o dedo ou o teclado chegam na aba, não só no clique */
+  document.querySelectorAll('[data-aba="transporte"], [data-ir-aba="transporte"]').forEach((b) => {
+    ["pointerenter", "pointerdown", "focus"].forEach((ev) => b.addEventListener(ev, () => { M.carrega().catch(() => {}); }));
+  });
   new MutationObserver(confere).observe(ficha, { attributes: true, attributeFilter: ["data-aba"] });
   confere();
 })();

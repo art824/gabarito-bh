@@ -47,6 +47,10 @@
 .aba-transporte button:focus-visible { outline: 2px solid var(--terra); outline-offset: 2px; }
 
 .tp-lote { pointer-events: none; }
+.tp-lote.abaixo span { margin: 8px 0 0; }
+.tp-lote.abaixo span::after { top: auto; bottom: 100%; border-top-color: transparent; border-bottom-color: var(--terra); }
+.tp-lote span { animation: tp-surge .5s ease .3s backwards; }
+@keyframes tp-surge { from { opacity: 0; } }
 .tp-lote span { position: relative; display: block; margin-bottom: 8px; padding: 3px 8px; background: var(--terra); color: #fff; font: 700 11px var(--mono); }
 .tp-lote span::after { content: ""; position: absolute; left: 50%; top: 100%; translate: -50% 0; border: 5px solid transparent; border-top-color: var(--terra); }
 @media (max-width: 560px) { .tp-sec { margin: 26px 14px; } .tp-espera { margin: 26px 14px; } .tp-notas { margin: 0 14px 22px; } }

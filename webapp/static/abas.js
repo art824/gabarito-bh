@@ -98,12 +98,12 @@
     ficha.style.transition = "height .36s ease .12s"; ficha.style.height = para + "px";
     relogioAltura = setTimeout(soltarAltura, 520);
   }
-  function abrir(aba, gesto) {
+  function abrir(aba, gesto, doHistorico) {
     if (ABAS.indexOf(aba) < 0) aba = "inicio";
     var de = ficha.getAttribute("data-aba");
     if (gesto && aba === ficha.getAttribute("data-aba")) return;
     /* entre a ficha de baixo e a vista lateral (v2.js), o navegador desliza uma na outra; a troca em si é a mesma */
-    if (gesto && window.gabTroca && window.gabTroca(aba, function () { abrir(aba, gesto); })) return;
+    if (gesto && window.gabTroca && window.gabTroca(aba, function () { abrir(aba, gesto, doHistorico); })) return;
     /* na troca entre a ficha de baixo e a do lado, quem desfaz o antigo e traz o novo é o v2.js: aqui só a troca */
     var junto = gesto && window.gabTrocando;
     var antesH = gesto && !junto ? ficha.offsetHeight : 0;
@@ -117,7 +117,7 @@
     });
     if (!gesto) return;
     deslizar(antesH);
-    try { (window.gabReplace || history.replaceState.bind(history))(history.state, "", location.pathname + location.search + (aba === "inicio" ? "" : "#" + aba)); } catch (e) {}
+    if (!doHistorico) guardarEndereco(de, aba);
     // quem trocou de aba lá embaixo volta ao começo da aba, não ao meio dela
     var topo = ficha.getBoundingClientRect().top + window.pageYOffset - (nav ? nav.offsetHeight : 0);
     // Transporte, Por perto e o início vivem do mapa: volta ao topo da página, para ele aparecer
@@ -128,8 +128,43 @@
     if (aba === "lei") relogioMedida = setTimeout(function () { window.dispatchEvent(new Event("resize")); }, de === "inicio" ? 450 : 1300);
     gtagAba("aba_aberta", aba);
   }
+  /* sair do Início cria um passo no histórico: o "voltar" do navegador devolve as opções, não a página anterior */
+  function guardarEndereco(de, aba) {
+    var url = location.pathname + location.search + (aba === "inicio" ? "" : "#" + aba);
+    try {
+      if ((de || "inicio") === "inicio" && aba !== "inicio") { history.scrollRestoration = "manual"; (window.gabPush || history.pushState.bind(history))({ gabAba: 1 }, "", url); }
+      else if (aba === "inicio" && history.state && history.state.gabAba) history.back();
+      else (window.gabReplace || history.replaceState.bind(history))(history.state, "", url);
+    } catch (e) {}
+  }
+  /* "hashchange" e não "popstate": o base.html segura o popstate para o GA4 */
+  window.addEventListener("hashchange", function () {
+    var h = location.hash.slice(1);
+    if (!h || ABAS.indexOf(h) >= 0) abrir(h || "inicio", true, true);
+  });
   botoes.forEach(function (b) { b.addEventListener("click", function () { abrir(b.getAttribute("data-aba"), true); }); });
   setas(botoes, abrir);
+
+  /* barra com mais abas do que cabe: a aba aberta fica sempre à vista, e a beirada esmaece quando há mais para o lado */
+  var inicioBotao = barra.querySelector('[data-aba="inicio"]');
+  if (inicioBotao) inicioBotao.setAttribute("aria-label", "Início: todas as opções");
+  function beiradas() {
+    var sobra = barra.scrollWidth - barra.clientWidth;
+    barra.classList.toggle("mais-esq", barra.scrollLeft > 4);
+    barra.classList.toggle("mais-dir", sobra - barra.scrollLeft > 4);
+  }
+  function mostrarAberta(suave) {
+    var b = barra.querySelector('[aria-selected="true"]');
+    if (b && barra.clientWidth && barra.scrollWidth > barra.clientWidth) {
+      var r = b.getBoundingClientRect(), c = barra.getBoundingClientRect(), folga = 36;
+      var d = r.left < c.left + folga ? r.left - c.left - folga : r.right > c.right - folga ? r.right - c.right + folga : 0;
+      if (d) barra.scrollBy({ left: d, behavior: suave ? "smooth" : "instant" });
+    }
+    beiradas();
+  }
+  barra.addEventListener("scroll", beiradas, { passive: true });
+  if (window.ResizeObserver) new ResizeObserver(function () { mostrarAberta(false); }).observe(barra);
+  new MutationObserver(function () { requestAnimationFrame(function () { mostrarAberta(true); }); }).observe(ficha, { attributes: true, attributeFilter: ["data-aba"] });
   ficha.querySelectorAll("[data-ir-aba]").forEach(function (b) {
     b.addEventListener("click", function () { abrir(b.getAttribute("data-ir-aba"), true); });
   });

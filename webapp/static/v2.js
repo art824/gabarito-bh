@@ -374,7 +374,7 @@ window.GabaritoEstudoCamera = {
     trocando = true; window.gabTrocando = true;
     var vezTroca = ++contaTroca;
     setTimeout(function () { if (trocando && contaTroca === vezTroca) soltarTroca(); }, VOO + 2000);
-    var m = mapaGL(), saiDaLei = vai && de === "lei" && nova === "estudar" && m, voltaPraLei = !vai && de === "estudar" && nova === "lei" && m;
+    var m = mapaGL(), saiDaLei = vai && (de === "lei" || de === "inicio") && nova === "estudar" && m, voltaPraLei = !vai && de === "estudar" && (nova === "lei" || nova === "inicio") && m;   // o Início vale como a ficha: mesma câmera
     /* a câmera ainda voltando do Mercado: guarda a pose para onde ela vai, não o meio do caminho */
     if (saiDaLei) window.gabPoseLei = m.isMoving() && window.gabAlvoLei ? JSON.parse(JSON.stringify(window.gabAlvoLei)) : pose(m);
     if (vai) {

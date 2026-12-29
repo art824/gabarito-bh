@@ -5,6 +5,18 @@
 .abas [data-aba="inicio"] { flex: 0 0 auto; }
 .abas [data-aba="inicio"] small, .abas [data-aba="inicio"] b { display: none; }
 .abas [data-aba="inicio"] .aba-ico { margin: 0 6px; }
+/* beiradas esmaecidas: há mais abas para aquele lado */
+.abas::before, .abas::after { content: "‹"; position: sticky; z-index: 2; flex: 0 0 30px; align-self: stretch; display: flex; align-items: center; justify-content: flex-start; pointer-events: none;
+  font: 700 20px/1 var(--sans); color: var(--tinta); opacity: 0; transition: opacity .25s ease; }
+.abas::before { left: 0; margin-right: -30px; padding-left: 4px; box-sizing: border-box; order: -1; background: linear-gradient(to right, var(--papel-vivo) 55%, transparent); }
+.abas::after { content: "›"; right: 0; margin-left: -30px; padding-right: 4px; box-sizing: border-box; justify-content: flex-end; background: linear-gradient(to left, var(--papel-vivo) 55%, transparent); }
+.abas.mais-esq::before, .abas.mais-dir::after { opacity: 1; }
+/* ao lado cabem todas: sem rolagem, para o nome de cada aba (balão embaixo do ícone) não ser cortado */
+html.lado .abas { overflow: visible; }
+html.lado .abas::before, html.lado .abas::after { display: none; }
+html.lado .abas [data-aba="inicio"] b { display: block; left: 2px; transform: none; }
+/* os balões das pontas abrem para dentro, senão a ficha ganhava rolagem de lado */
+html.lado .abas button:last-child b { left: auto; right: 2px; transform: none; }
 .abas-sep { flex: 0 0 14px; border-right: 2px solid var(--tinta); background: var(--linha); }
 html.lado .abas button { padding-left: 2px; padding-right: 2px; flex: 1 1 0; }
 html.lado .abas-sep { flex-basis: 8px; }
@@ -22,6 +34,16 @@ html.lado .abas-sep { flex-basis: 8px; }
 .hub-bairro { border-style: dashed; }
 @media (hover: hover) { .hub-caixa:hover { background: var(--terra-fundo); } }
 .hub-caixa:focus-visible { outline: 3px solid var(--terra); outline-offset: 2px; }
+/* cinco caixas: três em cima e duas embaixo; em tela média, duas por linha e a última inteira */
+@media (min-width: 900px) {
+  .hub-grade:has(> :nth-child(5)) { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .hub-grade:has(> :nth-child(5)) > * { grid-column: span 2; }
+  .hub-grade:has(> :nth-child(5)) > :nth-child(n+4) { grid-column: span 3; }
+}
+@media (min-width: 561px) and (max-width: 899px) {
+  .hub-grade:has(> :nth-child(5)) { grid-template-columns: 1fr 1fr; }
+  .hub-grade:has(> :nth-child(5)) > :nth-child(5) { grid-column: 1 / -1; }
+}
 @media (max-width: 560px) { .hub { padding: 16px; } .hub-grade { grid-template-columns: 1fr; } }
 
 @media screen {

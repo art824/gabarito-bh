@@ -275,8 +275,10 @@
     if (window.innerWidth >= 900 && f.right < m.left + m.width * .75 && f.right > m.left) p.left = Math.round(f.right - m.left) + 24;
     else {
       p.top = (parseFloat(mapaEl.style.getPropertyValue("--faixa-t")) || 0) + 16;
+      var busca = document.querySelector(".consulta-topo > .caixa-busca"), bb = busca && busca.getBoundingClientRect();
+      if (bb && bb.height && bb.bottom > m.top && bb.bottom < m.bottom) p.top = Math.round(bb.bottom - m.top) + 12;
       if (f.top < m.bottom && f.top > m.top) p.bottom = Math.round(m.bottom - f.top) + 16;
-      if (p.top + p.bottom > m.height - 100) { p.top = 16; p.bottom = 16; }
+      if (p.top + p.bottom > m.height - 100) p.bottom = Math.max(16, m.height - 100 - p.top);
     }
     return p;
   }
@@ -376,6 +378,9 @@
     }
   }
 
+  document.querySelectorAll('[data-aba="entorno"], [data-ir-aba="entorno"]').forEach(function (b) {
+    ["pointerenter", "pointerdown", "focus"].forEach(function (ev) { b.addEventListener(ev, function () { carregar().catch(function () {}); }); });
+  });
   var atual = ficha.getAttribute("data-aba") || "lei";
   new MutationObserver(function () {
     var nova = ficha.getAttribute("data-aba") || "lei";
