@@ -335,7 +335,7 @@
 
   function mudou() {
     var nova = ficha.getAttribute("data-aba") || "lei";
-    if (nova === "estudar") nova = "lei";   // Estudos tem o desenho próprio (v2.js): o mapa da ficha descansa por baixo
+    if (nova === "estudar" || nova === "inicio" || nova === "transporte" || nova === "entorno") nova = "lei";   // Estudos tem o desenho próprio (v2.js): o mapa da ficha descansa por baixo
     if (nova === aba) return;
     var antes = aba; aba = nova;
     var noLugar = antes === "mercado" && mercado("sair").pronto;

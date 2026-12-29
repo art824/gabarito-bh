@@ -2,7 +2,7 @@
    demorar a acordar) e a aba aberta fica no endereço (#estudar, #levar), para sobreviver ao recarregar. */
 (function () {
   "use strict";
-  var ABAS = ["lei", "mercado", "estudar", "levar"], CHAVE = "gab-aba";
+  var ABAS = ["inicio", "lei", "estudar", "transporte", "entorno", "levar", "mercado"], CHAVE = "gab-aba";
   function gtagAba(nome, onde) { try { if (window.gtag) window.gtag("event", nome, { onde: onde }); } catch (e) {} }
   function setas(botoes, escolher) {   // ← → entre as abas, como manda o padrão de teclado
     botoes.forEach(function (b, i) {
@@ -99,7 +99,8 @@
     relogioAltura = setTimeout(soltarAltura, 520);
   }
   function abrir(aba, gesto) {
-    if (ABAS.indexOf(aba) < 0) aba = "lei";
+    if (ABAS.indexOf(aba) < 0) aba = "inicio";
+    var de = ficha.getAttribute("data-aba");
     if (gesto && aba === ficha.getAttribute("data-aba")) return;
     /* entre a ficha de baixo e a vista lateral (v2.js), o navegador desliza uma na outra; a troca em si é a mesma */
     if (gesto && window.gabTroca && window.gabTroca(aba, function () { abrir(aba, gesto); })) return;
@@ -116,13 +117,15 @@
     });
     if (!gesto) return;
     deslizar(antesH);
-    try { (window.gabReplace || history.replaceState.bind(history))(history.state, "", location.pathname + location.search + (aba === "lei" ? "" : "#" + aba)); } catch (e) {}
+    try { (window.gabReplace || history.replaceState.bind(history))(history.state, "", location.pathname + location.search + (aba === "inicio" ? "" : "#" + aba)); } catch (e) {}
     // quem trocou de aba lá embaixo volta ao começo da aba, não ao meio dela
     var topo = ficha.getBoundingClientRect().top + window.pageYOffset - (nav ? nav.offsetHeight : 0);
+    // Transporte, Por perto e o início vivem do mapa: volta ao topo da página, para ele aparecer
+    if (aba === "transporte" || aba === "entorno" || aba === "inicio") topo = 0;
     if (!junto && window.pageYOffset > topo) window.scrollTo({ top: topo, behavior: "smooth" });
     // a planta se mede pelo tamanho na tela (só existe na "A lei", e depois de a passagem acabar: medir no meio custava um quadro longo)
     clearTimeout(relogioMedida);
-    if (aba === "lei") relogioMedida = setTimeout(function () { window.dispatchEvent(new Event("resize")); }, 1300);
+    if (aba === "lei") relogioMedida = setTimeout(function () { window.dispatchEvent(new Event("resize")); }, de === "inicio" ? 450 : 1300);
     gtagAba("aba_aberta", aba);
   }
   botoes.forEach(function (b) { b.addEventListener("click", function () { abrir(b.getAttribute("data-aba"), true); }); });
@@ -156,11 +159,11 @@
   if (ABAS.indexOf(inicial) < 0) {
     try {
       var g = JSON.parse(sessionStorage.getItem(CHAVE) || "null");
-      inicial = g && Date.now() - g.t < 180000 ? g.aba : "lei";
-    } catch (e) { inicial = "lei"; }
-    if (inicial !== "lei") try { (window.gabReplace || history.replaceState.bind(history))(history.state, "", location.pathname + location.search + "#" + inicial); } catch (e) {}
+      inicial = g && Date.now() - g.t < 180000 ? g.aba : "inicio";
+    } catch (e) { inicial = "inicio"; }
+    if (inicial !== "inicio") try { (window.gabReplace || history.replaceState.bind(history))(history.state, "", location.pathname + location.search + "#" + inicial); } catch (e) {}
   }
   try { sessionStorage.removeItem(CHAVE); } catch (e) {}
   abrir(inicial, false);
-  if (inicial !== "lei" && ABAS.indexOf(inicial) >= 0) gtagAba("aba_aberta", inicial);   // ficha que já abre numa aba também conta
+  if (inicial !== "inicio" && ABAS.indexOf(inicial) >= 0) gtagAba("aba_aberta", inicial);   // ficha que já abre numa aba também conta
 })();

@@ -38,7 +38,7 @@
 
 {% block cabeca %}<link rel="stylesheet" href="{{ asset('abas.css') }}">{% if not resultado %}<link rel="stylesheet" href="{{ asset('inicio.css') }}">{% endif %}<script src="{{ asset('abas.js') }}" defer></script>
 <link rel="stylesheet" href="{{ asset('palco.css') }}"><link rel="stylesheet" href="{{ asset('estudo3d.css') }}"><link rel="stylesheet" href="{{ asset('levar.css') }}">
-<script src="{{ asset('levar.js') }}" defer></script><link rel="stylesheet" href="{{ asset('mercado.css') }}"><script src="{{ asset('mercado.js') }}" defer></script><script src="{{ asset('palco.js') }}" defer></script><link rel="stylesheet" href="{{ asset('v2.css') }}"><script src="{{ asset('v2.js') }}" defer></script><script src="{{ asset('carta.js') }}" defer></script>{% endblock %}
+<link rel="stylesheet" href="{{ asset('hub.css') }}"><link rel="stylesheet" href="{{ asset('perto/transporte.css') }}"><link rel="stylesheet" href="{{ asset('perto/entorno.css') }}"><script src="{{ asset('perto/transporte.js') }}" defer></script><script src="{{ asset('perto/entorno.js') }}" defer></script><script src="{{ asset('levar.js') }}" defer></script><link rel="stylesheet" href="{{ asset('mercado.css') }}"><script src="{{ asset('mercado.js') }}" defer></script><script src="{{ asset('palco.js') }}" defer></script><link rel="stylesheet" href="{{ asset('v2.css') }}"><script src="{{ asset('v2.js') }}" defer></script><script src="{{ asset('carta.js') }}" defer></script>{% endblock %}
 
 {% block conteudo %}
 {% if resultado %}{% include "_aviso_impressao.html" %}{% endif %}
@@ -133,11 +133,30 @@
     {% if resultado.zoneamento %}
     {# as três coisas do lote. "A lei" é a ficha de sempre; as outras duas só mostram outra parte dela ou abrem o que já existia #}
     <div class="abas" role="tablist" aria-label="O que fazer com este lote">
-      <button type="button" role="tab" id="aba-lei" aria-selected="true" data-aba="lei"><svg class="aba-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM15 3v4h4M9 12h7M9 16h7"/></svg><b>A lei</b><small>o que pode</small></button>
-      <button type="button" role="tab" id="aba-mercado" aria-selected="false" tabindex="-1" data-aba="mercado"><svg class="aba-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11M10 20V4M16 20v-7M22 20H2"/></svg><b>Mercado</b><small>R$ no bairro</small></button>
+      <button type="button" role="tab" id="aba-inicio" aria-selected="false" tabindex="-1" data-aba="inicio"><svg class="aba-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg><b>Início</b><small>as opções</small></button>
+      <button type="button" role="tab" id="aba-lei" aria-selected="false" tabindex="-1" data-aba="lei"><svg class="aba-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM15 3v4h4M9 12h7M9 16h7"/></svg><b>A lei</b><small>o que pode</small></button>
       <button type="button" role="tab" id="aba-estudar" aria-selected="false" tabindex="-1" data-aba="estudar"><svg class="aba-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg><b>Estudos</b><small>m², sol e vento</small></button>
+      <button type="button" role="tab" id="aba-transporte" aria-selected="false" tabindex="-1" data-aba="transporte"><svg class="aba-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 11h14M8 21l2-4M16 21l-2-4M9 14h.01M15 14h.01"/></svg><b>Transporte</b><small>ônibus e metrô</small></button>
+      <button type="button" role="tab" id="aba-entorno" aria-selected="false" tabindex="-1" data-aba="entorno"><svg class="aba-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.1 7-11.5A7 7 0 0 0 5 9.5C5 14.9 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><b>Por perto</b><small>escolas, saúde…</small></button>
       <button type="button" role="tab" id="aba-levar" aria-selected="false" tabindex="-1" data-aba="levar"><svg class="aba-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0l-4-4m4 4l4-4M5 20h14"/></svg><b>Baixar</b><small>3D, CAD, link</small></button>
+      <i class="abas-sep" aria-hidden="true"></i>
+      <button type="button" role="tab" id="aba-mercado" aria-selected="false" tabindex="-1" data-aba="mercado"><svg class="aba-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11M10 20V4M16 20v-7M22 20H2"/></svg><b>Mercado</b><small>do bairro, R$</small></button>
     </div>
+    <section class="hub" aria-label="O que você quer ver sobre este lote">
+      <h2>O que você quer ver?</h2>
+      <p class="hub-sub">Sobre este lote</p>
+      <div class="hub-grade">
+        <button type="button" class="hub-caixa" data-ir-aba="lei"><svg class="aba-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM15 3v4h4M9 12h7M9 16h7"/></svg><b>A ficha do lote</b><span>O que pode construir: zona, coeficientes, afastamentos, altura e proteções, com a fonte.</span><small>Quem vai comprar, projetar ou reformar</small></button>
+        <button type="button" class="hub-caixa" data-ir-aba="estudar"><svg class="aba-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg><b>Estudos</b><span>Quantos m² e andares cabem, onde bate sol e de onde vem o vento.</span><small>Quem quer saber se o terreno serve</small></button>
+        <button type="button" class="hub-caixa" data-ir-aba="transporte"><svg class="aba-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 11h14M8 21l2-4M16 21l-2-4M9 14h.01M15 14h.01"/></svg><b>Como se sai daqui</b><span>Linhas de ônibus e metrô perto, para onde vão e quanto tempo leva.</span><small>Quem vai morar ou trabalhar aqui</small></button>
+        <button type="button" class="hub-caixa" data-ir-aba="entorno"><svg class="aba-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.1 7-11.5A7 7 0 0 0 5 9.5C5 14.9 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><b>O que tem por perto</b><span>Escolas, saúde, praças, parques e obras novas, a pé.</span><small>Famílias, moradores e compradores</small></button>
+        <button type="button" class="hub-caixa" data-ir-aba="levar"><svg class="aba-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0l-4-4m4 4l4-4M5 20h14"/></svg><b>Baixar arquivos</b><span>O lote em CAD, o entorno em 3D, as sombras e o link.</span><small>Arquitetos e estudantes de arquitetura</small></button>
+      </div>
+      <p class="hub-sub">Sobre o bairro</p>
+      <div class="hub-grade">
+        <button type="button" class="hub-caixa hub-bairro" data-ir-aba="mercado"><svg class="aba-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11M10 20V4M16 20v-7M22 20H2"/></svg><b>Mercado do bairro</b><span>Quanto a Prefeitura considerou por m² nas compras da região. Não é o preço do lote.</span><small>Quem compara bairros</small></button>
+      </div>
+    </section>
     {% endif %}
 
     <div class="carimbo">
@@ -956,6 +975,8 @@
     {% endif %}
 
     {% if resultado.zoneamento %}
+    <div class="aba-painel aba-transporte" role="tabpanel" aria-labelledby="aba-transporte"></div>
+    <div class="aba-painel aba-entorno" role="tabpanel" aria-labelledby="aba-entorno"></div>
     <div class="aba-painel aba-levar" role="tabpanel" aria-labelledby="aba-levar">
       {# A prévia de cada item aparece no palco, em cima (levar.js avisa por "gab:levar"). Aqui embaixo, só o essencial do item. #}
       {% set so_contorno = not desenho or desenho.sem_afastamentos %}
@@ -1131,6 +1152,8 @@
     {% if resultado.zoneamento %}
     <div class="aba-proximo">
       <span>Com este mesmo lote:</span>
+      <button type="button" class="botao botao-mini" data-ir-aba="transporte">Ônibus e metrô perto</button>
+      <button type="button" class="botao botao-mini" data-ir-aba="entorno">O que tem por perto</button>
       <button type="button" class="botao botao-mini" data-ir-aba="mercado">Ver R$/m² no bairro</button>
       <button type="button" class="botao botao-mini" data-ir-aba="estudar">Estudos de sol</button>
       <button type="button" class="botao botao-mini" data-ir-aba="levar">Baixar (3D, CAD, link)</button>

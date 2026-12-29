@@ -1,0 +1,34 @@
+/* Entrada da consulta (29/12): busca o lote, o mapa 3D aparece e a pessoa escolhe nas caixas. E a barra com mais abas. */
+.abas { display: flex; overflow-x: auto; scrollbar-width: none; }
+.abas::-webkit-scrollbar { display: none; }
+.abas button { flex: 1 0 auto; padding-left: 10px; padding-right: 10px; }
+.abas [data-aba="inicio"] { flex: 0 0 auto; }
+.abas [data-aba="inicio"] small, .abas [data-aba="inicio"] b { display: none; }
+.abas [data-aba="inicio"] .aba-ico { margin: 0 6px; }
+.abas-sep { flex: 0 0 14px; border-right: 2px solid var(--tinta); background: var(--linha); }
+html.lado .abas button { padding-left: 2px; padding-right: 2px; flex: 1 1 0; }
+html.lado .abas-sep { flex-basis: 8px; }
+
+.hub { display: none; padding: 20px 22px 24px; }
+.hub h2 { margin: 0; font-size: 24px; }
+.hub-sub { margin: 16px 0 8px; font: 600 11px/1.4 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--grafite); }
+.hub-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; }
+.hub-caixa { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; text-align: left; padding: 16px; cursor: pointer;
+  background: var(--papel-vivo); color: var(--tinta); border: 2px solid var(--tinta); font-family: var(--sans); transition: background-color .25s ease, color .25s ease; }
+.hub-caixa .aba-ico { width: 26px; height: 26px; margin: 0; }
+.hub-caixa b { font-size: 17px; }
+.hub-caixa span { font-size: 13.5px; line-height: 1.5; color: var(--tinta-2); flex: 1; }
+.hub-caixa small { font: 500 11px/1.4 var(--mono); color: var(--grafite); border-top: 1px solid var(--linha); padding-top: 8px; align-self: stretch; }
+.hub-bairro { border-style: dashed; }
+@media (hover: hover) { .hub-caixa:hover { background: var(--terra-fundo); } }
+.hub-caixa:focus-visible { outline: 3px solid var(--terra); outline-offset: 2px; }
+@media (max-width: 560px) { .hub { padding: 16px; } .hub-grade { grid-template-columns: 1fr; } }
+
+@media screen {
+  .ficha[data-aba="inicio"] > :not(.carimbo):not(.geocodificado):not(.hub):not(.aba-sai):not(dialog) { display: none !important; }
+  .ficha[data-aba="inicio"] > .hub { display: block; animation: aba-entra .3s ease .1s backwards; }
+  .ficha[data-aba="transporte"] > :not(.abas):not(.aba-transporte):not(.aba-sai):not(dialog),
+  .ficha[data-aba="entorno"] > :not(.abas):not(.aba-entorno):not(.aba-sai):not(dialog) { display: none !important; }
+  .ficha[data-aba="transporte"] > .aba-transporte, .ficha[data-aba="entorno"] > .aba-entorno { display: block; animation: aba-entra .3s ease .15s backwards; }
+}
+@media print { .hub { display: none !important; } }

@@ -47,7 +47,7 @@ window.GabaritoEstudoCamera = {
   if (!ficha || !mapa || !ficha.querySelector(".abas")) return;
   var largo = window.matchMedia("(min-width: 900px)");
   var semCena = 0, solCaixa = null, solFeito = false, trocando = false, fazendo = false, estudoAntes = null;
-  function deLado(a) { return largo.matches && (a === "estudar" || a === "levar"); }
+  function deLado(a) { return largo.matches && (a === "estudar" || a === "levar" || a === "transporte" || a === "entorno"); }
   function aba() { return ficha.getAttribute("data-aba") || "lei"; }
 
   /* 28/12: Estudos abre na Viabilidade (m² e andares), que não depende de WebGL; o sol (e o vento, que usa a cena dele) só se
