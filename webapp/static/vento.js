@@ -360,19 +360,23 @@
     var CAM = window.GabaritoEstudoCamera;
     var zoom0 = CAM ? Math.max(0.5, Math.min(6, R * 0.68 / CAM.meia(raioLote))) : 1.12;
     var cam = { az: 305, el: CAM ? CAM.el : 47, zoom: zoom0 }, camAlvo = null;
-    var obra, fach, H, ver = 0, rumos = [], feitos = 0, vista = null, vistaPedida = "", rosa, res, culpado = -1;
+    var obra, fach, H, ver = 0, rumos = [], feitos = 0, vista = null, vistaPedida = "", vistas_ = {}, pedidas = {}, mistura = [], rosa, res, culpado = -1;
 
     P.classList.add("vt-painel"); M.classList.add("vt-mapa");
     function campo(t, corpo) { return "<fieldset><legend>" + t + "</legend>" + corpo + "</fieldset>"; }
     P.innerHTML =
       /* o mesmo cabeçalho e o mesmo fim (aviso + fontes) da Viabilidade e do Sol (v2.css, "os três estudos com a mesma montagem") */
       '<header class="fsec-cab est-cab"><h3>Vento</h3><span class="fonte mono">Pampulha · ' + d.periodo + "</span></header>" +
+      '<div class="vt-numeros" data-o="rosa"></div><p class="vt-resposta" data-o="janelas" aria-live="polite"></p>' +
+      '<div class="est-duas"><div>' +
       campo("Quando", seg("est", ESTS, 0) + '<select class="vt-sel" data-q aria-label="Recorte do dia ou do tempo">' + QUANDO.map(function (q, i) { return '<option value="' + i + '">' + q[0] + "</option>"; }).join("") + "</select>") +
       campo("Seu prédio", faixaH("pisos", "Andares", 1, 20, 6) + faixaH("recuo", "Recuo", 0, 6, 3, 0.5) + faixaH("andar", "Janela no", 0, 5, 1)) +
-      campo("De onde vem", '<div class="vt-rosa"><svg viewBox="0 0 120 120" role="img" aria-label="Rosa dos ventos; toque num rumo para ver no modelo"></svg><p data-o="rosa"></p></div>') +
-      campo("Onde abrir janela", '<p class="vt-resposta" data-o="janelas"></p><div data-o="fach"></div>') +
-      campo("Vizinhos", '<p data-o="viz"></p>') +
-      campo("Ao longo do dia", '<div data-o="horas"></div><p data-o="quando"></p>') +
+      '</div><div>' +
+      campo("De onde vem", '<div class="vt-rosa"><svg viewBox="0 0 120 120" role="img" aria-label="Rosa dos ventos; toque num rumo para ver no modelo"></svg></div>') +
+      campo("Vento em cada fachada", '<div data-o="fach"></div>') +
+      '</div></div>' +
+      '<div class="est-duas"><div>' + campo("Vizinhos", '<p data-o="viz"></p>') + '</div><div>' +
+      campo("Ao longo do dia", '<div data-o="horas"></div><p data-o="quando"></p>') + '</div></div>' +
       '<details><summary>O que a norma pede</summary><ul>' +
       "<li><b>NBR 15220-3 (2005)</b>: BH na zona 3; aberturas de 15% a 25% do piso e ventilação cruzada no verão. <i>Lido no projeto de 2003 (LabEEE), não no texto final.</i></li>" +
       "<li><b>NBR 15220-3 (2024)</b>: BH na zona 3B. <i>Fonte secundária.</i></li>" +
@@ -388,7 +392,7 @@
       "<li><b>Vento</b>: " + d.fonte + ". Estação " + d.estacao + ", " + d.periodo + ", " + d.horas.toLocaleString("pt-BR") + " horas (" + pc(d.cobertura) + " do período), UTC-3.</li>" +
       "<li><b>Prédios</b>: contornos e alturas aproximados do entorno, os mesmos do estudo de sol.</li></ul></div></details>";
     M.innerHTML = '<canvas tabindex="0" aria-label="Modelo 3D do vento entre os prédios. Arraste para girar."></canvas><div class="vt-rot" data-o="rotulos" aria-hidden="true"></div>' +
-      '<p class="vt-selo est-selo"><b data-o="leg"></b><span>Simulação simplificada, não é CFD</span><span data-o="prog" role="status"></span></p>' +
+      '<p class="vt-selo est-selo"><b data-o="leg"></b><span>Simulação simplificada, não é CFD</span><span data-o="ampl" hidden>Diferença entre épocas ampliada no desenho</span><span data-o="prog" role="status"></span></p>' +
       '<div class="vt-bts sol-mapa-bts est-bts"><button type="button" data-norte aria-label="Norte para cima" title="Norte para cima"><svg viewBox="-10 -10 20 20" aria-hidden="true"><g data-o="agulha"><path d="M0 -8L4 1H-4Z" fill="#B0402C"/><path d="M0 8L4 1H-4Z" fill="currentColor" opacity=".45"/></g></svg></button><button type="button" data-zoom="1.3" aria-label="Aproximar">+</button><button type="button" data-zoom="0.77" aria-label="Afastar">−</button></div>' +
       '<div class="vt-pe est-pe"><div class="vt-escala"><span>pouco vento</span><i></i><span>muito</span></div><div class="vt-vistas"><button type="button" data-vista="iso" aria-pressed="true">Perspectiva</button><button type="button" data-vista="topo" aria-pressed="false">De cima</button><button type="button" data-corte aria-pressed="false" title="Mostra a velocidade num corte horizontal na altura da janela">Corte</button></div></div>';
     var $ = function (k) { return P.querySelector('[data-o="' + k + '"]') || M.querySelector('[data-o="' + k + '"]'); };
@@ -436,7 +440,7 @@
       var A = R * 1.12, dx = Math.max(3, 2 * A / (M.clientWidth < 500 ? 56 : 72));   // celular: blocos um pouco maiores A = Math.round(2 * A / dx) * dx / 2;
       cenaAtual = { cx: cx, cy: cy, A: A, dx: dx, nz: nz, dz: topo / nz, a: TERRENO[e.ter][1], pontos: pontos, predios: viz.map(function (b) { return { anel: b.anel, h: b.h, id: b.id }; }).concat([{ anel: obra, h: H, id: -1 }]) };
       motorV.pedir({ tipo: "cena", cena: cenaAtual });
-      rumos = []; feitos = 0; vista = null; vistaPedida = ""; G.corteN = 0;
+      rumos = []; feitos = 0; vista = null; vistaPedida = ""; vistas_ = {}; pedidas = {}; G.corteN = 0;
       atualizar(true);
       var ordem = rosa.p.map(function (_, i) { return i; }).sort(function (a, b) { return rosa.p[b] - rosa.p[a]; });
       emEspera = function () { emEspera = null; fila16 = ordem.map(function (i) { return { tipo: "rumo", ver: ver, i: i, az: i * 22.5 }; }); ligarFrota(); };   // só depois que o desenho aparece
@@ -450,7 +454,11 @@
         if (feitos === 16) { medida.tudo = Math.round(performance.now() - t0); atualizar(); }
         else if (feitos === 3 || feitos === 8) atualizar();
         else progresso();
-      } else { if (!medida.primeiro) medida.primeiro = Math.round(performance.now() - t0); vista = r; cenaVento(); if (emEspera) emEspera(); }
+      } else {
+        if (!medida.primeiro) medida.primeiro = Math.round(performance.now() - t0);
+        vistas_[r.az / 22.5 + "|" + r.z] = r; compor();
+        if (emEspera && vista) emEspera();
+      }
     }
     /* os workers são criados uma vez; cada um recebe um rumo por vez, então trocar o prédio só esvazia a fila daqui */
     var QTOS = Math.max(1, Math.min(M.clientWidth < 500 ? 2 : 4, (navigator.hardwareConcurrency || 2) - 1));
@@ -485,11 +493,41 @@
       return { bate: bate, chega: chega, sai: sai, v: chega ? vel / chega : 0, culpado: pior == null ? -1 : +pior };
     }
     function dirAtual() { if (e.dir != null) return e.dir; var m = 0; rosa.p.forEach(function (p, i) { if (p > rosa.p[m]) m = i; }); return m; }
+    /* a animação segue o recorte escolhido: sem um rumo tocado, entram os rumos que mais ventam NAQUELA época, cada um com
+       tantas linhas quanto a parte das horas em que venta dali (e mais depressa onde a velocidade medida é maior) */
+    function ampliar(a, b) { return b ? Math.pow(a / b, 3) : 1; }
+    function mediaV(r) { var vm = 0, pt = 0; r.p.forEach(function (p, i) { vm += p * r.v[i]; pt += p; }); return pt ? vm / pt : 0; }
+    function misturaAtual() {
+      if (e.dir != null) return [{ i: e.dir, q: 1, s: 1 }];
+      var ord = rosa.p.map(function (_, i) { return i; }).sort(function (a, b) { return rosa.p[b] - rosa.p[a]; });
+      var vm = 0, pt = 0; rosa.p.forEach(function (p, i) { vm += p * rosa.v[i]; pt += p; }); vm = pt ? vm / pt : 1;
+      /* as épocas em BH são parecidas (leste domina o ano todo): no desenho a diferença de cada uma para o ano é ampliada
+         (ao cubo), só na quantidade de linhas e no ritmo; os números ao lado são os medidos */
+      var ano = e.est ? soma(d, 0, e.q) : rosa;
+      return ord.slice(0, 4).filter(function (i, n) { return !n || rosa.p[i] >= 0.035; })
+        .map(function (i) { return { i: i, q: Math.max(0.05, Math.min(1, rosa.p[i] * 1.6 * ampliar(rosa.p[i], ano.p[i]))), s: vm ? Math.max(0.6, Math.min(1.6, rosa.v[i] / vm)) || 1 : 1 }; });
+    }
     function pedirVista() {
-      var z = 1.5 + 3 * e.andar, dir = dirAtual(), chave = [ver, dir, z].join();
-      if (chave === vistaPedida || !gl) return;
+      if (!gl) return;
+      var z = 1.5 + 3 * e.andar;
+      mistura = misturaAtual();
+      mistura.forEach(function (m) {
+        var k = m.i + "|" + z, kp = ver + "|" + k;
+        if (vistas_[k] || pedidas[kp]) return;
+        pedidas[kp] = 1;
+        motorV.pedir({ tipo: "vista", ver: ver, az: m.i * 22.5, z: z, passo: M.clientWidth < 500 ? 8 : 6, alturas: [z, Math.max(z + 5, H * 0.55)] });
+      });
+      compor();
+    }
+    function compor() {
+      var z = 1.5 + 3 * e.andar;
+      if (!mistura.length || !vistas_[mistura[0].i + "|" + z]) return;   // o rumo principal primeiro
+      var partes = mistura.filter(function (m) { return vistas_[m.i + "|" + z]; });
+      var chave = ver + "|" + z + "|" + partes.map(function (m) { return [m.i, Math.round(m.q * 40), Math.round(m.s * 20)].join(":"); }).join();
+      if (chave === vistaPedida) return;
       vistaPedida = chave;
-      motorV.pedir({ tipo: "vista", ver: ver, az: dir * 22.5, z: z, passo: M.clientWidth < 500 ? 8 : 6, alturas: [z, Math.max(z + 5, H * 0.55)] });
+      vista = { base: vistas_[mistura[0].i + "|" + z], partes: partes.map(function (m) { return { v: vistas_[m.i + "|" + z], q: m.q, s: m.s }; }) };
+      cenaVento();
     }
 
     function atualizar(semRespostas) {
@@ -504,9 +542,12 @@
       svg.innerHTML = '<circle cx="60" cy="60" r="46" class="vt-anel"/>' + rosa.p.map(function (p, i) {
         return '<path d="' + setor(46 * p / mx, i) + '" class="' + (i === dir ? "on" : "") + '"/><path d="' + setor(46, i) + '" class="vt-toque" data-dir="' + i + '"><title>' + R16[i] + " " + pc(p) + "</title></path>";
       }).join("") + ["N", "L", "S", "O"].map(function (l, i) { return '<text x="' + [60, 114, 60, 6][i] + '" y="' + [10, 63, 118, 63][i] + '">' + l + "</text>"; }).join("");
-      $("rosa").innerHTML = "<b>" + R16[top] + "</b> em " + pc(rosa.p[top]) + " das horas (" + pc(trio) + " com os vizinhos de rumo)<br>Parado: <b>" + pc(rosa.calma) + "</b><br>Na janela: <b>" + ms(vm * fator) + "</b>";
-      e.vel = Math.max(0.35, Math.min(2.5, (rosa.v[dir] || vm) * fator / 1.6));
-      $("leg").textContent = "Vento de " + R16[dir] + (e.dir == null ? " (o mais comum)" : "") + " · janela a " + String(z).replace(".", ",") + " m";
+      $("rosa").innerHTML = "<div><b>" + R16[top] + "</b><span>de onde mais venta: " + pc(rosa.p[top]) + " das horas (" + pc(trio) + " com os rumos vizinhos)</span></div><div><b>" + ms(vm * fator).replace(" m/s", "") + "</b><span>m/s na janela</span></div><div><b>" + pc(rosa.calma) + "</b><span>do tempo parado</span></div>";
+      e.vel = Math.max(0.35, Math.min(2.5, (e.dir == null ? vm : rosa.v[dir] || vm) * fator / 1.6));
+      if (e.est) { var an = soma(d, 0, e.q); e.vel = Math.max(0.35, Math.min(2.5, e.vel * ampliar(mediaV(rosa), mediaV(an)) * ampliar(1 - rosa.calma, 1 - an.calma))); }
+      var recorte = (e.est ? ["", "Verão", "Outono", "Inverno", "Primavera"][e.est] : "Ano inteiro") + (e.q ? ", " + QUANDO[e.q][0].toLowerCase() : "");
+      $("leg").textContent = e.dir == null ? recorte + ": " + misturaAtual().slice(0, 3).map(function (m) { return R16[m.i] + " " + pc(rosa.p[m.i]); }).join(" · ") : "Só o vento de " + R16[dir] + " (" + pc(rosa.p[dir]) + " das horas)";
+      $("ampl").hidden = !(e.est && e.dir == null);
       horas();
       progresso(); pedirVista();
       if (!semRespostas && feitos) respostas();
@@ -609,23 +650,29 @@
     var rotulos = [], nasceu = 0;
     function cenaVento() {
       if (!gl) return;
-      var p = vista.linhas, ini = vista.ini, v = [];
-      for (var q = 0; q + 1 < ini.length; q++) {
-        var a = ini[q], b = ini[q + 1], fase = (q * 0.618) % 1, emenda = v.length > 0;
-        for (var i = a; i < b; i++) {
-          var o0 = i * 6, o1 = Math.min(b - 1, i + 1) * 6, ob = Math.max(a, i - 1) * 6;
-          var x = p[o0], y = p[o0 + 1], z = p[o0 + 2];
-          var nx = x + p[o1] - p[ob], ny = y + p[o1 + 1] - p[ob + 1], nz = z + p[o1 + 2] - p[ob + 2];
-          // emenda com a linha anterior: repete o último vértice dela e o primeiro desta (triângulos de área zero, não aparecem)
-          if (emenda) { v.push.apply(v, v.slice(v.length - 10)); v.push(x, y, z, nx, ny, nz, -1, p[o0 + 3], p[o0 + 4], p[o0 + 5] + fase * 34); emenda = false; }
-          for (var s = -1; s <= 1; s += 2) v.push(x, y, z, nx, ny, nz, s, p[o0 + 3], p[o0 + 4], p[o0 + 5] + fase * 34);
+      var v = [], n_ = 0;
+      vista.partes.forEach(function (parte) {
+        var p = parte.v.linhas, ini = parte.v.ini;
+        for (var q = 0; q + 1 < ini.length; q++) {
+          if ((q * 0.754877) % 1 >= parte.q) continue;   // sorteio fixo: a mesma época dá sempre o mesmo desenho
+          var a = ini[q], b = ini[q + 1], fase = (++n_ * 0.618) % 1, emenda = v.length > 0;
+          for (var i = a; i < b; i++) {
+            var o0 = i * 6, o1 = Math.min(b - 1, i + 1) * 6, ob = Math.max(a, i - 1) * 6;
+            var x = p[o0], y = p[o0 + 1], z = p[o0 + 2], tau = p[o0 + 5] / parte.s + fase * 34;
+            var nx = x + p[o1] - p[ob], ny = y + p[o1 + 1] - p[ob + 1], nz = z + p[o1 + 2] - p[ob + 2];
+            // emenda com a linha anterior: repete o último vértice dela e o primeiro desta (triângulos de área zero, não aparecem)
+            if (emenda) { v.push.apply(v, v.slice(v.length - 10)); v.push(x, y, z, nx, ny, nz, -1, p[o0 + 3], p[o0 + 4], tau); emenda = false; }
+            for (var s = -1; s <= 1; s += 2) v.push(x, y, z, nx, ny, nz, s, p[o0 + 3], p[o0 + 4], tau);
+          }
         }
-      }
+      });
       // todas as linhas numa tira só: uma chamada de desenho por quadro em vez de uma por linha (cada linha tem nº par de
       // vértices e a emenda soma 2, então a face de cada triângulo fica igual)
-      solta(gl, G.f); G.f = malha(gl, v, [3, 3, 4]); G.trechos = v.length ? [[0, v.length / 10]] : [];
+      solta(gl, G.fv); G.fv = G.f; G.fvN = G.trechos || [];   // o desenho anterior se desfaz enquanto o novo surge
+      G.f = malha(gl, v, [3, 3, 4]); G.trechos = v.length ? [[0, v.length / 10]] : [];
+      var base = vista.base;
       /* corte de velocidade */
-      var n = vista.n, c = new Uint8Array(n * n * 4), cr = vista.corte;
+      var n = base.n, c = new Uint8Array(n * n * 4), cr = base.corte;
       for (var k = 0; k < n * n; k++) {
         if (cr[k] < 0) continue;
         var cor = rampa((cr[k] - 0.15) / 1.0), al = 0.6;
@@ -635,9 +682,9 @@
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, n, n, 0, gl.RGBA, gl.UNSIGNED_BYTE, c);
       [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER].forEach(function (f) { gl.texParameteri(gl.TEXTURE_2D, f, gl.LINEAR); });
       [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T].forEach(function (f) { gl.texParameteri(gl.TEXTURE_2D, f, gl.CLAMP_TO_EDGE); });
-      var canto = function (s, t) { var S_ = s * vista.A, T = t * vista.A; return [cx + S_ * vista.fx - T * vista.fy, cy + S_ * vista.fy + T * vista.fx, vista.z, (s + 1) / 2, (t + 1) / 2]; };
+      var canto = function (s, t) { var S_ = s * base.A, T = t * base.A; return [cx + S_ * base.fx - T * base.fy, cy + S_ * base.fy + T * base.fx, base.z, (s + 1) / 2, (t + 1) / 2]; };
       solta(gl, G.c); G.c = malha(gl, [].concat(canto(-1, -1), canto(1, -1), canto(1, 1), canto(-1, -1), canto(1, 1), canto(-1, 1)), [3, 2]);
-      nasceu = performance.now(); pedirQuadro();
+      nasceu = performance.now(); M.setAttribute("data-pronto", "1"); pedirQuadro();
     }
 
     /* ---- quadro ---- */
@@ -683,6 +730,7 @@
         gl.uniform1f(S.f.u.hora, fases); gl.uniform1f(S.f.u.forca, Math.max(0, surge) * (parado.matches ? 0.8 : 1));
         gl.uniform3fv(S.f.u.lento, COR.lento); gl.uniform3fv(S.f.u.rapido, COR.rapido); gl.uniform3fv(S.f.u.volta, COR.volta);
         gl.bindVertexArray(G.f.a); G.trechos.forEach(function (tr) { gl.drawArrays(gl.TRIANGLE_STRIP, tr[0], tr[1]); });
+        if (G.fv && surge < 1) { gl.uniform1f(S.f.u.forca, 1 - surge); gl.bindVertexArray(G.fv.a); G.fvN.forEach(function (tr) { gl.drawArrays(gl.TRIANGLE_STRIP, tr[0], tr[1]); }); }
       }
       gl.depthMask(true); gl.bindVertexArray(null);
       // rótulos e agulha só mudam com a câmera ou o tamanho: com a câmera parada (o vento segue correndo) não se mexe no DOM
@@ -771,7 +819,64 @@
     var mq = window.matchMedia("(prefers-color-scheme: dark)"); if (mq.addEventListener) mq.addEventListener("change", trocaTema);
 
     tema(); rosa = soma(d, 0, 0); cam.az = deFrenteAoVento(); novaCena();
+    /* imagem da vista atual, com o rumo e o aviso escritos embaixo (o botão "Baixar este estudo") */
+    function png(entregar) {
+      var P_ = window.GabaritoPrancha;
+      if (!gl || !G.f || !P_) return false;
+      nasceu = -1e9; antes = 0; var vis = visivel; visivel = true; quadro(performance.now()); visivel = vis;
+      var foto = document.createElement("canvas"); foto.width = tela.width; foto.height = tela.height;
+      var f = foto.getContext("2d"); f.fillStyle = getComputedStyle(M).backgroundColor; f.fillRect(0, 0, foto.width, foto.height); f.drawImage(tela, 0, 0);
+      var az = cam.az * RAD, el = cam.el * RAD, u = Math.max(1, foto.width / 1200);
+      P_.norte(f, foto.width - 80 * u, 80 * u, 56 * u, -Math.sin(az), -Math.cos(az) * Math.sin(el));
+      var recorte = $("leg").textContent, ampl = !$("ampl").hidden;
+      var nums = [].map.call($("rosa").children, function (d) { var b = d.querySelector("b").textContent, t = d.querySelector("span").textContent; return [t === "m/s na janela" ? b + " m/s" : b, t === "m/s na janela" ? "na janela" : t.replace(/ das horas.*$/, " das horas")]; });
+      var fachadas = (res || []).map(function (r, i) { return { nome: fach[i].rumo, m: Math.round(fach[i].c), bate: r.bate, chega: r.chega }; }).sort(function (a, b) { return b.chega - a.chega || b.bate - a.bate; }).slice(0, 6);
+      var larg = 2200, hFoto = Math.min(1500, Math.round(larg * foto.height / foto.width)), lFoto = Math.round(hFoto * foto.width / foto.height), hBaixo = 640;
+      P_.montar({
+        largura: 2400, estudo: "Estudo de vento", sub: recorte, dataRotulo: "Medições", data: d.periodo, numeros: nums, alto: hFoto + 40 + hBaixo,
+        miolo: function (g, x, y, l) {
+          var C = P_.COR, xf = x + (l - lFoto) / 2;
+          g.drawImage(foto, xf, y, lFoto, hFoto); g.strokeStyle = C.tinta; g.lineWidth = 2; g.strokeRect(xf, y, lFoto, hFoto);
+          var y0 = y + hFoto + 80;
+          function tit(t, x) { g.fillStyle = C.tinta; g.font = "700 40px " + P_.SERIF; g.textAlign = "left"; g.textBaseline = "middle"; g.fillText(t, x, y0); }
+          tit("De onde vem", x);
+          var cx = x + 300, cy = y0 + 310, R0 = 220, mx = Math.max.apply(null, rosa.p) || 1;
+          g.strokeStyle = C.linha; g.lineWidth = 2; [0.5, 1].forEach(function (q) { g.beginPath(); g.arc(cx, cy, R0 * q, 0, 7); g.stroke(); });
+          rosa.p.forEach(function (p, i) {
+            var a0 = (i * 22.5 - 100) * RAD, a1 = (i * 22.5 - 80) * RAD;
+            g.beginPath(); g.moveTo(cx, cy); g.arc(cx, cy, R0 * p / mx, a0, a1); g.closePath(); g.fillStyle = C.tinta; g.fill();
+          });
+          g.fillStyle = C.tinta; g.font = "700 30px " + P_.SERIF; g.textAlign = "center";
+          [["N", 0, -1], ["L", 1, 0], ["S", 0, 1], ["O", -1, 0]].forEach(function (q) { g.fillText(q[0], cx + q[1] * (R0 + 30), cy + q[2] * (R0 + 30)); });
+          var xa = x + 720, wa = l - 720;
+          tit("Vento em cada fachada", xa);
+          if (!fachadas.length) { g.font = "400 30px " + P_.SANS; g.fillStyle = C.tinta2; g.fillText("Não verificado: o cálculo ainda não terminou.", xa, y0 + 70); return; }
+          fachadas.forEach(function (q, i) {
+            var yy = y0 + 84 + i * 76, xb = xa + 250, wb = wa - 400;
+            g.textAlign = "left"; g.fillStyle = C.tinta; g.font = "700 34px " + P_.SERIF; g.fillText(q.nome, xa, yy);
+            g.fillStyle = C.tinta2; g.font = "400 28px " + P_.SANS; g.fillText(q.m + " m", xa + 110, yy);
+            g.fillStyle = C.vivo; g.fillRect(xb, yy - 18, wb, 36);
+            g.fillStyle = C.linha; g.fillRect(xb, yy - 18, wb * Math.min(1, q.bate), 36);
+            g.fillStyle = "rgb(" + rampa(q.chega / ESCALA).map(function (v) { return Math.round(v * 255); }) + ")"; g.fillRect(xb, yy - 18, wb * Math.min(1, q.chega), 36);
+            g.strokeStyle = C.tinta; g.lineWidth = 1.5; g.strokeRect(xb, yy - 18, wb * Math.min(1, q.chega), 36);
+            g.textAlign = "right"; g.fillStyle = C.tinta; g.font = "700 38px " + P_.SERIF; g.fillText(pc(q.chega), xa + wa, yy);
+          });
+          g.textAlign = "left"; g.fillStyle = C.tinta2; g.font = "400 26px " + P_.SANS; g.fillText("Barra clara: sem vizinhos.", xa, y0 + 84 + fachadas.length * 76 + 6);
+        },
+        legenda: function (g, x, y) {
+          var gr = g.createLinearGradient(x + 200, 0, x + 800, 0);
+          RAMPA.forEach(function (c, i) { gr.addColorStop(i / 4, "rgb(" + c.map(function (v) { return Math.round(v * 255); }) + ")"); });
+          g.fillStyle = P_.COR.tinta; g.font = "400 30px " + P_.SANS; g.fillText("pouco vento", x, y);
+          g.fillStyle = gr; g.fillRect(x + 200, y - 16, 600, 32); g.fillStyle = P_.COR.tinta; g.fillText("muito", x + 820, y);
+          g.fillText("Simulação simplificada, não é CFD", x + 1040, y);
+        },
+        fontes: ["Vento: " + d.fonte + ", " + d.estacao + ", " + d.periodo + ". gabaritoarq.com.br"],
+        aviso: "Ilustração para estudo preliminar: não é CFD e não foi comparada com túnel de vento nem medição." + (ampl ? " Diferença entre épocas ampliada no desenho." : "")
+      }).then(function (c) { c.toBlob(function (b) { if (b) entregar(b, "gabarito-vento.png"); }, "image/png"); });
+      return true;
+    }
     return {
+      png: png,
       estado: estado,
       destruir: function () {
         morto = true; fila16 = []; motores.forEach(function (x) { x.fim(); }); motorV.fim(); cancelAnimationFrame(fila); clearTimeout(espera);

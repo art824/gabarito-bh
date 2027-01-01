@@ -39,8 +39,31 @@
   var Z_PRE = 15.4, DURACAO_DESCIDA_MS = 8000, VOO_MAX_MS = 5600;
   var fase1ok = false, dadosOk = false, pronto3d = false, fase2feita = false, fimFeito = false, pediu3d = false, camada3d = false;
   var mapaC = null, loteC = null, alvoC = null, dadosC = null, t0Chegada = performance.now();
-  var tempoLimite = setTimeout(function () { desistir("tempo esgotado"); }, 15000);
-  var desistiu = false;
+  /* 15 s sem mapa: avisa e oferece tentar de novo, mas continua carregando (se chegar, o aviso sai sozinho) */
+  var tempoLimite = setTimeout(function () { avisar("O mapa está demorando para carregar."); }, 15000);
+  var desistiu = false, avisoMapa = null;
+
+  function avisar(texto) {
+    tirarAviso();
+    soltarVeu();
+    var d = avisoMapa = document.createElement("div");
+    d.setAttribute("role", "status"); d.className = "mapa-aviso";
+    d.style.cssText = "position:absolute;z-index:6;left:50%;top:calc(var(--faixa-t, 0px) + 16px);transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px);" +
+      "box-sizing:border-box;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px;padding:10px 14px;background:var(--papel-vivo);color:var(--tinta);" +
+      "border:1.5px solid var(--tinta);font:500 13px/1.4 var(--sans);opacity:0;transition:opacity .4s ease";
+    var t = document.createElement("span"); t.textContent = texto;
+    var b = document.createElement("button");
+    b.type = "button"; b.textContent = "Tentar de novo";
+    b.style.cssText = "padding:6px 12px;border:1.5px solid var(--tinta);background:var(--tinta);color:var(--papel-vivo);font:600 12.5px var(--sans);cursor:pointer";
+    b.addEventListener("click", function () { location.reload(); });
+    d.appendChild(t); d.appendChild(b); el.appendChild(d);
+    el.classList.add("mapa-pronto");
+    requestAnimationFrame(function () { requestAnimationFrame(function () { d.style.opacity = "1"; }); });
+  }
+  function tirarAviso() {
+    if (avisoMapa && avisoMapa.parentNode) avisoMapa.parentNode.removeChild(avisoMapa);
+    avisoMapa = null;
+  }
 
   /* Sem popup por cima da ficha: o desenho do lote (SVG) fica na tela e o fundo real do mapa
      só entra, por fade (.mapa-real), quando terminou de carregar (evento "idle", teto de 3 s
@@ -55,10 +78,10 @@
      para o 3D começar logo que ele sai (pedido do dono, 17/12/2026). Não espera para sempre: o 3D avisa
      ("gabarito-3d-pronto" ou "gabarito-3d-fora") ou, no pior caso, o teto de 11 s libera. */
   var esperando3d = !!veu;
-  function liberarVeu3D() { esperando3d = false; pronto3d = true; soltarVeu(); if (chegando) fase2(); }
-  document.addEventListener("gabarito-3d-pronto", liberarVeu3D);
-  document.addEventListener("gabarito-3d-fora", liberarVeu3D);
-  setTimeout(liberarVeu3D, 11000);
+  function marcar3D() { esperando3d = false; pronto3d = true; soltarVeu(); if (chegando) fase2(); }
+  document.addEventListener("gabarito-3d-pronto", marcar3D);
+  document.addEventListener("gabarito-3d-fora", marcar3D);
+  setTimeout(marcar3D, 11000);
   function soltarVeu() {
     if (!veu || esperando3d) return;
     var v = veu; veu = null;
@@ -98,13 +121,15 @@
 
   function desistir(motivo) {
     if (chegando && !fimFeito) { fimFeito = true; el.classList.remove("chegada"); html.classList.remove("chegando"); }   // nunca deixa a tela coberta
-    liberarVeu3D();
+    soltarVeu();
+    marcar3D();
     liberar("falha");
     if (desistiu) return;
     desistiu = true;
     clearTimeout(tempoLimite);
     // com o desenho imediato (SVG) na tela, o bloco FICA: vira um mapa estático
-    if (!el.querySelector(".mapa-placeholder")) el.classList.add("mapa-falhou");
+    if (!el.querySelector(".mapa-placeholder")) { el.classList.add("mapa-falhou"); el.style.display = "block"; }   // o bloco fica, com o recado
+    avisar("O mapa não carregou.");
     if (window.console) console.warn("[mapa] não exibido:", motivo);
   }
 
@@ -219,7 +244,8 @@
     var NS = "http://www.w3.org/2000/svg";
     var svg = document.createElementNS(NS, "svg");
     svg.setAttribute("class", "mapa-placeholder");
-    svg.setAttribute("viewBox", "0 0 " + (w * 1e5).toFixed(0) + " " + (h * 1e5).toFixed(0));
+    var fx = w * 0.05e5, fy = h * 0.05e5;   // um respiro, para o traço da borda não ser cortado
+    svg.setAttribute("viewBox", [-fx, -fy, w * 1e5 + 2 * fx, h * 1e5 + 2 * fy].map(function (n) { return n.toFixed(0); }).join(" "));
     svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
     function anel(c) {
       return "M" + c.map(function (p) {
@@ -233,11 +259,13 @@
       var lote = f.properties.papel === "lote";
       path.setAttribute("fill", lote ? "rgba(176,64,44,.42)" : "none");
       path.setAttribute("stroke", lote ? "#B0402C" : "#6E6858");
-      path.setAttribute("stroke-width", lote ? "260" : "90");
+      path.setAttribute("stroke-width", lote ? "2.4" : "1");
+      path.setAttribute("vector-effect", "non-scaling-stroke");   // espessura em pixels da tela (em unidades do desenho virava um borrão)
       svg.appendChild(path);
     });
     el.insertBefore(svg, el.firstChild);
     el.classList.add("mapa-pronto");
+    el.classList.remove("mapa-falhou");
     return svg;
   }
 
@@ -516,7 +544,41 @@
   if (chegando) setTimeout(function () { if (!fimFeito) fimChegada(); }, 14000);   // teto: a tela nunca fica coberta para sempre
 
   /* depois de enquadrar: o zoom não afasta além da visão padrão até a vizinhança larga chegar; só então libera 2 níveis a mais */
+  /* "A lei" tem UMA câmera só: o lote no meio da faixa visível, no zoom padrão. As outras abas devolvem a câmera por um caminho
+     de poses guardadas que, numa troca rápida, chegava afastado ou torto. Aqui, parada a passagem, confere e corrige. */
+  function vigiarLei(map, dados, zd) {
+    var lt = (dados.features || []).filter(function (x) { return x.properties.papel === "lote"; })[0];
+    var fi = document.querySelector(".ficha");
+    if (!lt || !fi) return;
+    var cx = [Infinity, Infinity, -Infinity, -Infinity];
+    estenderCaixa(cx, lt.geometry.coordinates);
+    var meio = [(cx[0] + cx[2]) / 2, (cx[1] + cx[3]) / 2], vez = 0, relogio = 0;
+    function conferir(minha, resta) {
+      if (minha !== vez || (fi.getAttribute("data-aba") || "lei") !== "lei") return;
+      var ocupado = window.gabTrocando || map.isMoving() || /(^| )(voando|cheio|chegada|palco-anima)( |$)/.test(el.className) || html.classList.contains("lado");
+      if (!ocupado) {
+        var f = faixa(), p = map.getPadding(), c = map.project(meio);
+        var dx = c.x - el.clientWidth / 2, dy = c.y - (f.t + el.clientHeight - f.b) / 2;
+        if (Math.abs(dx) > 6 || Math.abs(dy) > 6 || Math.abs(map.getZoom() - zd) > 0.12 || p.left || p.right || p.top !== f.t || p.bottom !== f.b) {
+          if (map.getMinZoom() > zd) map.setMinZoom(zd);
+          map.easeTo({ center: meio, zoom: zd, padding: { top: f.t, bottom: f.b, left: 0, right: 0 }, duration: 600, essential: true });
+        }
+      }
+      if (resta) relogio = setTimeout(function () { conferir(minha, resta - 1); }, 700);
+    }
+    var antes = fi.getAttribute("data-aba") || "lei";
+    new MutationObserver(function () {
+      var a = fi.getAttribute("data-aba") || "lei";
+      if (a === antes) return;
+      antes = a; vez++; clearTimeout(relogio);
+      var minha = vez;
+      if (a === "lei") relogio = setTimeout(function () { conferir(minha, 4); }, 1300);
+    }).observe(fi, { attributes: true, attributeFilter: ["data-aba"] });
+    el.addEventListener("pointerdown", function () { vez++; clearTimeout(relogio); });   // a pessoa mexeu: a câmera é dela
+  }
+
   function posEnquadramento(map, dados, zd) {
+    vigiarLei(map, dados, zd);
     window.addEventListener("resize", function () {
       if (el.classList.contains("cheio") || el.classList.contains("palco-vai") || el.classList.contains("voando") || html.classList.contains("lado") || window.gabTrocando) return;   // ao lado, a câmera é da vista lateral   // nas abas Estudar/Levar a câmera é do estudo
       var f = faixa(), p = map.getPadding();
@@ -525,7 +587,9 @@
     porLarga(map, zd, el.clientWidth, el.clientHeight).then(function (l) {
       if (desistiu || !l) return mostrarVizinhos(map);
       // nas abas (palco) a câmera é de outro: o limite de zoom só entra na volta, senão puxava o mapa de perto outra vez
-      (function soltar() { if (el.classList.contains("palco-vai")) return setTimeout(soltar, 800); map.setMinZoom(Math.min(zd, l.zmin)); })();
+      (function soltar() { var fi = document.querySelector(".ficha");   // nas abas de Transporte e Por perto a câmera também é de outro (afastada)
+        if (el.classList.contains("palco-vai") || /transporte|entorno/.test(fi && fi.getAttribute("data-aba"))) return setTimeout(soltar, 800);
+        var z = Math.min(zd, l.zmin); if (isFinite(z)) map.setMinZoom(z); })();
       // só aparecem quando TODOS já estão desenhados
       // (não por "idle": com o 3D girando o mapa nunca fica parado e as linhas só apareceriam se o giro parasse)
       var vez = 0, olhar = function () {
@@ -582,7 +646,7 @@
     try {
       map = new maplibregl.Map({
         container: el,
-        style: ESTILO,
+        style: estilo,
         center: chegando ? chegada.c : [lon, lat],
         zoom: chegando ? (html._gabFoto ? Math.min(17, chegada.z + html._gabFoto.z(relogioDaFoto() + 2.6)) : chegada.z) : 17.2,   // onde a foto vai estar quando a cortina abrir
         // crédito próprio na legenda (sempre visível, uma linha): o do MapLibre
@@ -665,7 +729,7 @@
       if (chegando) {
         // a câmera continua descendo (fase1/fase2); o enquadramento final e o resto vêm em fimChegada
         loteC = lote || null; dadosC = dados; dadosOk = true;
-        if (!lote) { new maplibregl.Marker({ color: "#B0402C" }).setLngLat([lon, lat]).addTo(map); liberarVeu3D(); }
+        if (!lote) { new maplibregl.Marker({ color: "#B0402C" }).setLngLat([lon, lat]).addTo(map); marcar3D(); }
         tentar3D(map); fase2();
         if (fimFeito && lote && !alvoC) {
           // os dados chegaram DEPOIS do teto de 14 s: em vez de deixar o mapa longe do lote, voa até ele devagar
@@ -702,6 +766,7 @@
       // mostra já: o fundo continua chegando em pedaços, mas o lote já está
       // desenhado. (Esperar o "idle" levava vários segundos no celular.)
       clearTimeout(tempoLimite);
+      tirarAviso();
       el.classList.add("mapa-pronto");
       window.GabaritoMapa = map;                  // a aba Mercado usa o mapa mesmo quando a cena 3D não vem
       // o desenho SVG continua visível; o fundo real (ainda a 0 de opacidade) entra em revelar()
@@ -715,7 +780,7 @@
       // (na chegada o 3D já foi pedido durante a descida e a tela cheia nasce em fimChegada)
       if (!chegando) {
         if (lote) depoisDaPagina(function () { carregar3D(map, lote); });
-        else liberarVeu3D();
+        else marcar3D();
         telaCheia(map);
       }
       }).catch(function (e) { desistir(e.message); });
@@ -735,7 +800,8 @@
   var JS_3D = el.getAttribute("data-3d-js") || "/static/mapa-3d.js", BASE_3D = el.getAttribute("data-predios") || "/predios", js3d = null;
   function script3D() {
     return js3d || (js3d = new Promise(function (ok) {
-      carregarJs(JS_3D, function () { ok(window.GabaritoMapa3D || null); }, function () { ok(null); });
+      var tem = function () { ok(window.GabaritoMapa3D || null); };
+      carregarJs(JS_3D, tem, function () { setTimeout(function () { carregarJs(JS_3D + (JS_3D.indexOf("?") < 0 ? "?" : "&") + "r=1", tem, function () { ok(null); }); }, 1500); });
     }));
   }
   function preparar3D(lote) {
@@ -759,9 +825,9 @@
     }).catch(function () {});
   }
   function carregar3D(map, lote) {
-    if (sem3D()) return liberarVeu3D();
+    if (sem3D()) return marcar3D();
     script3D().then(function (M) {
-      if (!M) return liberarVeu3D();             // sem o arquivo, o mapa segue plano
+      if (!M) return marcar3D();                 // sem o arquivo, o mapa segue plano
       M({ map: map, el: el, lote: lote, base: BASE_3D, js: JS_3D, chegada: chegando });
     });
   }
@@ -849,10 +915,14 @@
   }
 
   carregarCss(LIB_CSS);
+  /* o estilo do fundo é pedido já, em paralelo com a biblioteca (antes só saía depois de ela chegar); se falhar, o MapLibre tenta pela URL */
+  var estilo = ESTILO;
+  var estiloPromessa = fetch(ESTILO).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(function (s) { estilo = s; }, function () {});
   var dadosPromessa = fetch("/consulta/mapa?lat=" + lat.toFixed(6) + "&lon=" + lon.toFixed(6))
     .then(function (r) { if (!r.ok) throw new Error("rota do mapa: " + r.status); return r.json(); })
     .then(function (d) {
-      if (!desistiu && !chegando) placeholder(d);
+      if (!chegando) { placeholder(d); soltarVeu(); }   // mesmo sem o mapa, o desenho do lote aparece
       var lt = (d.features || []).filter(function (f) { return f.properties.papel === "lote"; })[0];
       if (lt && !desistiu) preparar3D(lt);      // já calcula o degradê dos prédios, fora da tela, enquanto o mapa carrega
       return d;
@@ -862,6 +932,6 @@
 
   carregarJs(LIB_JS, function () {
     if (!window.maplibregl) return desistir("biblioteca não carregou");
-    montar();
+    estiloPromessa.then(function () { if (!desistiu) montar(); });
   }, function () { desistir("biblioteca não carregou"); });
 })();

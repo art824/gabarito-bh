@@ -365,17 +365,28 @@
     /* 27/12: a câmera anda junto com a caixa (o MapLibre não para um movimento por causa de um redimensionamento); a conta usa o
        tamanho FINAL da caixa: a altura que o palco pediu e, se ela está voando entre a ficha de baixo e a do lado, a largura de destino */
     clearTimeout(enquadrar.t);
-    var ks = modoCamera === "cidade" ? geo.map(function (o) { return o.k; }) : [meu].concat(viz, [sel]);
+    var baixa = (window.innerWidth >= 700 && (altoMapa || mapaEl.clientHeight) < 450);   // mapa baixo: enquadra o bairro, os vizinhos aparecem em volta
+    var ks = modoCamera === "cidade" ? geo.map(function (o) { return o.k; }) : baixa ? [meu, sel] : [meu].concat(viz, [sel]);
     var cx = [Infinity, Infinity, -Infinity, -Infinity];
     ks.forEach(function (k) { var o = porChave[k]; if (!o) return; cx = [Math.min(cx[0], o.caixa[0]), Math.min(cx[1], o.caixa[1]), Math.max(cx[2], o.caixa[2]), Math.max(cx[3], o.caixa[3])]; });
     if (!isFinite(cx[0])) return;
     var W = (window.gabVoo && window.gabVoo.width) || mapaEl.clientWidth, H = altoMapa || mapaEl.clientHeight, pe = parseFloat(mapaEl.style.getPropertyValue("--faixa-b")) || 0;
     var cima = W < 700 ? (legenda ? legenda.offsetHeight + 14 : 70) : 26, baixo = pe + (W < 700 ? 22 : 16);
     if (W >= 700) cima = Math.max(cima, (parseFloat(mapaEl.style.getPropertyValue("--faixa-t")) || 0) + 8);
+    /* 01/01/2027: na tela de computador a ficha flutuante deixava --faixa-b (870 px) num mapa de 380 px, e a conta jogava a
+       câmera para fora da cidade. Essa folga só vale se couber; senão, mede o que a busca e as abas cobrem de verdade */
+    if (pe > H * 0.5) {
+      var r = mapaEl.getBoundingClientRect(), ab = ficha.querySelector(".abas"), bu = document.querySelector(".consulta-topo .caixa-busca");
+      if (bu && getComputedStyle(bu).visibility === "hidden") bu = null;
+      var ta = ab ? ab.getBoundingClientRect().top - r.top : H, tb = bu && !ficha.matches('[data-aba="mercado"]') ? bu.getBoundingClientRect().bottom - r.top : 0;
+      baixo = 16 + (ta > H * 0.5 && ta < H ? H - ta : 0);
+      cima = (W < 700 ? cima : 26) + (tb > 0 && tb < H * 0.4 ? tb : 0);
+    }
     var dx = (cx[2] - cx[0]) / 360, dy = mercY(cx[1]) - mercY(cx[3]);
     var z = Math.min(Math.log2((W - 30) / (512 * dx)), Math.log2(Math.max(80, H - cima - baixo) / (512 * dy)));
     if (modoCamera === "cidade") z += 0.35;   // BH é alta e estreita: deixa as pontas passarem um pouco para não virar um selo
-    z = Math.max(9, Math.min(14.6, z));
+    if (baixa && modoCamera !== "cidade") z -= 0.25;
+    z = Math.max(9, Math.min(14.2, z));
     var ym = (mercY(cx[1]) + mercY(cx[3])) / 2 - (cima - baixo) / 2 / (512 * Math.pow(2, z));
     var p = m.getPadding(), alvoCam = { center: [(cx[0] + cx[2]) / 2, latDe(ym)], zoom: z, pitch: 0, bearing: 0, duration: ms, easing: suave, essential: true };
     if (window.gabVoo) alvoCam.padding = { top: 0, bottom: 0, left: 0, right: 0 };   // caixa voando: a folga muda junto, senão o ponto de apoio da câmera fica preso no tamanho antigo

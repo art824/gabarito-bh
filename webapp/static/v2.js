@@ -50,13 +50,13 @@ window.GabaritoEstudoCamera = {
   function deLado(a) { return largo.matches && (a === "estudar" || a === "levar" || a === "transporte" || a === "entorno"); }
   function aba() { return ficha.getAttribute("data-aba") || "lei"; }
 
-  /* 28/12: Estudos abre na Viabilidade (m² e andares), que não depende de WebGL; o sol (e o vento, que usa a cena dele) só se
-     monta quando é escolhido. O seletor nasce na hora, sem esperar o 3D. */
-  var escolhido = "viab", viabFeito = false, painelEst = ficha.querySelector(":scope > .aba-estudar");
+  /* 31/12 (pedido do Arthur): Estudos abre no Sol, depois Vento, depois Viabilidade (m² e andares, que não depende de WebGL).
+     O seletor nasce na hora, sem esperar o 3D. */
+  var escolhido = "sol", viabFeito = false, painelEst = ficha.querySelector(":scope > .aba-estudar");
   function hostEst() { return ficha.querySelector(":scope > .aba-estudar .estudo-painel"); }
   function tipos(host) {
     if (host.querySelector(":scope > .estudo-tipos")) return;
-    host.innerHTML = '<div class="estudo-tipos estudo-tipos-3" role="group" aria-label="Qual estudo"><button type="button" data-estudo="viab" aria-pressed="true">Viabilidade</button><button type="button" data-estudo="sol" aria-pressed="false">Sol</button><button type="button" data-estudo="vento" aria-pressed="false" disabled>Vento <small>em breve</small></button></div><p class="estudo-espera">Preparando o estudo de sol…</p>';
+    host.innerHTML = '<div class="estudo-tipos estudo-tipos-3" role="group" aria-label="Qual estudo"><button type="button" data-estudo="sol" aria-pressed="true">Sol</button><button type="button" data-estudo="vento" aria-pressed="false" disabled>Vento</button><button type="button" data-estudo="viab" aria-pressed="false">Viabilidade</button></div><p class="estudo-espera">Preparando o estudo de sol…</p>';
     [].forEach.call(host.querySelectorAll(".estudo-tipos [data-estudo]"), function (b) {
       b.addEventListener("click", function () { escolher(b.getAttribute("data-estudo")); });
       /* o código do sol (~120 KB) vem quando o mouse chega no Sol ou no Vento, não ao abrir a aba */
@@ -64,11 +64,6 @@ window.GabaritoEstudoCamera = {
         b.addEventListener(ev, function () { if (window.gabCarregarSol && window.GabaritoCena) window.gabCarregarSol().catch(function () {}); });
       });
     });
-    /* o mesmo fim nos três estudos (antes só o Sol tinha): v2.css o põe por último (order), venha o estudo antes ou depois */
-    var fim = document.createElement("button");
-    fim.type = "button"; fim.className = "sol-btn estudo-ir-baixar"; fim.textContent = "Todos os downloads deste lote";
-    fim.addEventListener("click", function () { var b = ficha.querySelector('.abas [data-aba="levar"]'); b.click(); try { b.focus({ preventScroll: true }); } catch (e) {} });   // o botão some com a aba: o foco vai para a aba nova
-    host.appendChild(fim);
     escolher(escolhido);
     if (window.GabaritoCena) document.dispatchEvent(new CustomEvent("gab:estudo-cena"));   // o vento acende se o 3D já chegou
   }
@@ -112,7 +107,7 @@ window.GabaritoEstudoCamera = {
   }
   var abaEstBotao = ficha.querySelector('.abas [data-aba="estudar"]');
   if (abaEstBotao && painelEst) {
-    ["pointerenter", "focus"].forEach(function (ev) { abaEstBotao.addEventListener(ev, function () { adiantarViab(false); }); });
+    ["pointerenter", "focus"].forEach(function (ev) { abaEstBotao.addEventListener(ev, function () { adiantarViab(false); if (window.gabCarregarSol && window.GabaritoCena) window.gabCarregarSol().catch(function () {}); }); });
     ["pointerdown", "click"].forEach(function (ev) { abaEstBotao.addEventListener(ev, function () { adiantarViab(true); }); });
   }
   function montarViab(host) {
@@ -162,7 +157,7 @@ window.GabaritoEstudoCamera = {
     /* a falha só apaga o que é do sol: o seletor e a viabilidade ficam */
     var falhou = function () {
       solFeito = false; if (solCaixa && solCaixa.parentNode) solCaixa.remove();
-      [].forEach.call(host.querySelectorAll(":scope > :not(.estudo-tipos):not(.viab-painel):not(.viab-falhou):not(.vento-painel):not(.estudo-ir-baixar)"), function (n) { n.remove(); });
+      [].forEach.call(host.querySelectorAll(":scope > :not(.estudo-tipos):not(.viab-painel):not(.viab-falhou):not(.vento-painel)"), function (n) { n.remove(); });
       var p = document.createElement("p"); p.className = "estudo-espera"; p.textContent = "Não consegui carregar o estudo. Toque em Sol de novo."; host.appendChild(p);
     };
     if (window.gabCarregarSol) return void window.gabCarregarSol().then(abrir).catch(falhou);   // o mesmo carregamento do palco (passar o mouse na aba já começa): sol.js roda uma vez só
@@ -284,6 +279,10 @@ window.GabaritoEstudoCamera = {
       if (!guardado.some(function (g) { return g[0] === "transition" && g[1]; })) mapa.style.removeProperty("transition");
       window.dispatchEvent(new Event("resize"));
       conferirTela(); setTimeout(conferirTela, 300); setTimeout(conferirTela, 1200);
+      /* o Mercado mira os bairros com a caixa ainda voando: a tela muda de largura no meio do movimento e a câmera chega deslocada.
+         Pousada, ele reenquadra (o +0.5 passa pela trava dele contra resize repetido). */
+      var alt = parseFloat(mapa.style.getPropertyValue("--palco-h"));
+      if (aba() === "mercado" && alt) setTimeout(function () { if (aba() === "mercado" && !trocando) document.dispatchEvent(new CustomEvent("gab:mercado", { detail: { tipo: "redimensionar", alto: alt + .5 } })); }, 500);
       requestAnimationFrame(function () { if (!mapa.classList.contains("voando")) mapa.classList.remove("sol-oculto"); });   // se outro voo já começou, ele é que tira
       if (semFim !== true) try { fim(); } catch (e) { soltarTroca(); }
     }
@@ -443,8 +442,6 @@ window.GabaritoEstudoCamera = {
   });
   if (voltar) voltar.addEventListener("click", function () { fechar(true); });
   caixa.addEventListener("keydown", function (e) { if (e.key === "Escape" && caixa.classList.contains("aberto") && !e.target.closest(".levar-seg, .levar-chaves")) fechar(true); });
-  /* "Todos os downloads deste lote" (Estudos) leva à lista */
-  document.addEventListener("click", function (e) { if (e.target.closest && e.target.closest(".estudo-ir-baixar")) fechar(false); }, true);
   caixa.querySelectorAll("[data-painel]").forEach(function (p) {
     function mostrar() {
       if (p.classList.contains("ativo")) return;
@@ -453,35 +450,6 @@ window.GabaritoEstudoCamera = {
     }
     p.addEventListener("pointerdown", mostrar, true); p.addEventListener("focusin", mostrar);
   });
-  /* sombras: o arquivo se escolhe aqui e se ajusta no estudo */
-  caixa.querySelectorAll("[data-sombra]").forEach(function (b) {
-    b.addEventListener("click", function () {
-      var tipo = b.getAttribute("data-sombra");
-      var abaEst = ficha.querySelector('.abas [data-aba="estudar"]'); abaEst.click(); try { abaEst.focus({ preventScroll: true }); } catch (e) {}
-      if (window.gabEscolherEstudo) window.gabEscolherEstudo("sol");   // o arquivo sai do estudo de sol (Estudos abre na Viabilidade)
-      var nomes = { "1": "esta vista (PNG)", dia: "o dia: 9h, 12h e 15h", ano: "o ano: jun, mar, dez", video: "o vídeo do dia" };
-      var tentativas = 0, t = setInterval(function () {
-        var alvo = ficha.querySelector(tipo === "video" ? ".aba-estudar [data-video]" : '.aba-estudar [data-baixar="' + tipo + '"]');
-        if (!alvo && ++tentativas < 60) return;
-        clearInterval(t);
-        if (!alvo) return;
-        var host = ficha.querySelector(":scope > .aba-estudar .estudo-painel"), velho = host.querySelector(".baixar-fixo"), fixo = document.createElement("button");
-        if (velho) velho.remove();
-        fixo.type = "button"; fixo.className = "sol-btn sol-forte baixar-fixo"; fixo.textContent = "Baixar " + nomes[tipo];
-        if (tipo === "video" && alvo.hidden) { fixo.textContent = "Este navegador não grava o vídeo"; fixo.disabled = true; }
-        fixo.addEventListener("click", function () { alvo.click(); });
-        host.appendChild(fixo);
-      }, 250);
-    });
-  });
-  /* 3D: o download ainda não abriu; o botão diz isso na hora, sem janela no meio */
-  var tres = caixa.querySelector("[data-abre-3d]");
-  if (tres) caixa.addEventListener("click", function (e) {
-    if (window.GabaritoLiberado || e.target !== tres) return;
-    e.stopPropagation();
-    tres.textContent = "Em breve: o 3D ainda não baixa";
-    setTimeout(function () { tres.textContent = "Baixar"; }, 2600);
-  }, true);
 })();
 
 /* quem abre a página já em #levar: a vista lateral entra depois de o mapa ter sido medido, então a câmera é reposta quando ele fica pronto */
@@ -553,8 +521,10 @@ document.addEventListener("gabarito-cena", function () {
       '<div><span class="k">Bairro</span><span class="v">' + esc(M.nomeDe(M.meu)) + "</span></div></div>" +
       '<div class="geocodificado"><span>Números do <b>bairro</b>, não deste lote. São os valores usados para o imposto de compra (ITBI), não preço de venda.</span></div>' +
       secao(1, "Resumo do bairro", "ITBI · PBH", resumo) +
-      preco(M, "terreno", "Terreno", 2) + preco(M, "apartamento", "Apartamento", 3) + preco(M, "casa", "Casa", 4) + obras(M, 5) +
-      secao(6, "Como ler estes números", "ITBI · PBH", '<div class="celulas"><div class="cel cel-full mkf-texto">' + como + "<p>* 2026 incompleto. Sem correção da inflação.</p></div></div>");
+      preco(M, "terreno", "Terreno", 2) + preco(M, "apartamento", "Apartamento", 3) + preco(M, "casa", "Casa", 4) + obras(M, 5);
+    /* "Como ler estes números" é o "i" de sempre, junto do aviso de que os números são do bairro */
+    var nota = alvo.querySelector(".geocodificado span");
+    if (nota && window.GabaritoI) nota.insertAdjacentHTML("beforeend", " " + window.GabaritoI("Como ler estes números", como + "<p>* 2026 incompleto. Sem correção da inflação.</p>"));
   }
   /* até os números chegarem, a ficha diz que está buscando; se a busca falhar, mostra o mesmo aviso do mercado.js */
   alvo.innerHTML = '<p class="mkf-nota mkf-espera">Buscando os números do bairro…</p>';
@@ -606,7 +576,7 @@ document.addEventListener("gabarito-cena", function () {
     Promise.all([dados, js]).then(function (r) {
       painel.textContent = "";
       var q = window.GabaritoBlocos;
-      estudo = window.GabaritoVento.montar({ painel: painel, mapa: caixa }, { dados: r[0], lote: q.lote, predios: q.predios });
+      estudo = window.GabaritoVentoAtual = window.GabaritoVento.montar({ painel: painel, mapa: caixa }, { dados: r[0], lote: q.lote, predios: q.predios });
     }).catch(function () { painel.textContent = "Não consegui carregar o estudo de vento."; caixa.remove(); carregando = false; });
   }
   document.addEventListener("gab:blocos", function () {
@@ -646,18 +616,11 @@ document.addEventListener("gabarito-cena", function () {
     ['[data-painel="entorno"] h3', PREDIOS + " Terreno: curvas de nível da Prefeitura. Ruas: OpenStreetMap."],
     ['[data-painel="sol"] h3', "Imagens do estudo de sol: modelo do Gabarito com prédios e terreno (ver o estudo). Não substituem estudo assinado."]
   ];
-  var n = 0;
+  /* o mesmo "i" e a mesma janela da aba A lei (abas.js) */
   function por(titulo, texto) {
-    if (titulo.querySelector(".porque")) return;
-    var b = document.createElement("button"), caixa = document.createElement("div");
-    b.type = "button"; b.className = "porque"; b.textContent = "i";
-    b.setAttribute("aria-label", "De onde vem: " + titulo.textContent.trim()); b.setAttribute("aria-expanded", "false");
-    caixa.className = "porque-caixa"; caixa.id = "porque-" + (++n); b.setAttribute("aria-controls", caixa.id);
-    caixa.innerHTML = "<div><p></p></div>"; caixa.querySelector("p").textContent = texto;
-    b.addEventListener("click", function (e) { e.preventDefault(); e.stopPropagation(); b.setAttribute("aria-expanded", caixa.classList.toggle("aberta")); });
-    titulo.appendChild(b);
-    var depoisDe = titulo.parentNode.matches(".fsec-cab") ? titulo.parentNode : titulo;
-    depoisDe.parentNode.insertBefore(caixa, depoisDe.nextSibling);
+    if (titulo.querySelector(".fontes-btn")) return;
+    var p = document.createElement("p"); p.textContent = texto;
+    titulo.insertAdjacentHTML("beforeend", window.GabaritoI(titulo.textContent.trim(), p.outerHTML));
   }
   function decorar() {
     regras.forEach(function (r) {
@@ -669,4 +632,121 @@ document.addEventListener("gabarito-cena", function () {
   function temTitulo(rs) { return rs.some(function (r) { return [].some.call(r.addedNodes, function (n) { return n.nodeType === 1 && (/^(H3|H4|LEGEND)$/.test(n.tagName) || (n.querySelector && n.querySelector("h3, h4, legend"))); }); }); }
   new MutationObserver(function (rs) { if (!temTitulo(rs)) return; if (!marcado) marcado = requestAnimationFrame(function () { marcado = 0; decorar(); }); }).observe(ficha, { childList: true, subtree: true });
   decorar();
+})();
+
+/* Estudos: um só lugar para baixar (botão sempre à vista no pé da aba) e um aviso de carregando em cima do mapa enquanto o
+   estudo escolhido não está desenhado. */
+(function () {
+  "use strict";
+  var ficha = document.querySelector(".ficha"), mapa = document.getElementById("mapa-lote"), aba = ficha && ficha.querySelector(":scope > .aba-estudar");
+  if (!aba || !mapa) return;
+  var qual = "sol", menuAberto = false, relogio = 0, carga = null, desde = 0;
+  var NOMES = { viab: "Viabilidade", sol: "Sol e sombra", vento: "Vento" };
+  var barra = document.createElement("div"); barra.className = "ebx";
+  barra.innerHTML = '<div class="ebx-menu" id="ebx-menu"><div><p data-titulo></p><div data-itens></div></div></div>' +
+    '<button type="button" class="ebx-botao" aria-expanded="false" aria-controls="ebx-menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0l-4-4m4 4l4-4M5 20h14"/></svg><span>Baixar este estudo</span></button>';
+  aba.appendChild(barra);
+  var botao = barra.querySelector(".ebx-botao"), menu = barra.querySelector(".ebx-menu"), itens = barra.querySelector("[data-itens]"), lista = "";
+
+  function doSol(tipo) { return ficha.querySelector(tipo === "video" ? ".aba-estudar [data-video]" : '.aba-estudar [data-baixar="' + tipo + '"]'); }
+  function dxf() { return document.getElementById("baixar-dxf") || document.getElementById("baixar-dxf-mapa"); }
+  /* o que o estudo aberto sabe entregar: [chave, nome, explicação, pronto] */
+  function opcoes() {
+    if (qual === "sol") {
+      var v = doSol("video"), pronto = !!mapa.querySelector(".sol-lado .sol-tela") && (mapa.querySelector(".sol-lado [data-carregando]") || {}).hidden === true;
+      var l = [["1", "Esta vista", "Imagem PNG", pronto], ["dia", "O dia", "PNG: 9h, 12h e 15h", pronto], ["ano", "O ano", "PNG: junho, março e dezembro", pronto]];
+      if (v && !v.hidden) l.push(["video", "Vídeo do dia", "Das 6h às 18h", pronto]);
+      l.forEach(function (o) { var b = doSol(o[0]); if (b && (b.pronto || /Gravando|não gravou/.test(b.textContent))) o[1] = b.textContent; });
+      return l;
+    }
+    if (qual === "vento") return [["vento", "Esta vista", "Imagem PNG", !!mapa.querySelector(".vento-lado[data-pronto]")]];
+    var lv = [["quadro", "Quadro do estudo", "Imagem PNG", !!(window.GabaritoViab && window.GabaritoViab.ultimo)]];
+    if (dxf()) lv.push(["dxf", "Lote em DXF, para o CAD", "Lote e, quando há, envelope e projeção", true]);
+    return lv;
+  }
+  function pintar() {
+    var l = opcoes(), chave = qual + JSON.stringify(l);
+    if (chave === lista) return;
+    lista = chave;
+    barra.querySelector("[data-titulo]").textContent = NOMES[qual];
+    itens.textContent = "";
+    if (!l.length) { var p = document.createElement("small"); p.textContent = "Este lote não tem arquivo deste estudo."; itens.appendChild(p); }
+    l.forEach(function (o) {
+      var b = document.createElement("button"), n = document.createElement("b"), s = document.createElement("span");
+      b.type = "button"; b.disabled = !o[3]; n.textContent = o[1]; s.textContent = o[3] ? o[2] : "Montando o 3D…"; b.appendChild(n); b.appendChild(s); if (!o[3] && o[0] === "quadro") s.textContent = "Calculando…";
+      b.addEventListener("click", function () { baixar(o[0]); });
+      itens.appendChild(b);
+    });
+  }
+  function baixar(k) {
+    try { if (window.gtag) window.gtag("event", "estudo_baixar", { tipo: k }); } catch (e) {}
+    if (k === "dxf") { abrir(false); dxf().click(); return; }
+    if (k === "vento" || k === "quadro") {
+      var h = k === "vento" ? window.GabaritoVentoAtual : window.GabaritoViab;
+      if (h) h.png(function (blob, nome) {
+        if (window.GabaritoEntregar) return window.GabaritoEntregar(blob, nome);
+        var a = document.createElement("a"), u = URL.createObjectURL(blob); a.href = u; a.download = nome; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 60000);
+      });
+      return;
+    }
+    var alvo = doSol(k); if (alvo) alvo.click();
+  }
+  function abrir(on) {
+    menuAberto = on;
+    clearInterval(relogio);
+    if (on) { lista = ""; pintar(); relogio = setInterval(pintar, 300); }
+    barra.classList.toggle("aberto", on); botao.setAttribute("aria-expanded", on);
+  }
+  botao.addEventListener("click", function () { barra.classList.remove("apontado"); abrir(!menuAberto); });
+  document.addEventListener("click", function (e) { if (menuAberto && e.isTrusted && !barra.contains(e.target)) abrir(false); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && menuAberto) { abrir(false); botao.focus(); } });
+  document.addEventListener("gab:estudo", function (e) { qual = e.detail; if (menuAberto) { lista = ""; pintar(); } vigiar(); });
+
+  /* aba Baixar -> Estudos: leva até aqui e mostra onde está o botão */
+  document.addEventListener("click", function (e) {
+    if (!e.target.closest || !e.target.closest("[data-ir-estudos]")) return;
+    var b = ficha.querySelector('.abas [data-aba="estudar"]');
+    if (window.gabEscolherEstudo) window.gabEscolherEstudo("sol");
+    b.click(); try { b.focus({ preventScroll: true }); } catch (x) {}
+    setTimeout(function () {
+      barra.classList.remove("apontado"); void barra.offsetWidth; barra.classList.add("apontado");
+      try { botao.focus({ preventScroll: true }); } catch (x) {}
+      setTimeout(function () { barra.classList.remove("apontado"); }, 4200);
+    }, 1100);
+  });
+
+  /* ---------- carregando, sobre o mapa ---------- */
+  function desenhado() {
+    if (mapa.classList.contains("mapa-falhou")) return true;
+    if (qual === "viab") return !!aba.querySelector(".viab-painel") && !aba.querySelector(".viab-espera[role=status]") && !!window.GabaritoCena && !mapa.classList.contains("voando");
+    if (qual === "vento") return !!mapa.querySelector(".vento-lado[data-pronto]");
+    var c = mapa.querySelector(".sol-lado [data-carregando]");
+    return !!c && (c.hidden || /^Não/.test(c.textContent)) && !mapa.classList.contains("voando");
+  }
+  var olho = 0;
+  function mostrar(on) {
+    if (!carga) {
+      if (!on) return;
+      carga = document.createElement("div"); carga.className = "estudo-carga"; carga.setAttribute("role", "status");
+      carga.innerHTML = "<i></i><span></span>"; mapa.appendChild(carga); void carga.offsetWidth;
+    }
+    if (on) {
+      carga.lastChild.textContent = "Carregando " + (qual === "viab" ? "a viabilidade" : qual === "sol" ? "o sol" : "o vento") + "…";
+      var f = document.documentElement.classList.contains("lado") ? Math.max(0, ficha.offsetLeft + ficha.offsetWidth - mapa.getBoundingClientRect().left) : 0;
+      carga.style.left = "calc(50% + " + f / 2 + "px)";
+    }
+    carga.classList.toggle("on", on);
+  }
+  function vigiar() {
+    clearInterval(olho); desde = Date.now();
+    function ver() {
+      var na = ficha.getAttribute("data-aba") === "estudar", ok = !na || desenhado() || Date.now() - desde > 45000;
+      mostrar(!ok);
+      if (ok && Date.now() - desde > 600) clearInterval(olho);
+    }
+    ver(); olho = setInterval(ver, 200);
+  }
+  new MutationObserver(function () { if (ficha.getAttribute("data-aba") === "estudar") vigiar(); else { abrir(false); mostrar(false); } })
+    .observe(ficha, { attributes: true, attributeFilter: ["data-aba"] });
+  if (ficha.getAttribute("data-aba") === "estudar") vigiar();
 })();

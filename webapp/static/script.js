@@ -332,9 +332,11 @@
       var q = new URLSearchParams(location.search).get("liberar");
       if (q === "1") localStorage.setItem("gab_liberado", "1");
       if (q === "0") localStorage.removeItem("gab_liberado");
-      lib = localStorage.getItem("gab_liberado") === "1";
+      lib = localStorage.getItem("gab_liberado") === "1" || /^(localhost|127\.0\.0\.1)$/.test(location.hostname);   // no computador do dono já vem aberto
     } catch (e) { /* sem armazenamento: fica fechado */ }
+    lib = true;   // lançamento: tudo liberado para todos (pedido do Arthur, 31/12); para voltar a travar, apague esta linha
     window.GabaritoLiberado = lib;
+    document.documentElement.classList.toggle("liberado", !!lib);
   })();
   var avisoBreve = null;
   /* da ficha para "Explorar a cidade": a câmera do mapa viaja junto e a outra página abre no mesmo ponto (onde-voo.js) */

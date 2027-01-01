@@ -174,14 +174,18 @@
   };
 
   /* ---------- borda do recorte: círculo ou quadrado, com o lado liso ---------- */
-  function contorno(forma, c, raio) {                       // polígono convexo, sentido anti-horário
-    if (forma === "quadrado") return [[c[0] - raio, c[1] - raio], [c[0] + raio, c[1] - raio], [c[0] + raio, c[1] + raio], [c[0] - raio, c[1] + raio]];
+  function contorno(forma, c, raio, giro) {                 // polígono convexo, sentido anti-horário; giro em graus, horário
+    if (forma === "quadrado") {
+      var co = Math.cos((giro || 0) * Math.PI / 180), se = Math.sin((giro || 0) * Math.PI / 180);
+      return [[-raio, -raio], [raio, -raio], [raio, raio], [-raio, raio]].map(function (q) { return [c[0] + q[0] * co + q[1] * se, c[1] - q[0] * se + q[1] * co]; });
+    }
     var p = [];
     for (var i = 0; i < 144; i++) { var a = i / 144 * 2 * Math.PI; p.push([c[0] + raio * Math.cos(a), c[1] + raio * Math.sin(a)]); }
     return p;
   }
-  function dentroDaBorda(x, y, forma, c, raio) {
+  function dentroDaBorda(x, y, forma, c, raio, giro) {
     var dx = x - c[0], dy = y - c[1];
+    if (giro && forma === "quadrado") { var co = Math.cos(giro * Math.PI / 180), se = Math.sin(giro * Math.PI / 180), t = dx * co - dy * se; dy = dx * se + dy * co; dx = t; raio += 1e-6; }
     return forma === "quadrado" ? Math.abs(dx) <= raio && Math.abs(dy) <= raio : dx * dx + dy * dy <= raio * raio;
   }
   // corta o polígono pela janela convexa (anti-horária); o z dos pontos novos é interpolado
@@ -459,23 +463,24 @@
     };
   }
   // grade do círculo pedido (nós alinhados ao UTM), duas faces triangulares por célula
-  function malhaTerreno(alt, cu, raio, passo, origem, z0, forma) {
+  function malhaTerreno(alt, cu, raio, passo, origem, z0, forma, giro) {
+    var alcance = giro && forma === "quadrado" ? raio * 1.42 : raio;
     var m = new Malha(), ids = {}, nos = {};
-    var borda = contorno(forma, [cu[0] - origem[0], cu[1] - origem[1]], raio);
+    var borda = contorno(forma, [cu[0] - origem[0], cu[1] - origem[1]], raio, giro);
     function no(i, j) {
       var chave = i + "_" + j;
       if (chave in nos) return nos[chave];
-      var E = i * passo, N = j * passo, longe = Math.max(Math.abs(E - cu[0]), Math.abs(N - cu[1])) > raio + 2 * passo, z = longe ? null : alt(E, N);
+      var E = i * passo, N = j * passo, longe = Math.max(Math.abs(E - cu[0]), Math.abs(N - cu[1])) > alcance + 2 * passo, z = longe ? null : alt(E, N);
       return (nos[chave] = z === null ? null : [E - origem[0], N - origem[1], z - z0]);
     }
-    var i0 = Math.floor((cu[0] - raio) / passo), i1 = Math.ceil((cu[0] + raio) / passo);
-    var j0 = Math.floor((cu[1] - raio) / passo), j1 = Math.ceil((cu[1] + raio) / passo);
+    var i0 = Math.floor((cu[0] - alcance) / passo), i1 = Math.ceil((cu[0] + alcance) / passo);
+    var j0 = Math.floor((cu[1] - alcance) / passo), j1 = Math.ceil((cu[1] + alcance) / passo);
     for (var i = i0; i < i1; i++) for (var j = j0; j < j1; j++) {
       var a = no(i, j), b = no(i + 1, j), c = no(i + 1, j + 1), d = no(i, j + 1);
       if (!a || !b || !c || !d) continue;
       [[a, b, c, false, true], [a, c, d, true, false]].forEach(function (t) {   // a diagonal a-c não aparece como aresta
         var tri = [t[0], t[1], t[2]];
-        if (tri.every(function (p) { return dentroDaBorda(p[0] + origem[0], p[1] + origem[1], forma, cu, raio); })) return m.leque(tri, ids, t[3], t[4]);
+        if (tri.every(function (p) { return dentroDaBorda(p[0] + origem[0], p[1] + origem[1], forma, cu, raio, giro); })) return m.leque(tri, ids, t[3], t[4]);
         var r = recortar(tri, borda); if (r.length >= 3) m.leque(r, ids, false, false);
       });
     }
@@ -533,7 +538,7 @@
           var m = a.map(proj), mx = 0, my = 0;
           m.forEach(function (q) { mx += q[0] / m.length; my += q[1] / m.length; });
           // entra o prédio cujo MEIO cai dentro da borda: os de fora deixavam blocos flutuando além do terreno
-          if (!dentroDaBorda(mx + ox, my + oy, forma, cu, op.raio)) return;
+          if (!dentroDaBorda(mx + ox, my + oy, forma, cu, op.raio, op.giro)) return;
           var chave = (f.id || 0) + ":" + m.length + ":" + m[0][0].toFixed(1) + ":" + m[0][1].toFixed(1);
           if (vistos[chave]) return;
           vistos[chave] = true;
@@ -559,10 +564,10 @@
     var grupos = [gl].concat(predios);
     if (linhas && linhas.f.length) grupos.push({ nome: "divisões de pavimento (aprox., a partir da altura)", camada: "PAVIMENTOS", malha: linhas, cor: [0.45, 0.43, 0.41], aci: 8 });
     var passoT = op.passo || 5;
-    if (alt) grupos.push({ nome: "terreno", camada: "TERRENO", malha: malhaTerreno(alt, cu, op.raio, passoT, [ox, oy], z0, forma), cor: [0.91, 0.88, 0.83], aci: 254, suave: true });
+    if (alt) grupos.push({ nome: "terreno", camada: "TERRENO", malha: malhaTerreno(alt, cu, op.raio, passoT, [ox, oy], z0, forma, op.giro), cor: [0.91, 0.88, 0.83], aci: 254, suave: true });
     if (op.ruas && op.ruas.length) {
       var gr = { nome: "ruas", camada: "RUAS", malha: new Malha(), cor: [0.07, 0.07, 0.07], aci: 250, suave: true };
-      var cl = [cu[0] - ox, cu[1] - oy], borda = contorno(forma, cl, op.raio), alturas = {}, idsR = {};
+      var cl = [cu[0] - ox, cu[1] - oy], borda = contorno(forma, cl, op.raio, op.giro), alturas = {}, idsR = {};
       var terr = alt ? { passo: passoT, origem: [ox, oy], z: function (i, j) { var k = i + "_" + j; if (!(k in alturas)) { var z = alt(i * passoT, j * passoT); alturas[k] = z === null ? null : z - z0; } return alturas[k]; } } : null;
       op.ruas.forEach(function (r) {
         var l = r.linha.map(proj);
@@ -673,7 +678,7 @@
     /* círculo do que será exportado, desenhado no mapa enquanto o popup está aberto */
     function circulo() {
       var kx = 111320 * Math.cos(cy * Math.PI / 180), ky = 110540, pts = [];
-      var c = contorno(estado.forma, [0, 0], estado.raio);
+      var c = contorno(estado.forma, [0, 0], estado.raio, window.GabaritoGiro);
       c.concat([c[0]]).forEach(function (p) { pts.push([cx + p[0] / kx, cy + p[1] / ky]); });
       return { type: "Feature", geometry: { type: "LineString", coordinates: pts } };
     }
@@ -800,10 +805,11 @@
     /* monta o arquivo da escolha atual; o mesmo texto serve para estimar o tamanho e para baixar */
     var memo = { chave: "", texto: "", n: null };
     function gerar() {
-      var chave = [estado.forma, estado.raio, estado.lote, estado.predios, estado.terreno, estado.ruas, estado.passo, estado.formato, estado.utmReal].join("|");
+      estado.giro = estado.forma === "quadrado" ? window.GabaritoGiro || 0 : 0;   // o ângulo escolhido na aba Baixar
+      var chave = [estado.forma, estado.giro, estado.raio, estado.lote, estado.predios, estado.terreno, estado.ruas, estado.passo, estado.formato, estado.utmReal].join("|");
       if (memo.chave === chave) return Promise.resolve(memo);
       return Promise.all([estado.predios ? carregar() : [], estado.terreno ? terreno() : null, estado.ruas ? ruasCarregar() : []]).then(function (dados) {
-        var r = montar(dados[0], lote, cod, [cx, cy], { raio: estado.raio, forma: estado.forma, lotePlaca: estado.lote, predios: estado.predios, utmReal: estado.utmReal, alt: dados[1], passo: estado.passo, ruas: dados[2] });
+        var r = montar(dados[0], lote, cod, [cx, cy], { raio: estado.raio, forma: estado.forma, giro: estado.giro, lotePlaca: estado.lote, predios: estado.predios, utmReal: estado.utmReal, alt: dados[1], passo: estado.passo, ruas: dados[2] });
         if (estado.terreno && r.cota === null) throw new Error("sem dado de terreno neste ponto; desmarque Terreno");
         /* crédito: só as fontes que entraram neste arquivo */
         var temRuas = estado.ruas && !!dados[2], pbh = estado.lote || estado.predios || estado.terreno, dadosDe = [];
@@ -812,7 +818,7 @@
         else if (temRuas) dadosDe.push("© colaboradores do OpenStreetMap (ODbL)");
         var credito = "Gabarito · gabaritoarq.com.br" + (dadosDe.length ? " · Dados: " + dadosDe.join("; ") : "");
         var cab = [
-          "Gabarito (gabaritoarq.com.br): entorno 3D do lote, " + (estado.forma === "quadrado" ? "quadrado de " + 2 * estado.raio + " m de lado" : "raio de " + estado.raio + " m"),
+          "Gabarito (gabaritoarq.com.br): entorno 3D do lote, " + (estado.forma === "quadrado" ? "quadrado de " + 2 * estado.raio + " m de lado" + (estado.giro ? ", girado " + estado.giro + " graus no sentido horário" : "") : "raio de " + estado.raio + " m"),
           credito,
           "Unidade: metro. Z para cima. Sistema: SIRGAS 2000 / UTM 23S (EPSG:31983)",
           estado.utmReal ? "Coordenadas em UTM real (mesmas do DXF do lote)" : "Origem deslocada: some E=" + r.origem[0] + " e N=" + r.origem[1] + " para voltar ao UTM"

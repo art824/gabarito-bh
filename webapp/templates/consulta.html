@@ -36,30 +36,19 @@
 <p class="fontes-grupo"><span class="fonte-tag tag-conta">Conta do Gabarito</span> medido ou calculado por nós — é o que mais vale conferir</p>
 {% endmacro %}
 
-{% block cabeca %}<link rel="stylesheet" href="{{ asset('abas.css') }}">{% if not resultado %}<link rel="stylesheet" href="{{ asset('inicio.css') }}">{% endif %}<script src="{{ asset('abas.js') }}" defer></script>
+{% block cabeca %}{# veio do Explorar (onde-ir.js): o mesmo aviso de lá cobre a página até a parte pedida estar pronta #}<link rel="stylesheet" href="{{ asset('onde-ir.css') }}"><script>try{var d=JSON.parse(sessionStorage.getItem("gab-destino")||"null");sessionStorage.removeItem("gab-destino");if(d&&Date.now()-d.t<90000){var h=document.documentElement;h.setAttribute("data-destino",d.titulo);h.classList.add("gab-destino","gab-veio");setTimeout(function(){h.classList.remove("gab-destino")},9000)}}catch(e){}</script><script src="{{ asset('onde-ir.js') }}" defer></script><link rel="stylesheet" href="{{ asset('abas.css') }}"><script src="{{ asset('abas.js') }}" defer></script>
 <link rel="stylesheet" href="{{ asset('palco.css') }}"><link rel="stylesheet" href="{{ asset('estudo3d.css') }}"><link rel="stylesheet" href="{{ asset('levar.css') }}">
 <link rel="stylesheet" href="{{ asset('hub.css') }}"><link rel="stylesheet" href="{{ asset('perto/transporte.css') }}"><link rel="stylesheet" href="{{ asset('perto/entorno.css') }}"><script src="{{ asset('perto/transporte.js') }}" defer></script><script src="{{ asset('perto/entorno.js') }}" defer></script><script src="{{ asset('levar.js') }}" defer></script><script src="{{ asset('entrada/loader.js') }}" defer></script><link rel="stylesheet" href="{{ asset('mercado.css') }}"><script src="{{ asset('mercado.js') }}" defer></script><script src="{{ asset('palco.js') }}" defer></script><link rel="stylesheet" href="{{ asset('v2.css') }}"><script src="{{ asset('v2.js') }}" defer></script><script src="{{ asset('carta.js') }}" defer></script>{% endblock %}
 
 {% block conteudo %}
-{% if resultado %}{% include "_aviso_impressao.html" %}{% endif %}
+{% if not resultado %}{% include "_consulta_hero.html" %}{% else %}
+{% include "_aviso_impressao.html" %}
 
-<div class="container consulta-topo {{ 'com-ficha' if resultado else '' }}">
-  {# Fase 0 do plano: com ficha na tela, o título sai e o espaço vira o mapa.
-     Na página vazia ele fica (é o h1 da página). #}
-  {% if resultado %}
+<div class="container consulta-topo com-ficha">
+  {# Fase 0 do plano: com ficha na tela, o título sai e o espaço vira o mapa. #}
   <h1 class="so-leitor">Ficha urbanística do lote</h1>
-  {% else %}
-  <h1>Consultar lote</h1>
-  <p>Ficha urbanística pela Lei 11.181/19 — Plano Diretor de Belo Horizonte.</p>
-  {% endif %}
-
-  {# sem ficha, abas + campo + jeito de buscar são uma peça só (inicio.css); com ficha, a busca segue como sempre #}
-  {% if not resultado %}<div class="peca" data-escolha>
-  {% include "_escolha.html" %}
-  <div class="peca-corpo">{% endif %}
 
   <div class="modos" id="modos-busca">
-    {% if not resultado %}<span class="peca-por">Buscar por</span>{% endif %}
     <button type="button" class="modo {{ 'ativo' if modo != 'indice' else '' }}" data-modo="endereco">Endereço</button>
     <button type="button" class="modo {{ 'ativo' if modo == 'indice' else '' }}" data-modo="indice">Índice cadastral</button>
   </div>
@@ -67,11 +56,10 @@
     <form method="post" action="/consulta" id="form-busca">
       <input type="hidden" name="modo" id="campo-modo" value="{{ modo or 'endereco' }}">
       <input type="text" name="endereco" id="campo-endereco" placeholder="Ex.: Av. Otacílio Negrão de Lima, 1000"
-             value="{{ endereco or '' }}" {{ '' if (modo == 'indice' or resultado) else 'autofocus' }}
-             autocomplete="street-address" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="search" inputmode="text"
+             value="{{ endereco or '' }}" autocomplete="street-address" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="search" inputmode="text"
              {{ 'hidden' if modo == 'indice' else '' }}>
       <input type="text" name="indice_cadastral" id="campo-indice" placeholder="Ex.: 863004A004 0034"
-             value="{{ indice_cadastral or '' }}" {{ 'autofocus' if (modo == 'indice' and not resultado) else '' }}
+             value="{{ indice_cadastral or '' }}"
              autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="search" inputmode="text"
              {{ '' if modo == 'indice' else 'hidden' }}>
       <button class="botao" type="submit">Consultar</button>
@@ -79,7 +67,6 @@
     {# no modo endereço não há dica (some o texto); no índice cadastral ela explica onde achar o número #}
     <p class="dica" id="dica-busca"{{ '' if modo == 'indice' else ' hidden' }}>Índice cadastral do IPTU (ex.: no carnê ou no site do SIURBE). Aceita com ou sem espaços.</p>
   </div>
-  {% if not resultado %}</div></div>{% endif %}
 
   <!-- aviso de carregamento: o mesmo da home (popup sobre a tela toda). Aparece no submit; o POST
        recarrega a página e ele fica enquanto o servidor processa (cold-start do Render: 30-60 s). -->
@@ -225,7 +212,7 @@
         <div class="cel"><span class="k">Área do terreno · IPTU</span><span class="v vnum">{{ '%g'|format(identificacao.area_terreno_iptu) }} <i>m²</i></span></div>
         {% endif %}
         {% if identificacao.area_ctm %}
-        <div class="cel"><span class="k">Área do terreno · CTM</span><span class="v vnum">{{ '%g'|format(identificacao.area_ctm) }} <i>m²</i></span></div>
+        <div class="cel"><span class="k">Área do terreno · CTM</span><span class="v vnum">{{ ('%.0f' if identificacao.area_ctm >= 100000 else '%g')|format(identificacao.area_ctm) }} <i>m²</i></span></div>
         {% endif %}
         {% if resultado.lote_real and resultado.lote_real.testadas %}
         <div class="cel"><span class="k">Testada · CTM</span><span class="v vnum">{{ '%g'|format(resultado.lote_real.testadas[0].comprimento_m) }} <i>m</i></span></div>
@@ -382,8 +369,8 @@
           {% endif %}
         </div>
         {% if resultado.lote_real %}
-        <div class="cel"><span class="k">Centralidade Local</span><span class="v">{% set cl = resultado.lote_real.get('centralidade_local') %}{{ 'Não verificado' if cl is none else ('Sim' if cl else 'Não') }}</span></div>
-        <div class="cel"><span class="k">Conexão Verde</span><span class="v">{% set cv = resultado.lote_real.get('conexao_verde') %}{{ 'Não verificado' if cv is none else ('Sim' if cv else 'Não') }}</span></div>
+        <div class="cel{{ ' cel-3' if frentes else '' }}"><span class="k">Centralidade Local</span><span class="v">{% set cl = resultado.lote_real.get('centralidade_local') %}{{ 'Não verificado' if cl is none else ('Sim' if cl else 'Não') }}</span></div>
+        <div class="cel{{ ' cel-3' if frentes else '' }}"><span class="k">Conexão Verde</span><span class="v">{% set cv = resultado.lote_real.get('conexao_verde') %}{{ 'Não verificado' if cv is none else ('Sim' if cv else 'Não') }}</span></div>
         {% endif %}
         {% if frentes %}
         {# Lote de esquina: as duas (ou mais) ruas com igual destaque, AF de cada #}
@@ -578,7 +565,9 @@
         {% endif %}
         {% endif %}
 
-        <div class="cel {{ 'cel-2' if frentes else '' }}">
+        {# lote com muitas frentes: a lista de afastamentos ocupa a linha toda, senão vira uma coluna estreita e enorme #}
+        {% set muitas = frentes and frentes|length > 3 %}
+        <div class="cel {{ 'cel-full' if muitas else ('cel-2' if frentes else '') }}">
           <span class="k">Afastamento frontal</span>
           {% if frentes %}
           <span class="v">{% for fr in frentes %}{{ fr.rua }}: {% if fr.af is not none %}{{ '%g'|format(fr.af) }} m{% else %}sem exigência{% endif %}{% if not loop.last %} · {% endif %}{% endfor %}</span>
@@ -591,7 +580,7 @@
           {% if especiais and especiais.af_aviso %}<span class="sub">{{ especiais.af_aviso }}</span>{% endif %}
         </div>
         {% if (especiais and especiais.amd_texto) or amd_valor is not none %}
-        <div class="cel">
+        <div class="cel{{ ' cel-3' if muitas else '' }}">
           <span class="k">Altura máx. na divisa</span>
           <span class="v vnum">{% if especiais and especiais.amd_texto %}{{ especiais.amd_texto }}{% else %}{{ '%g'|format(amd_valor) }} <i>m</i>{% endif %}</span>
           <span class="sub">{{ (especiais and especiais.amd_aviso) or 'Pela via deste lote' }}</span>
@@ -607,7 +596,7 @@
         <div class="cel cel-full cel-aviso">⚠ {{ especiais.alt_aviso }}</div>
         {% endif %}
         {% if estudo %}
-        <div class="cel">
+        <div class="cel{{ ' cel-3' if muitas else '' }}">
           <span class="k">Afast. laterais e fundos</span>
           <span class="v">Dependem da altura pretendida</span>
           {% if especiais and especiais.lat_aviso %}<span class="sub">{{ especiais.lat_aviso }}</span>{% endif %}
@@ -778,7 +767,7 @@
         {% if potencial.area %}
         {{ grupo_oficial() }}
         <ul>
-          <li><b>Área do lote</b> — {{ '%g'|format(potencial.area) }} m², valor calculado pela Prefeitura a partir do desenho oficial do lote (Cadastro Técnico).</li>
+          <li><b>Área do lote</b> — {{ ('%.0f' if potencial.area >= 100000 else '%g')|format(potencial.area) }} m², valor calculado pela Prefeitura a partir do desenho oficial do lote (Cadastro Técnico).</li>
         </ul>
         {% endif %}
         {{ grupo_lei() }}
@@ -795,16 +784,12 @@
     {% endif %}
 
     {% if resultado.zoneamento %}
-    <div class="aba-painel aba-estudar" role="tabpanel" aria-labelledby="aba-estudar" data-viab-js="{{ asset('viabilidade.js') }}" data-viab-css="{{ asset('viabilidade.css') }}">
+    <div class="aba-painel aba-estudar" role="tabpanel" aria-labelledby="aba-estudar" data-viab-js="{{ asset('viabilidade.js') }}" data-viab-css="{{ asset('viabilidade.css') }}" data-sol-js="{{ asset('sol.js') }}">
       {# v2.js monta aqui o seletor Viabilidade | Sol | Vento; a viabilidade (viabilidade.js) é a primeira e não precisa de 3D;
          sol.js monta os controles do sol quando ele é escolhido #}
       <div class="estudo-painel"><p class="estudo-espera">Preparando os estudos…</p></div>
       {# tetos de altura já consultados nesta ficha (com o estado de cada fonte) e a área do IPTU, para a viabilidade #}
       <script type="application/json" id="dados-viab">{{ {"tetos": (estudo.tetos if estudo else {}), "iptu_area": (estudo.iptu_area if estudo else none)}|tojson }}</script>
-      <div class="estudo-acoes">
-        <button type="button" class="botao botao-mini estudo-baixar" data-baixar-estudo>Quer baixar este estudo?</button>
-        <button type="button" class="botao botao-mini estudo-mais" data-abre-sol data-sol-js="{{ asset('sol.js') }}" title="Imagens, vídeo e horas de sol no chão" disabled>Vídeo e horas de sol</button>
-      </div>
     </div>
     {% endif %}
 
@@ -983,15 +968,14 @@
       <div class="levar" data-item="entorno" {% if so_contorno %}data-so-contorno="1"{% endif %}>
         <div class="levar-itens" role="tablist" aria-label="O que baixar deste lote">
           {% if resultado.lote_real %}<button type="button" role="tab" id="lv-dxf" data-levar="dxf" aria-controls="lvp-dxf"><b>DXF</b><span>Lote</span></button>{% endif %}
-          <button type="button" role="tab" id="lv-entorno" data-levar="entorno" aria-controls="lvp-entorno"><b>3D</b><span>Entorno</span><small>em breve</small></button>
+          <button type="button" role="tab" id="lv-entorno" data-levar="entorno" aria-controls="lvp-entorno"><b>3D</b><span>Entorno</span><small class="tag-novo">Novo</small></button>
           {% if permalink %}<button type="button" role="tab" id="lv-link" data-levar="link" aria-controls="lvp-link"><b>Link</b><span>Enviar</span></button>{% endif %}
-          <button type="button" role="tab" id="lv-sol" data-levar="sol" aria-controls="lvp-sol"><b>PNG</b><span>Sombras</span></button>
         </div>
         {# lista (v2.js): cada linha abre o seu item, que tem "voltar" para a lista #}
         <ul class="levar-lista" aria-label="Arquivos deste lote">
-          <li><button type="button" data-abre-item="entorno" aria-controls="lvp-entorno" aria-expanded="false"><b>3D</b><span><strong>Entorno em 3D <small class="tag-nova">em breve</small></strong><small>Prédios, terreno e ruas em volta do lote</small></span><i aria-hidden="true"></i></button></li>
+          <li><button type="button" data-abre-item="entorno" aria-controls="lvp-entorno" aria-expanded="false"><b>3D</b><span><strong>Entorno em 3D <small class="tag-novo">Novo</small></strong><small>Prédios, terreno e ruas em volta do lote</small></span><i aria-hidden="true"></i></button></li>
           {% if resultado.lote_real %}<li><button type="button" data-abre-item="dxf" aria-controls="lvp-dxf" aria-expanded="false"><b>DXF</b><span><strong>Lote em DXF, para o CAD</strong><small>Lote, envelope e projeção em camadas</small></span><i aria-hidden="true"></i></button></li>{% endif %}
-          <li><button type="button" data-abre-item="sol" aria-controls="lvp-sol" aria-expanded="false"><b>PNG</b><span><strong>Sombras</strong><small>Imagens e vídeo do estudo de sol</small></span><i aria-hidden="true"></i></button></li>
+          <li><button type="button" data-ir-estudos><b>PNG</b><span><strong>Arquivos dos estudos</strong><small>Sol, vento e viabilidade: o botão fica em Estudos</small></span><i aria-hidden="true"></i></button></li>
           {% if permalink %}<li><button type="button" data-abre-item="link" aria-controls="lvp-link" aria-expanded="false"><b>Link</b><span><strong>Link desta ficha</strong><small>Para enviar a quem for ver o lote</small></span><i aria-hidden="true"></i></button></li>{% endif %}
         </ul>
         <div class="levar-paineis">
@@ -1013,8 +997,8 @@
           </div>
           {% endif %}
           <div class="levar-painel" role="tabpanel" id="lvp-entorno" aria-labelledby="lv-entorno" data-painel="entorno">
-            <h3>Entorno em 3D <small class="tag-nova">em breve</small></h3>
-            <p>Escolha o que entra e o tamanho do recorte, e veja em cima. O download do arquivo ainda não está liberado.</p>
+            <h3>Entorno em 3D <small class="tag-novo">Novo</small></h3>
+            <p>Escolha o que entra e o tamanho do recorte, e veja em cima.</p>
             <div class="levar-chaves" role="group" aria-label="O que entra no arquivo 3D">
               <button type="button" class="levar-chave" aria-pressed="true" data-k="lote">Lote</button>
               <button type="button" class="levar-chave" aria-pressed="true" data-k="predios">Prédios</button>
@@ -1024,6 +1008,7 @@
             <div class="levar-escolhas">
               <div class="levar-seg" role="group" aria-label="Raio em volta do lote" data-g="raio"><span>Raio</span><button type="button" data-v="150" aria-pressed="false">150 m</button><button type="button" data-v="300" aria-pressed="true">300 m</button><button type="button" data-v="500" aria-pressed="false">500 m</button></div>
               <div class="levar-seg" role="group" aria-label="Borda do recorte" data-g="forma"><span>Borda</span><button type="button" data-v="circulo" aria-pressed="true">Círculo</button><button type="button" data-v="quadrado" aria-pressed="false">Quadrado</button></div>
+              <div class="levar-giro"><div><label><span>Girar</span><input type="range" min="0" max="89" step="1" value="0" aria-label="Girar o quadrado, em graus"><output>0°</output></label></div></div>
               <div class="levar-seg" role="group" aria-label="Formato do arquivo" data-g="formato"><span>Formato</span><button type="button" data-v="dae" aria-pressed="true">DAE</button><button type="button" data-v="dxf" aria-pressed="false">DXF 3D</button><button type="button" data-v="obj" aria-pressed="false">OBJ</button></div>
             </div>
             <p class="levar-nota">Prédios são blocos, sem telhado; sem altura medida, saem com 2 andares. Terreno só onde há dado.</p>
@@ -1037,17 +1022,6 @@
             <button type="button" class="botao levar-acao" data-copiar>Copiar link</button>
           </div>
           {% endif %}
-          <div class="levar-painel" role="tabpanel" id="lvp-sol" aria-labelledby="lv-sol" data-painel="sol">
-            <h3>Sombras</h3>
-            <p>Cada arquivo sai da vista do estudo. Toque em um, ajuste o dia, a hora e o ângulo, e baixe.</p>
-            <div class="sombra-opcoes">
-              <button type="button" data-sombra="1"><b>Esta vista</b><span>Imagem PNG</span></button>
-              <button type="button" data-sombra="dia"><b>O dia</b><span>PNG: 9h, 12h e 15h</span></button>
-              <button type="button" data-sombra="ano"><b>O ano</b><span>PNG: junho, março e dezembro</span></button>
-              <button type="button" data-sombra="video"><b>Vídeo do dia</b><span>Das 6h às 18h</span></button>
-            </div>
-            <p class="levar-nota">Sem árvores, telhados ou muros. Não substitui análise de insolação assinada.</p>
-          </div>
         </div>
       </div>
     </div>
@@ -1128,7 +1102,7 @@
     {# v5 (23/12): "Explore a cidade pela lei" nasce também daqui: lotes parecidos (mesma zona, área ±30%) e o que a lei protege no bairro #}
     {% if resultado.zoneamento %}
     <div class="ficha-parecidos">
-      <span class="ficha-mais-rotulo">Explore a cidade pela lei <small class="tag-nova">em breve</small></span>
+      <span class="ficha-mais-rotulo">Explore a cidade pela lei <small class="tag-novo">Novo</small></span>
       <div class="ficha-parecidos-links">
         <a href="/onde#c=&amp;ref={{ '%.6f'|format(resultado.entrada.lat) }},{{ '%.6f'|format(resultado.entrada.lon) }}{% if resultado.zoneamento.sigla %}&amp;zr={{ resultado.zoneamento.sigla|urlencode }}{% endif %}{% if identificacao and identificacao.area_ctm %}&amp;ar={{ '%.0f'|format(identificacao.area_ctm) }}{% endif %}" data-ga="cta_buscar" data-ga-onde="ficha_parecidos"><b>Lotes parecidos com este em BH</b><small>mesmo tipo de área e tamanho parecido: onde ficam e o que a lei permite em cada um</small></a>
         {% if resultado.bairro_oficial %}<a href="/onde#c=&amp;pt=sim&amp;b={{ resultado.bairro_oficial|urlencode }}" data-ga="cta_buscar" data-ga-onde="ficha_bairro"><b>O que a lei protege em {{ resultado.bairro_oficial }}</b><small>lotes tombados ou no entorno protegido do bairro, contados e explicados</small></a>{% endif %}
@@ -1170,5 +1144,5 @@
   {% endif %}
 
 </div>
-
+{% endif %}
 {% endblock %}

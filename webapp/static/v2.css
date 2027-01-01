@@ -3,11 +3,13 @@
 .levar-painel.apontado { outline: 3px solid var(--terra); outline-offset: -3px; }
 
 /* ---------- vista lateral ---------- */
+/* 29/12 (pedido do Arthur): o cartão ao lado é largo. UMA medida só: quem precisa saber onde ele acaba usa --lado-fim */
+:root { --lado-w: clamp(420px, 48vw, 720px); --lado-fim: calc(var(--lado-w) + 24px); }
 @media screen {
   html.lado, html.lado body { overflow: hidden; }
   html.lado footer, html.lado .doacao-cartao, html.lado .consulta-topo > .modos, html.lado .consulta-topo > .caixa-busca, html.lado .consulta-topo > .erro { display: none !important; }
-  html.lado .ficha { position: fixed !important; z-index: 40; left: 0; top: var(--nav-h, 74px); bottom: 0; width: 420px; max-width: none; margin: 0 !important; height: auto !important; overflow-y: auto; overscroll-behavior: contain; border-width: 0 2px 0 0; box-shadow: none; }
-  html.lado #mapa-lote { position: fixed !important; z-index: 39; left: 420px; right: 0; top: var(--nav-h, 74px); bottom: 0; width: auto !important; height: auto !important; margin: 0 !important; }
+  html.lado .ficha { position: fixed !important; z-index: 40; left: 0; top: var(--nav-h, 74px); bottom: 0; width: var(--lado-w); max-width: none; margin: 0 !important; height: auto !important; overflow-y: auto; overscroll-behavior: contain; border-width: 0 2px 0 0; box-shadow: none; }
+  html.lado #mapa-lote { position: fixed !important; z-index: 39; left: var(--lado-w); right: 0; top: var(--nav-h, 74px); bottom: 0; width: auto !important; height: auto !important; margin: 0 !important; }
   html.lado #mapa-lote::after { display: none; }
   html.lado .ficha .aba-proximo, html.lado .ficha-rodape, html.lado .ficha > .geocodificado, html.lado .ficha > .carimbo { display: none !important; }
   /* na coluna, as abas são só o ícone; o nome aparece ao passar o mouse */
@@ -98,7 +100,6 @@ html.lado .levar.tudo-aberto .levar-escolhas { flex-direction: column; }
 .levar.lv-volta .levar-lista { animation: lv-volta .34s cubic-bezier(.2,.7,.2,1); }
 @keyframes lv-entra { from { opacity: 0; translate: 22px 0; } }
 @keyframes lv-volta { from { opacity: 0; translate: -22px 0; } }
-@media (prefers-reduced-motion: reduce) { .levar.lv-entra .levar-paineis, .levar.lv-volta .levar-lista { animation-duration: .01s; } }
 @media (max-width: 560px) { .levar-lista button { grid-template-columns: 46px 1fr 12px; gap: 11px; min-height: 62px; padding: 10px 12px 10px 10px; } .levar-lista b { font-size: 13px; } }
 html.lado #mapa-lote { --faixa-t: 0px !important; --faixa-b: 0px !important; --borda-d: 12px !important; --borda-e: 12px !important; }
 .ficha .estudo-ir-baixar { width: calc(100% - 36px); margin: 0 18px 18px; }
@@ -124,8 +125,8 @@ html.lado #mapa-lote { --faixa-t: 0px !important; --faixa-b: 0px !important; --b
 
 /* pedido de 26/12: a ficha ao lado é um cartão solto, e o mapa se desmancha no papel por trás dela, como na aba da lei */
 @media screen and (min-width: 900px) {
-  html.lado .ficha { left: 24px; top: calc(var(--nav-h, 74px) + 22px); bottom: 22px; width: 400px; border: 2px solid var(--tinta); box-shadow: 0 18px 46px rgba(0,0,0,.16); }
-  html.lado #mapa-lote { left: 300px; }
+  html.lado .ficha { left: 24px; top: calc(var(--nav-h, 74px) + 22px); bottom: 22px; width: var(--lado-w); border: 2px solid var(--tinta); box-shadow: 0 18px 46px rgba(0,0,0,.16); }
+  html.lado #mapa-lote { left: calc(var(--lado-w) - 100px); }
   html.lado #mapa-lote::after { display: block; content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 25; opacity: 1; height: auto; width: auto;
     background: linear-gradient(90deg, var(--papel) 0, var(--papel) 40px, transparent 260px), linear-gradient(0deg, var(--papel) 0, transparent 70px), linear-gradient(180deg, var(--papel) 0, transparent 50px); }
   html.lado body::before { content: ""; position: fixed; inset: var(--nav-h, 74px) 0 0 0; background: var(--papel); z-index: 38; }
@@ -183,16 +184,11 @@ html.lado #mapa-lote > button, html.lado #mapa-lote > a, .no-estudo #mapa-lote >
 .mapa-lote.com-mercado .mk-legenda { top: auto; bottom: calc(var(--faixa-b, 0px) + 22px); }
 .mapa-lote.com-mercado .mk-camera { top: auto; bottom: calc(var(--faixa-b, 0px) + 22px); }
 
-/* "i" de origem ao lado dos títulos */
-.porque { display: inline-grid; place-items: center; width: 17px; height: 17px; margin-left: 7px; padding: 0; vertical-align: middle;
-  border: 1px solid var(--tinta); border-radius: 50%; background: transparent; color: var(--tinta); cursor: pointer;
-  font: italic 600 11px/1 var(--serif); position: relative; }
-.porque::after { content: ""; position: absolute; inset: -9px; }
-.porque[aria-expanded="true"] { background: var(--tinta); color: var(--papel); }
-.porque-caixa { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows .25s ease, visibility .25s; flex-basis: 100%; }
-.porque-caixa > div { overflow: hidden; min-height: 0; }
-.porque-caixa p { margin: 6px 0 8px; padding: 8px 10px; border-left: 2px solid var(--terra); font-size: 12.5px; line-height: 1.45; color: var(--tinta); text-align: left; }
-.porque-caixa.aberta { grid-template-rows: 1fr; visibility: visible; }
+/* o "i" das abas é o da aba A lei (.fontes-btn, style.css); aqui só se garante que nenhum estilo de painel mude tamanho ou cor */
+.ficha .fontes-btn.fontes-btn { flex: none; width: 24px; height: 24px; min-width: 0; min-height: 0; padding: 0; border: 1.5px solid var(--terra); border-radius: 50%; background: transparent; color: var(--terra);
+  font: 700 14px/1 var(--sans); text-transform: none; letter-spacing: normal; text-align: center; box-shadow: none; position: relative; }
+@media (hover: hover) { .ficha .fontes-btn.fontes-btn:hover { background: var(--terra); color: #fff; } :root[data-tema="escuro"] .ficha .fontes-btn.fontes-btn:hover { color: #121212; } }
+.ficha :is(h3, h4, legend) > .fontes-btn.fontes-btn { display: inline-flex; margin: 0 0 0 8px; vertical-align: middle; }
 .aba-estudar .maplibregl-ctrl-top-right, html.no-estudo #mapa-lote .maplibregl-ctrl-top-right { display: none; }
 
 
@@ -260,8 +256,6 @@ html.lado #mapa-lote > button, html.lado #mapa-lote > a, .no-estudo #mapa-lote >
 .mkf-espera { margin: 0; padding: 28px 24px; min-height: 50vh; }   /* a ficha não encolhe e depois pula quando os números chegam */
 @media (max-width: 760px) { .mkf .celulas > .cel:last-child:nth-child(odd) { grid-column: 1 / -1; } }   /* sem meia célula cinza sobrando no celular */
 /* a caixa do "i" aberta entra entre o cabeçalho e as células, que perdiam a linha de cima */
-.fsec-cab + .porque-caixa.aberta + .celulas { border-top: 1.5px solid var(--tinta); }
-:root[data-tema="escuro"] .fsec-cab + .porque-caixa.aberta + .celulas { border-top-color: var(--borda-suave); }
 .mkf-caixa .mkf-nota { margin: 8px 0 0; }
 .mkf-texto { padding: 15px 18px; }
 .mkf-texto p { margin: 0 0 8px; font-size: 13px; line-height: 1.55; color: var(--tinta-2); }
@@ -303,9 +297,8 @@ html.lado #mapa-lote > button, html.lado #mapa-lote > a, .no-estudo #mapa-lote >
 
 /* grupos */
 .ficha .aba-estudar .estudo-painel fieldset { border: 0; border-bottom: 1px solid var(--linha); margin: 0; padding: 14px 0; min-width: 0; }
-.ficha .aba-estudar .estudo-painel fieldset > legend, .ficha .aba-estudar .estudo-painel .viab-fora-tit {
+.ficha .aba-estudar .estudo-painel fieldset > legend {
   float: left; width: 100%; margin: 0 0 10px; padding: 0; font: 600 11px/1.4 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--grafite); opacity: 1; }
-.ficha .aba-estudar .estudo-painel .viab-fora-tit { float: none; }
 .ficha .aba-estudar .estudo-painel fieldset > legend + * { clear: both; }
 .ficha .aba-estudar .estudo-painel fieldset > legend + :is(.est-faixa, .est-seg, .sol-btn, .vt-sel, .sol-data, select, .exportar-chave) { margin-top: 0; }
 
@@ -316,8 +309,7 @@ html.lado #mapa-lote > button, html.lado #mapa-lote > a, .no-estudo #mapa-lote >
 .ficha .aba-estudar .estudo-painel .est-faixa output, .ficha .aba-estudar .estudo-painel .est-faixa b[data-o] {
   flex: none; font: 700 13px/1.4 var(--sans); letter-spacing: 0; text-transform: none; color: var(--tinta); font-variant-numeric: tabular-nums; text-align: right; }
 .ficha .aba-estudar .estudo-painel .est-faixa small { display: block; margin: 2px 0 0; }
-.ficha .aba-estudar .estudo-painel .est-faixa small, .ficha .aba-estudar .estudo-painel .sol-nota, .ficha .aba-estudar .estudo-painel .vt-painel small,
-.ficha .aba-estudar .estudo-painel .viab-nota { font: 400 12px/1.45 var(--sans); color: var(--grafite); opacity: 1; }
+.ficha .aba-estudar .estudo-painel .est-faixa small, .ficha .aba-estudar .estudo-painel .sol-nota, .ficha .aba-estudar .estudo-painel .vt-painel small { font: 400 12px/1.45 var(--sans); color: var(--grafite); opacity: 1; }
 
 /* a régua: uma só, centrada na linha em Chrome, Safari e Firefox (a bolinha tem a altura da linha somada por igual em cima e embaixo) */
 .ficha .aba-estudar .estudo-painel input[type="range"] {
@@ -347,7 +339,7 @@ html.lado #mapa-lote > button, html.lado #mapa-lote > a, .no-estudo #mapa-lote >
 /* escolha entre opções: botões colados, o escolhido cheio (o seletor Viabilidade | Sol | Vento, em cima, é o único sublinhado) */
 .ficha .aba-estudar .estudo-painel .est-seg { display: flex; margin: 10px 0 0; padding: 0; }
 .ficha .aba-estudar .estudo-painel .est-seg button {
-  flex: 1 1 0; min-width: 0; min-height: 36px; margin: 0 0 0 -1.5px; padding: 6px 4px; position: relative;
+  flex: 1 1 auto; min-width: 0; min-height: 36px; margin: 0 0 0 -1.5px; padding: 6px 4px; position: relative;
   border: 1.5px solid var(--est-borda); border-radius: 0; background: transparent; color: var(--tinta-2); box-shadow: none;
   font: 600 13px/1.2 var(--sans); cursor: pointer; transition: background-color .2s, color .2s; }
 .ficha .aba-estudar .estudo-painel .est-seg button:first-child { margin-left: 0; }
@@ -376,25 +368,11 @@ html.lado #mapa-lote > button, html.lado #mapa-lote > a, .no-estudo #mapa-lote >
 .ficha .aba-estudar .estudo-painel .estudo-ir-baixar { order: 10; width: auto; margin: 6px var(--est-x) 18px; }
 .ficha .aba-estudar .estudo-painel .baixar-fixo { order: 11; width: 100%; margin: 8px 0 0; padding: 14px; }
 
-/* caixas que abrem: todas como "Andar a andar" */
-.ficha .aba-estudar .estudo-painel .vt-painel details:not(.fsec-fontes) { margin: 14px 0 0; padding: 0; border: 1.5px solid var(--tinta); background: var(--papel-vivo); font-size: 12.5px; }
-.ficha .aba-estudar .estudo-painel .vt-painel details:not(.fsec-fontes) > summary { padding: 10px 14px; font: 600 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--tinta-2); opacity: 1; }
-.ficha .aba-estudar .estudo-painel .vt-painel details[open]:not(.fsec-fontes) > summary { border-bottom: 1px solid var(--linha); }
-.ficha .aba-estudar .estudo-painel .vt-painel details:not(.fsec-fontes) > :not(summary) { margin: 10px 14px 0; line-height: 1.5; color: var(--tinta-2); }
-.ficha .aba-estudar .estudo-painel .vt-painel details:not(.fsec-fontes) > ul { padding-left: 18px; }
-.ficha .aba-estudar .estudo-painel .vt-painel details:not(.fsec-fontes) > :last-child { margin-bottom: 12px; }
-:root[data-tema="escuro"] .ficha .aba-estudar .estudo-painel .vt-painel details:not(.fsec-fontes) { border-color: var(--borda-suave); }
-
 /* fim: aviso e fontes, nos três */
-.ficha .aba-estudar .estudo-painel .est-aviso, .ficha .aba-estudar .estudo-painel .viab-aviso {
+.ficha .aba-estudar .estudo-painel .est-aviso {
   margin: 14px 0 0; padding: 9px 12px; border: 1px solid var(--linha); font: 400 12px/1.5 var(--sans); color: var(--tinta-2); opacity: 1; }
 .ficha .aba-estudar .estudo-painel .fsec-fontes { margin: 12px 0 0; }
 .ficha .aba-estudar .estudo-painel .sol-painel > .fsec-fontes, .ficha .aba-estudar .estudo-painel .vt-painel > .fsec-fontes { padding-bottom: 4px; }
-.ficha .aba-estudar .estudo-painel .vt-painel details .vt-ter-tit { font: 600 11px/1.4 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--grafite); }
-.ficha .aba-estudar .estudo-painel .vt-painel details .vt-ter-tit + .est-seg { margin-top: 6px; }
-/* o pé-direito da Viabilidade é um grupo de um controle só: as mesmas linhas dos grupos do Sol e do Vento */
-.ficha .aba-estudar .estudo-painel .viab-pd.est-faixa { margin: 14px 0 0; padding: 12px 0 14px; border-top: 1px solid var(--linha); border-bottom: 1px solid var(--linha); }
-
 /* 28/12 (pedido do Arthur): o mesmo palco nos três estudos. O desenho de cada um (o mapa da ficha na Viabilidade, o desenho do
    Sol, o do Vento) ocupa a mesma caixa, com a mesma altura no celular, a mesma câmera (v2.js, GabaritoEstudoCamera) e as mesmas
    peças nos mesmos cantos: em cima à esquerda, o selo do que se vê; em cima à direita, norte e zoom; embaixo à esquerda, as
@@ -459,3 +437,147 @@ html.lado #mapa-lote > button, html.lado #mapa-lote > a, .no-estudo #mapa-lote >
 :root[data-tema="escuro"] .sol-embutido .sol-arco .dia { stroke: #E08A70; }
 :root[data-tema="escuro"] .sol-embutido .sol-arco text { fill: #E6E2D8; stroke: #121212; }
 :root[data-tema="escuro"] .sol-embutido .sol-arco .astro { stroke: #121212; }
+
+/* 29/12: com o cartão largo, o nome de cada aba aparece embaixo do ícone (antes só no mouse) */
+@media screen and (min-width: 1150px) {
+  html.lado .abas button b { position: static; display: block; width: 100%; text-align: center; margin: 4px 0 0; padding: 0; transform: none; background: none; color: inherit; font-size: 12px; font-weight: 600; opacity: 1; white-space: nowrap; }
+  html.lado .abas button { padding-top: 10px; padding-bottom: 8px; }
+}
+
+/* 29/12: Estudos usa a largura. A resposta primeiro, em número grande; controles e desenho lado a lado; o resto dobrado */
+.ficha .aba-estudar .estudo-painel { container: est / inline-size; }
+.ficha .aba-estudar .estudo-painel .est-duas { display: grid; grid-template-columns: minmax(0, 1fr); column-gap: 24px; align-items: start; }
+.ficha .aba-estudar .estudo-painel .est-duas > div { min-width: 0; }
+@container est (min-width: 540px) {
+  .ficha .aba-estudar .estudo-painel .est-duas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* 29/12: as peças do desenho da aba Baixar (legenda das camadas, raio) começam onde o cartão não cobre */
+@media screen and (min-width: 900px) {
+  html.lado .e3d { z-index: 30; }
+  html.lado .e3d-alto { left: calc(var(--e3d-esq, 170px) + 10px); }
+  html.lado .e3d-legenda { left: calc(var(--e3d-esq, 170px) + 10px); max-width: calc(100% - var(--e3d-esq, 170px) - 26px); }
+  html.lado .e3d-escala { left: calc(var(--e3d-esq, 170px) + 12px); }
+  html.lado .e3d-planta .e3d-escala, html.lado .e3d-entorno .e3d-escala { bottom: 12px; }
+}
+/* 30/12 (redesenho): os três estudos sem caixas dentro de caixas, para o cartão de 48% da tela. Números grandes soltos no alto, títulos
+   de grupo em texto comum, e tudo o que é secundário em linhas que abrem (traço fino e +), iguais nos três. */
+.ficha .aba-estudar .estudo-tipos button { min-height: 42px; }
+@media (min-width: 900px) {
+  .ficha .aba-estudar .estudo-tipos { margin-top: 4px; }
+  .ficha .aba-estudar .estudo-painel .viab-sec { margin-top: 16px; }
+  .ficha .aba-estudar .estudo-painel .sol-painel, .ficha .aba-estudar .estudo-painel .vento-painel { padding-top: 14px; }
+}
+.ficha .aba-estudar .estudo-painel fieldset > legend { margin-bottom: 8px; font: 600 14px/1.4 var(--sans); letter-spacing: 0; text-transform: none; color: var(--tinta); }
+
+/* linhas que abrem */
+.ficha .aba-estudar .estudo-painel :is(.viab-linha, .est-dobra, .vt-painel > details, .sol-painel > .fsec-fontes) { margin: 0; padding: 0; border: 0; border-top: 1px solid var(--linha); background: none; }
+.ficha .aba-estudar .estudo-painel :is(.viab-linha, .est-dobra, .vt-painel > details, .sol-painel > .fsec-fontes) > summary { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 46px; padding: 6px 0; list-style: none; cursor: pointer; font: 600 15px/1.35 var(--sans); letter-spacing: 0; text-transform: none; color: var(--tinta); opacity: 1; transition: color .2s; }
+.ficha .aba-estudar .estudo-painel :is(.viab-linha, .est-dobra, .vt-painel > details, .sol-painel > .fsec-fontes) > summary::-webkit-details-marker { display: none; }
+.ficha .aba-estudar .estudo-painel :is(.viab-linha, .est-dobra, .vt-painel > details, .sol-painel > .fsec-fontes) > summary::after { content: "+"; flex: none; font: 400 22px/1 var(--sans); color: var(--grafite); transition: transform .25s ease; }
+.ficha .aba-estudar .estudo-painel :is(.viab-linha, .est-dobra, .vt-painel > details, .sol-painel > .fsec-fontes)[open] > summary::after { transform: rotate(45deg); }
+.ficha .aba-estudar .estudo-painel :is(.viab-linha, .est-dobra, .vt-painel > details, .sol-painel > .fsec-fontes)[open] { padding-bottom: 16px; }
+.ficha .aba-estudar .estudo-painel :is(.viab-linha, .est-dobra, .vt-painel > details, .sol-painel > .fsec-fontes)[open] > :not(summary) { animation: aba-surge .35s ease; }
+@media (hover: hover) { .ficha .aba-estudar .estudo-painel :is(.viab-linha, .est-dobra, .vt-painel > details, .sol-painel > .fsec-fontes) > summary:hover { color: var(--terra); } }
+.ficha .aba-estudar .estudo-painel .fsec-fontes-btn { display: inline; padding: 0; border: 0; background: none; font: inherit; letter-spacing: 0; text-transform: none; color: inherit; }
+.ficha .aba-estudar .estudo-painel .fsec-fontes-btn::before, .ficha .aba-estudar .estudo-painel .fsec-fontes-btn::after { content: none !important; }
+.ficha .aba-estudar .estudo-painel :is(.vt-painel > details, .fsec-fontes, .viab-fontes) :is(p, li) { font: 400 14px/1.55 var(--sans); color: var(--tinta-2); }
+.ficha .aba-estudar .estudo-painel .vt-painel > details p { margin: 0 0 10px; }
+.ficha .aba-estudar .estudo-painel .vt-painel > details ul { margin: 0; padding-left: 20px; }
+.ficha .aba-estudar .estudo-painel .vt-painel > details li { margin-bottom: 8px; }
+.ficha .aba-estudar .estudo-painel .vt-painel > details .est-seg { margin: 0 0 12px; }
+.ficha .aba-estudar .estudo-painel .est-dobra > fieldset { padding: 0 0 8px; border: 0; }
+.ficha .aba-estudar .estudo-painel .est-aviso { margin: 14px 0; padding: 0; border: 0; font: 400 13px/1.5 var(--sans); color: var(--tinta-2); }
+
+/* Sol e Vento: três números soltos, com um traço fino entre eles */
+.ficha .aba-estudar .estudo-painel .est-resposta:empty { display: none; }
+.ficha .aba-estudar .estudo-painel .est-resposta { margin: 12px 0 0; }
+.ficha .aba-estudar .estudo-painel .sol-resposta .ct-horas > p { margin: 0 0 4px; font: 400 15px/1.4 var(--sans); color: var(--tinta-2); }
+.ficha .aba-estudar .estudo-painel .sol-resposta .ct-horas dl { display: grid; grid-template-columns: repeat(3, auto); justify-content: start; gap: 0 44px; margin: 0; border: 0; background: none; }
+.ficha .aba-estudar .estudo-painel .sol-resposta .ct-horas dl div { display: flex; flex-direction: column-reverse; padding: 0; border: 0; }
+.ficha .aba-estudar .estudo-painel .sol-resposta .ct-horas dt { padding: 0; font-size: 14px; color: var(--tinta-2); }
+.ficha .aba-estudar .estudo-painel .sol-resposta .ct-horas dd { margin: 0; font: 700 44px/1.1 var(--serif); letter-spacing: -.02em; color: var(--cc); font-variant-numeric: tabular-nums; white-space: nowrap; }
+:root[data-tema="escuro"] .ficha .aba-estudar .estudo-painel .sol-resposta .ct-inverno dd { color: #6FA8E8; }
+:root[data-tema="escuro"] .ficha .aba-estudar .estudo-painel .sol-resposta .ct-verao dd { color: #F0705C; }
+/* o nome do estudo já está na aba escolhida; fontes e período ficam em "De onde vêm estes dados?" */
+.ficha .aba-estudar .estudo-painel .est-cab { display: none; }
+.ficha .aba-estudar .estudo-painel .sol-painel > .est-duas > div:first-child { display: flex; flex-direction: column; }
+.ficha .aba-estudar .estudo-painel .sol-painel > .est-duas > div:first-child > .est-dobra { order: 2; }
+.ficha .aba-estudar .estudo-painel .ct .ct-svg { max-width: 380px; margin-left: auto; margin-right: auto; }
+.ficha .aba-estudar .estudo-painel .ct .ct-svg.ct-grande { max-width: none; }
+.vt-numeros { display: grid; grid-template-columns: 1.35fr 1fr 1fr; gap: 0 24px; margin: 12px 0 0; }
+.vt-numeros > div { min-width: 0; }
+.vt-numeros b { display: block; font: 700 44px/1.1 var(--serif); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.vt-numeros span { display: block; font-size: 14px; line-height: 1.4; color: var(--tinta-2); }
+.ficha .aba-estudar .estudo-painel .vt-painel .vt-resposta { margin: 14px 0 4px; padding: 0; border: 0; background: none; }
+.vt-painel .vt-rosa { justify-content: center; }
+.vt-painel .vt-rosa svg { width: 170px; }
+.ficha .aba-estudar .estudo-painel .est-duas { column-gap: 32px; }
+.ficha .aba-estudar .estudo-painel .est-duas > div > fieldset:last-child { border-bottom: 0; }
+@container est (max-width: 459px) {
+  .ficha .aba-estudar .estudo-painel .sol-resposta .ct-horas dl { gap: 0 24px; }
+  .ficha .aba-estudar .estudo-painel .sol-resposta .ct-horas dd, .vt-numeros b { font-size: 36px; }
+  .vt-numeros { grid-template-columns: 1fr 1fr; gap: 10px 20px; }
+  .vt-numeros > div:first-child { grid-column: 1 / -1; }
+}
+
+.ficha .celulas > .cel:only-child { grid-column: 1 / -1; }   /* uma célula sozinha não deixa meia linha cinza */
+
+/* "A lei" no celular: mesma informação, menos rolagem e sem meia célula cinza */
+@media screen and (max-width: 560px) {
+  .ficha[data-aba="lei"] > .fsec .celulas { display: flex; flex-wrap: wrap; }
+  .ficha[data-aba="lei"] > .fsec .celulas > * { flex: 1 1 100%; min-width: 0; }
+  .ficha[data-aba="lei"] > .fsec .celulas > :is(.cel, .cel-1, .cel-2, .cel-ca):not(.cel-3, .cel-4, .cel-full, .cel-ant) { flex: 1 1 40%; }   /* a meia célula sozinha cresce */
+  .ficha[data-aba="lei"] .pot-cards { grid-template-columns: 1fr 1fr; }
+  .ficha[data-aba="lei"] .pot-grafico svg { max-width: 190px; }
+  .ficha[data-aba="lei"] > .aba-proximo { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .ficha[data-aba="lei"] > .aba-proximo span { grid-column: 1 / -1; }
+  .ficha[data-aba="lei"] > .aba-proximo .botao:last-child:nth-of-type(odd) { grid-column: 1 / -1; }
+}
+
+/* A lei no celular: menos altura sem tirar nenhuma ressalva. Sai só o que se repete (o gráfico dos mesmos dois números,
+   os botões de arquivo que estão na aba Baixar e no fim desta) e o respiro das células encolhe. */
+@media (max-width: 560px) {
+  .ficha[data-aba="lei"] .fsec-potencial .pot-grafico, .ficha[data-aba="lei"] > .estudo-dxf-fora { display: none; }
+  .ficha[data-aba="lei"] > .carimbo > div { padding-top: 8px; padding-bottom: 8px; }
+  .ficha[data-aba="lei"] > .geocodificado { padding-top: 8px; padding-bottom: 8px; }
+  .ficha[data-aba="lei"] > section.fsec { margin-top: 16px; margin-bottom: 16px; }
+  .ficha[data-aba="lei"] > section.fsec .celulas > * { padding-top: 9px; padding-bottom: 9px; }
+}
+
+/* primeira célula sozinha na linha (a seguinte é inteira): ocupa a linha toda */
+.ficha .celulas > .cel:first-child:has(+ .cel-full) { grid-column: 1 / -1; }
+
+/* ---------- Estudos: botão de baixar sempre à vista, e o carregando sobre o mapa ---------- */
+#baixar-dxf-mapa, #baixar-3d-mapa { display: none !important; }   /* baixar mora na aba Baixar (31/12) */
+.aba-estudar .sol-baixar-dobra { display: none !important; }
+.ebx { position: sticky; bottom: 0; z-index: 12; background: var(--papel-vivo); border-top: 2px solid var(--tinta); padding: 10px 18px; }
+.ebx-botao { display: flex; width: 100%; min-height: 46px; align-items: center; justify-content: center; gap: 10px; border: 0; background: var(--tinta); color: var(--papel); font: 700 15px var(--sans); cursor: pointer; transition: background-color .25s ease; }
+.ebx-botao svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; }
+.ebx-menu { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows .3s ease, visibility 0s .3s; }
+.ebx-menu > div { overflow: hidden; min-height: 0; }
+.ebx.aberto .ebx-menu { grid-template-rows: 1fr; visibility: visible; transition: grid-template-rows .3s ease; }
+.ebx-menu p { margin: 0 0 6px; font: 600 17px var(--serif); color: var(--tinta); }
+.ebx-menu [data-itens] { display: grid; gap: 6px; padding-bottom: 10px; max-height: 46vh; overflow-y: auto; }
+.ebx-menu [data-itens] button { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 42px; padding: 6px 12px; border: 1.5px solid var(--linha); background: transparent; color: var(--tinta); font: 13px var(--sans); text-align: left; cursor: pointer; transition: background-color .25s ease; }
+.ebx-menu [data-itens] button span { color: var(--tinta-2); text-align: right; }
+.ebx-menu [data-itens] button:disabled { opacity: .5; cursor: default; }
+.ebx-menu [data-itens] small { font-size: 13px; color: var(--tinta-2); }
+.ebx.apontado .ebx-botao { animation: ebx-aponta 1.3s ease-in-out 3; }
+@keyframes ebx-aponta { 0%, 100% { box-shadow: 0 0 0 0 var(--terra); background: var(--tinta); } 50% { box-shadow: 0 0 0 6px var(--terra); background: var(--terra); } }
+@media (hover: hover) { .ebx-botao:hover { background: color-mix(in srgb, var(--tinta) 86%, var(--papel)); } .ebx-menu [data-itens] button:not(:disabled):hover { background: var(--papel); } }
+@media (max-width: 899px) { .ebx { position: fixed; left: 0; right: 0; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); } .ficha .aba-estudar { padding-bottom: 66px; } }
+.estudo-carga { position: absolute; z-index: 35; top: 45%; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 12px; padding: 12px 18px; background: var(--papel-vivo); border: 1.5px solid var(--tinta); color: var(--tinta); font: 600 14px var(--sans); white-space: nowrap; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity .35s ease, visibility 0s .35s; }
+.estudo-carga.on { opacity: 1; visibility: visible; transition: opacity .35s ease; }
+.estudo-carga i { width: 16px; height: 16px; border: 2.5px solid var(--linha); border-top-color: var(--terra); border-radius: 50%; animation: estudo-gira .8s linear infinite; }
+@keyframes estudo-gira { to { transform: rotate(360deg); } }
+.sol-lado .sol-carregando { opacity: 0; }
+@media print { .ebx, .estudo-carga { display: none !important; } }
+html.lado .ficha[data-aba="estudar"] .aba-estudar { display: flex; flex-direction: column; min-height: calc(100% - 62px); }   /* o botão fica no pé mesmo com pouco texto */
+html.lado .aba-estudar .ebx { margin-top: auto; }
+@media screen and (max-width: 899px) { html:has(.ficha[data-aba="estudar"]) body { padding-bottom: 68px; } }
+/* o selo do sol nasce vazio enquanto a cena carrega: sem caixinha solta no mapa */
+.sol-embutido .sol-sobre:empty { display: none; }
+
+/* carta solar maior: os controles ficam estreitos e a carta ganha a coluna larga */
+@media (min-width: 1100px) { .ficha .aba-estudar .estudo-painel .sol-painel > .est-duas { grid-template-columns: minmax(0, 220px) minmax(0, 1fr); column-gap: 20px; } }
