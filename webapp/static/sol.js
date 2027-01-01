@@ -220,15 +220,19 @@
       '<div class="sol-legenda mono" data-legenda hidden></div></div>' +
       '<div class="sol-painel">' +
       /* aba Estudos: o mesmo cabeçalho da Viabilidade e do Vento (v2.css, "os três estudos com a mesma montagem") */
-      (emb ? '<header class="fsec-cab est-cab"><h3>Sol e sombra</h3><span class="fonte mono">sol calculado · prédios de 2015</span></header>' : "") +
+      (emb ? '<header class="fsec-cab est-cab"><h3>Sol e sombra</h3><span class="fonte mono">sol calculado · prédios de 2015</span></header><div class="est-resposta sol-resposta"></div>' : "") +
+      '<div class="est-duas"><div>' +
       '<fieldset><legend>Hora</legend>' + faixa("min", "Hora do dia", 300, 1140, 5, est.min) + '<button type="button" class="sol-btn" data-tocar>▶ Passar o dia</button></fieldset>' +
       '<fieldset><legend>Dia</legend><div class="exportar-seg est-seg sol-datas"><button type="button" data-d="hoje" class="on">Hoje</button><button type="button" data-d="6-21">21 jun</button><button type="button" data-d="3-21">21 mar</button><button type="button" data-d="12-21">21 dez</button></div>' +
       '<input type="date" data-data class="sol-data" aria-label="Escolher outra data"><label class="exportar-chave"><input type="checkbox" data-arco checked><span>Caminho do sol no céu</span></label></fieldset>' +
+      (emb ? '<details class="est-dobra"><summary>Ajustar o entorno (prédios, relevo, raio)</summary>' : "") +
       '<fieldset><legend>Prédios ao redor</legend>' + faixa("opaco", "Opacidade", 0, 100, 5, 100) + chave("sombraViz", "Sombra dos vizinhos", true) + chave("doLote", "Construção que existe no lote", true) + chave("terreno", "Relevo do terreno", true) +
-      '<div class="exportar-seg est-seg sol-raio"><button type="button" data-r="150">150 m</button><button type="button" data-r="300" class="on">300 m</button><button type="button" data-r="500">500 m</button></div></fieldset>' +
+      '<div class="exportar-seg est-seg sol-raio"><button type="button" data-r="150">150 m</button><button type="button" data-r="300" class="on">300 m</button><button type="button" data-r="500">500 m</button></div></fieldset>' + (emb ? "</details>" : "") +
       '<fieldset><legend>Altura no lote</legend>' + (emb && ctx.envelope ? '<button type="button" class="sol-btn" data-lei-vol>Usar o volume que a lei permite</button>' : "") + faixa("volume", "Altura", 0, 90, 3, 0) +'<p class="sol-nota" data-nota-vol></p></fieldset>' +
       '<fieldset><legend>Horas de sol no chão</legend><button type="button" class="sol-btn" data-horas>Calcular para este dia</button><p class="sol-nota" data-horas-res></p></fieldset>' +
-      '<fieldset><legend>Baixar imagens</legend><button type="button" class="sol-btn sol-forte" data-baixar="1">Esta vista (PNG)</button><button type="button" class="sol-btn" data-baixar="dia">Prancha do dia: 9h, 12h, 15h</button><button type="button" class="sol-btn" data-baixar="ano">Prancha do ano: jun, mar, dez</button><button type="button" class="sol-btn" data-video hidden>Vídeo do dia (6h às 18h)</button></fieldset>' +
+      '</div><div class="sol-col-carta"></div></div>' +
+      (emb ? '<details class="est-dobra sol-baixar-dobra"><summary>Baixar imagens e vídeo</summary>' : "") +
+      '<fieldset><legend>Baixar imagens</legend><button type="button" class="sol-btn sol-forte" data-baixar="1">Esta vista (PNG)</button><button type="button" class="sol-btn" data-baixar="dia">Prancha do dia: 9h, 12h, 15h</button><button type="button" class="sol-btn" data-baixar="ano">Prancha do ano: jun, mar, dez</button><button type="button" class="sol-btn" data-video hidden>Vídeo do dia (6h às 18h)</button></fieldset>' + (emb ? "</details>" : "") +
       (emb ? '<p class="est-aviso">Estudo preliminar de sol e sombra. Não substitui estudo de insolação assinado.</p>' +
         '<details class="fsec-fontes"><summary><span class="fsec-fontes-btn">De onde vêm estes dados?</span></summary><div class="fontes-corpo"><ul>' +
         '<li><b>Sol</b>: posição calculada pelo Gabarito para Belo Horizonte, na data e na hora escolhidas.</li>' +
@@ -545,40 +549,70 @@
     }
     function baixar(tipo) {
       if (!cena || gravando) return;
+      var P = window.GabaritoPrancha; if (!P) return;
       var guarda = { mes: est.mes, dia: est.dia, min: est.min };
       var datas = tipo === "ano" ? [[6, 21], [3, 21], [12, 21]] : [[est.mes, est.dia]];
       var horas = tipo === "1" ? [est.min] : [540, 720, 900];
-      var ql = tipo === "1" ? 2400 : 1200, qa = tipo === "1" ? Math.round(2400 * Math.max(0.56, Math.min(1.3, tela.clientHeight / tela.clientWidth))) : 900;
-      var cab = 110, pe = 90, vao_ = tipo === "1" ? 0 : 12;
-      var c = document.createElement("canvas");
-      c.width = horas.length * ql + (horas.length - 1) * vao_; c.height = cab + datas.length * qa + (datas.length - 1) * vao_ + pe;
-      var g = c.getContext("2d");
-      g.fillStyle = "#F7F3E8"; g.fillRect(0, 0, c.width, c.height);
+      var W = tipo === "1" ? 2400 : 3600, k = W / 2400, vao_ = 24 * k, ql = Math.floor((W - 200 * k - (horas.length - 1) * vao_) / horas.length);
+      var qa = tipo === "1" ? Math.round(ql * Math.max(0.56, Math.min(1.1, tela.clientHeight / tela.clientWidth))) : Math.round(ql * 0.75);
+      var rot = tipo === "1" ? 0 : 100 * k, quadros = [], comHoras = !!mapaHoras, totalHoras = est.horasTotal;
       datas.forEach(function (d, i) {
         horas.forEach(function (h, j) {
           est.mes = d[0]; est.dia = d[1]; est.min = h;
           var guardaH = mapaHoras; if (mapaHoras && est.horasDe !== d[1] + "/" + d[0]) mapaHoras = null;
-          var r = quadro(ql, qa), x = j * (ql + vao_), y = cab + i * (qa + vao_);
-          g.drawImage(tela, x, y); legendaQuadro(g, x, y, ql, qa, r);
-          if (mapaHoras) legendaHoras(g, x, y, ql);
-          marcaCanto(g, x, y, ql, qa, false);
+          var r = quadro(ql, qa), c = document.createElement("canvas"), g = c.getContext("2d");
+          c.width = ql; c.height = qa; g.drawImage(tela, 0, 0);
+          var az = est.az * RAD, pxm = ql / (2 * r.meiaL), m = [10, 20, 50, 100, 200].filter(function (v) { return v * pxm < ql * 0.28; }).pop() || 10, u = Math.max(1, ql / 1150);
+          P.norte(g, ql - 70 * u, 70 * u, 50 * u, -Math.sin(az), -Math.cos(az) * Math.sin(est.el * RAD));
+          g.fillStyle = "rgba(242,237,224,.94)"; g.fillRect(20 * u, qa - 96 * u, m * pxm + 44 * u, 76 * u);
+          g.fillStyle = "#14202C"; g.fillRect(42 * u, qa - 40 * u, m * pxm, 7 * u);
+          g.font = "600 " + Math.round(26 * u) + "px Archivo, Arial, sans-serif"; g.textBaseline = "middle"; g.fillText(m + " m", 42 * u, qa - 68 * u);
+          var s = r.s;
+          quadros.push({ c: c, i: i, j: j, data: dois(d[1]) + " " + MESES[d[0] - 1], h: hora(h), s: s.alt > 0 ? "altura " + Math.round(s.alt) + "° · azimute " + Math.round(s.az) + "°" : "sol abaixo do horizonte", alt: s.alt, az: s.az });
           mapaHoras = guardaH;
         });
       });
       est.mes = guarda.mes; est.dia = guarda.dia; est.min = guarda.min;
-      g.fillStyle = "#14202C"; g.textBaseline = "middle"; g.font = "700 44px Archivo, Arial, sans-serif";
-      var titulo = "Gabarito · sol e sombra" + (ctx.endereco ? " · " + ctx.endereco : "");
-      g.fillText(titulo, 30, cab / 2, c.width - 60);
-      g.font = "26px Archivo, Arial, sans-serif"; g.fillStyle = "#4A5662";
-      g.fillText("gabaritoarq.com.br · limite do lote e terreno: Prefeitura de BH/Prodabel, CC BY 4.0; alturas: Prefeitura de BH (2015), CC BY 4.0; prédios e ruas: OpenStreetMap e Overture Maps (ODbL)" + (!est.volume ? "" : daLei ? " · volume de " + m1(est.volume) + " m pelos recuos da lei (preliminar; o CA pode limitar mais)" : " · inclui volume de teste de " + est.volume + " m (não é o permitido)"), 30, c.height - 58, c.width - 60);
-      g.fillText("Sem árvores, telhados ou muros; prédio sem altura medida = 2 andares. Para estudo; não substitui análise de insolação assinada.", 30, c.height - 24, c.width - 60);
       pedir();
-      c.toBlob(function (blob) {
-        if (!blob) return;
-        var nome = "gabarito-sol-" + (tipo === "1" ? dois(est.dia) + dois(est.mes) + "-" + hora(est.min) : "prancha-" + tipo) + ".png";
-        entregar(blob, nome, $('[data-baixar="' + tipo + '"]'), "Salvar a imagem");
-        try { if (window.gtag) window.gtag("event", "sol_baixar", { tipo: tipo }); } catch (e) {}
-      }, "image/png");
+      var um = quadros[0];
+      var fonte = "gabaritoarq.com.br · limite do lote e terreno: Prefeitura de BH/Prodabel, CC BY 4.0; alturas: Prefeitura de BH (2015), CC BY 4.0; prédios e ruas: OpenStreetMap e Overture Maps (ODbL)" + (!est.volume ? "" : daLei ? " · volume de " + m1(est.volume) + " m pelos recuos da lei (preliminar; o CA pode limitar mais)" : " · inclui volume de teste de " + est.volume + " m (não é o permitido)");
+      P.montar({
+        largura: W, estudo: tipo === "1" ? "Estudo de sol e sombra" : tipo === "dia" ? "Sol e sombra · prancha do dia" : "Sol e sombra · prancha do ano",
+        dataRotulo: tipo === "ano" ? "Datas" : "Data", data: tipo === "ano" ? "Jun · Mar · Dez " + est.ano : dois(guarda.dia) + " " + MESES[guarda.mes - 1] + " " + est.ano,
+        numeros: tipo !== "1" ? null : [[um.h, "hora"], [um.alt > 0 ? Math.round(um.alt) + "°" : "0°", um.alt > 0 ? "altura do sol" : "sol abaixo do horizonte"], um.alt > 0 ? [Math.round(um.az) + "°", "azimute, a partir do norte"] : null],
+        alto: datas.length * (qa + rot) + (datas.length - 1) * vao_,
+        miolo: function (g, x, y) {
+          quadros.forEach(function (q) {
+            var qx = x + q.j * (ql + vao_), qy = y + q.i * (qa + rot + vao_);
+            g.drawImage(q.c, qx, qy); g.strokeStyle = "#14202C"; g.lineWidth = 2 * k; g.strokeRect(qx, qy, ql, qa);
+            if (!rot) return;
+            g.textBaseline = "middle"; g.fillStyle = "#14202C"; g.font = "700 " + Math.round(46 * k) + "px Fraunces, Georgia, serif";
+            var t = (tipo === "ano" ? q.data + " · " : "") + q.h; g.fillText(t, qx, qy + qa + 52 * k);
+            g.textAlign = "right"; g.fillStyle = "#4A5662"; g.font = "500 " + Math.round(24 * k) + 'px "IBM Plex Mono", Consolas, monospace';
+            g.fillText(q.s, qx + ql, qy + qa + 54 * k); g.textAlign = "left";
+          });
+        },
+        legenda: function (g, x, y) {
+          var fim = x;
+          g.fillStyle = "#14202C"; g.font = "400 " + Math.round(30 * k) + "px Archivo, Arial, sans-serif"; g.textBaseline = "middle";
+          g.fillText("Norte e escala indicados em cada vista.", fim, y);
+          if (!comHoras) return;
+          var w = 520 * k, x0 = x + (W - 200 * k) - w, gr = g.createLinearGradient(x0, 0, x0 + w, 0);
+          [0, 0.25, 0.5, 0.75, 1].forEach(function (f) { gr.addColorStop(f, "rgb(" + corHoras(f).map(function (v) { return Math.round(v * 255); }).join(",") + ")"); });
+          g.fillStyle = gr; g.fillRect(x0, y - 30 * k, w, 30 * k);
+          g.fillStyle = "#14202C"; g.fillText("0 h", x0, y + 28 * k); g.textAlign = "right";
+          g.fillText(String(totalHoras).replace(".", ",") + " h de sol no chão", x0 + w, y + 28 * k); g.textAlign = "left";
+        },
+        fontes: [fonte],
+        aviso: "Sem árvores, telhados ou muros; prédio sem altura medida = 2 andares. Para estudo; não substitui análise de insolação assinada."
+      }).then(function (c) {
+        c.toBlob(function (blob) {
+          if (!blob) return;
+          var nome = "gabarito-sol-" + (tipo === "1" ? dois(guarda.dia) + dois(guarda.mes) + "-" + hora(guarda.min) : "prancha-" + tipo) + ".png";
+          entregar(blob, nome, $('[data-baixar="' + tipo + '"]'), "Salvar a imagem");
+          try { if (window.gtag) window.gtag("event", "sol_baixar", { tipo: tipo }); } catch (e) {}
+        }, "image/png");
+      });
     }
 
     /* vídeo: o dia passando nesta vista, com data e hora na imagem; gravado pelo próprio navegador */
@@ -782,14 +816,15 @@
   var VS_S = "#version 300 es\nlayout(location=0) in vec3 p; uniform mat4 luz; void main(){ gl_Position = luz * vec4(p, 1.0); }";
   var VS_O = "#version 300 es\nlayout(location=0) in vec3 p; layout(location=1) in float zf; uniform mat4 cam, luz; uniform float usaZ; out vec3 vp; out vec4 vl; void main(){ vp = p; vl = luz * vec4(p, 1.0); gl_Position = cam * vec4(p.xy, mix(zf, p.z, usaZ), 1.0); }";
   var FS_O = "#version 300 es\nprecision highp float; precision highp sampler2DShadow; in vec3 vp; in vec4 vl; out vec4 o;\n" +
-    "uniform int modo; uniform vec3 cor, corV, corSol, dirSol; uniform float a, dia, brilho, meia, temV, quadrado; uniform int taps; uniform sampler2DShadow mapa, mapaV;\n" +
+    "uniform int modo; uniform vec3 cor, corV, corSol, dirSol; uniform float a, dia, brilho, meia, temV, quadrado; uniform vec2 giro; uniform int taps; uniform sampler2DShadow mapa, mapaV;\n" +
     "float tapa(sampler2DShadow m, vec3 q, float vies){ if (q.x < 0.0 || q.x > 1.0 || q.y < 0.0 || q.y > 1.0) return 1.0;\n" +
     " const vec2 D[8] = vec2[8](vec2(-0.33,-0.12), vec2(0.21,-0.40), vec2(0.43,0.17), vec2(-0.14,0.45), vec2(-0.93,0.26), vec2(-0.29,-0.91), vec2(0.90,-0.33), vec2(0.34,0.89));\n" +
     " float t = 2.2 / float(textureSize(m, 0).x), l = 0.0; for (int i = 0; i < taps; i++) l += texture(m, vec3(q.xy + D[i] * t, q.z - vies)); return l / float(taps); }\n" +
     "void main(){\n" +
     " if (modo == 2 && mod(gl_FragCoord.x + gl_FragCoord.y, 14.0) > 2.5) discard;\n" +
     " if (modo == 1 || modo == 2) { o = vec4(cor * a, a); return; }\n" +
-    " float longe = quadrado > 0.5 ? max(abs(vp.x), abs(vp.y)) : length(vp.xy);\n" +
+    " vec2 rg = vec2(giro.x * vp.x - giro.y * vp.y, giro.y * vp.x + giro.x * vp.y);\n" +
+    " float longe = quadrado > 0.5 ? max(abs(rg.x), abs(rg.y)) : length(vp.xy);\n" +
     " if (modo == 4) { float v = a * smoothstep(meia - 2.0, meia + 2.0, longe); o = vec4(cor * v, v); return; }\n" +
     " vec3 n = normalize(cross(dFdx(vp), dFdy(vp))); float nl = abs(dot(n, dirSol));\n" +
     " if (modo == 5) { float z = vp.z / brilho, w = fwidth(z); float risco = (1.0 - smoothstep(0.7 * w, 1.7 * w, abs(fract(z - 0.5) - 0.5))) * step(0.002, w) * (1.0 - smoothstep(0.25, 0.5, w)); float v = a * risco * step(longe, meia); o = vec4(cor * v, v); return; }\n" +
@@ -860,7 +895,7 @@
     if (!document.querySelector('link[href*="estudo3d.css"]')) { var lk = document.createElement("link"); lk.rel = "stylesheet"; lk.href = CSS_URL; document.head.appendChild(lk); }
     var map = ctx.map, lon = ctx.centro[0], lat = ctx.centro[1], conv = convergencia(lat, lon);
     var hoje = new Date(Date.now() - 3 * 3600000);
-    var est = { modo: "estudar", ano: hoje.getUTCFullYear(), mes: hoje.getUTCMonth() + 1, dia: hoje.getUTCDate(), min: 9 * 60, raio: 300, forma: "circulo", camadas: { lote: true, predios: true, terreno: true, ruas: true, envelope: true, projecao: true, permeavel: true, existente: true }, atual: null, tocando: false, pausado: false };
+    var est = { modo: "estudar", ano: hoje.getUTCFullYear(), mes: hoje.getUTCMonth() + 1, dia: hoje.getUTCDate(), min: 9 * 60, raio: 300, forma: "circulo", giro: 0, camadas: { lote: true, predios: true, terreno: true, ruas: true, envelope: true, projecao: true, permeavel: true, existente: true }, atual: null, tocando: false, pausado: false };
     var lei = { tem: typeof ctx.envelope === "function", env: null, anel: null, mancha: null, pedida: 9, max: null, erro: false, carregando: false, seq: 0, timer: 0 };
 
     /* o lote em metros, na origem da cena (mapa-exportar.js, montar): não precisa esperar a cena para enquadrar */
@@ -993,11 +1028,15 @@
 
     /* ---------- a câmera (é a do mapa) ---------- */
     function alvo(H) {
-      var cont = map.getContainer(), W = cont.clientWidth, m = est.modo;
+      var cont = map.getContainer(), v2 = window.gabVoo, W = v2 ? v2.width : cont.clientWidth, m = est.modo;   // caixa voando entre as vistas: conta pelo destino
       H = H || altoMapa || cont.clientHeight;
       var pe = parseFloat(getComputedStyle(cont).getPropertyValue("--faixa-b")) || 0;
       var h = temVolume() ? (lei.carregando ? lei.pedida : lei.env.altura) : 0;
-      var nw, nh, ft, fb, fr = 0, pitch = 48, giro = map.getBearing();
+      var nw, nh, ft, fb, fr = 0, fl = 0, pitch = 48, giro = map.getBearing();
+      /* ao lado, a ficha cobre a esquerda do mapa: o recorte e a planta ficam no meio do que se vê */
+      var f = m !== "estudar" && document.documentElement.classList.contains("lado") && document.querySelector(".ficha");
+      if (f) fl = Math.max(0, Math.min(W * 0.6, f.offsetLeft + f.offsetWidth - (v2 ? v2.left : cont.getBoundingClientRect().left)));
+      raiz.style.setProperty("--e3d-esq", fl + "px");
       if (m === "planta") { nw = caixa[0] * 1.2 + 3; nh = caixa[1] * 1.2 + 3; ft = 16; fb = 74 + pe; pitch = 0; giro = 0; }
       else if (m === "entorno") { var rw = est.raio * (est.forma === "quadrado" ? 1.36 : 1.03) * (W < 600 ? 1.2 : 1.1) /* em perspectiva o lado de perto alarga */; nw = rw; nh = rw * 0.66 + 12; ft = 16; fb = 34 + pe; pitch = 42; }
       else {
@@ -1006,9 +1045,9 @@
         ft = Math.min(46, H * 0.08); fb = pe + 8;                 // os controles ficam fora do desenho: o quadro é todo do lote e do céu
         if (H - fb < 420) { nw *= 0.8; nh *= 0.8; }              // desenho baixo: chega mais perto, o lote não pode virar um risco
       }
-      var livre = Math.max(120, H - ft - fb), mpp = Math.max(nw / (Math.max(160, W - fr) / 2 - 8), nh / (livre / 2));
+      var livre = Math.max(120, H - ft - fb), mpp = Math.max(nw / (Math.max(160, W - fr - fl) / 2 - 8), nh / (livre / 2));
       var zoom = Math.log2(CIRC * Math.cos(lat * RAD) / (512 * mpp));
-      return { center: [lon, lat], zoom: Math.max(13.6, Math.min(19.4, zoom)), pitch: pitch, bearing: giro, padding: { top: ft, bottom: fb, left: 0, right: fr } };
+      return { center: [lon, lat], zoom: Math.max(13.6, Math.min(19.4, zoom)), pitch: pitch, bearing: giro, padding: { top: ft, bottom: fb, left: fl, right: fr } };
     }
     var ultimoZoom = 0, voo = null, margem = null;
     /* Redimensionar a tela do mapa a cada quadro custa caro (metade dos quadros num celular). Durante a passagem a tela fica na altura
@@ -1093,7 +1132,7 @@
           return (pronto = true);
         } };
       }
-      var r = { O: prog(VS_O, FS_O, ["cam", "luz", "usaZ", "modo", "cor", "corV", "corSol", "dirSol", "a", "dia", "brilho", "meia", "temV", "quadrado", "mapa", "mapaV", "taps"]), S: prog(VS_S, FSS, ["luz"]) };
+      var r = { O: prog(VS_O, FS_O, ["cam", "luz", "usaZ", "modo", "cor", "corV", "corSol", "dirSol", "a", "dia", "brilho", "meia", "temV", "quadrado", "giro", "mapa", "mapaV", "taps"]), S: prog(VS_S, FSS, ["luz"]) };
       if (PROG) PROG.set(g, r);
       return r;
     }
@@ -1147,7 +1186,8 @@
       volDe = ""; sombraDe = "";
       gl.bindVertexArray(null);
     }
-    function chave() { return est.modo === "entorno" ? est.raio + "|" + est.forma : "300|circulo"; }
+    /* o quadrado gira sem montar a cena de novo: ela vem redonda, até o canto, e o desenho corta o quadrado no ângulo pedido */
+    function chave() { return est.modo !== "entorno" ? "300|circulo" : est.forma === "quadrado" ? Math.ceil(est.raio * 1.42) + "|circulo" : est.raio + "|circulo"; }
     function carregar() {
       var k = chave();
       if (semGL) {                                  // não adianta pedir para tentar de novo: este navegador não desenha em 3D
@@ -1319,6 +1359,7 @@
       g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, sombraVol.tex); g.uniform1i(u.mapaV, 1);
       g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, sombra.tex); g.uniform1i(u.mapa, 0);
       g.uniform1i(u.taps, voo || map.isMoving() ? 3 : 8);   // menos amostras de sombra com a câmera andando
+      g.uniform2f(u.giro, Math.cos(est.giro * RAD), Math.sin(est.giro * RAD));
       g.disable(g.STENCIL_TEST); g.disable(g.CULL_FACE); g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA);
       g.enable(g.DEPTH_TEST); g.depthFunc(g.LEQUAL);
       /* 1º só a profundidade dos nossos triângulos (chão e prédios), depois a tinta em cima deles */
@@ -1357,7 +1398,7 @@
         }
         g.uniform1f(u.quadrado, quad); g.uniform1f(u.meia, R);
         g.bindVertexArray(veuQuad.a); g.uniform1f(u.usaZ, 1); g.uniform1i(u.modo, 4); g.uniform3fv(u.cor, T.veu); g.uniform1f(u.a, 0.62 * kr); g.drawArrays(g.TRIANGLES, 0, 6);
-        t = []; faixaAnel(t, window.GabaritoExportar.nucleo.contorno(est.forma, [0, 0], R), 2.6 * mpp, chaoZero);
+        t = []; faixaAnel(t, window.GabaritoExportar.nucleo.contorno(est.forma, [0, 0], R, est.giro), 2.6 * mpp, chaoZero);
         g.depthFunc(g.ALWAYS); dinamica(t, T.borda, kr); g.depthFunc(g.LEQUAL);
       }
       if (kp > 0.002) {                                   // planta: envelope, projeção, permeável e construções sobre o próprio mapa
@@ -1504,7 +1545,7 @@
       if (!dentroDoMapa) return;
       var s = solAgora(), giro = map.getBearing();
       var txt = est.modo === "estudar" ? "" :
-        est.modo === "entorno" ? (est.forma === "quadrado" ? "Recorte quadrado · " + 2 * est.raio + " m de lado" : "Recorte · raio de " + est.raio + " m") : "Planta vista de cima";
+        est.modo === "entorno" ? (est.forma === "quadrado" ? "Recorte quadrado · " + 2 * est.raio + " m de lado" + (est.giro ? " · girado " + est.giro + "°" : "") : "Recorte · raio de " + est.raio + " m") : "Planta vista de cima";
       if (txt !== textoInfo) { textoInfo = txt; $("[data-info]").textContent = txt; $("[data-info]").hidden = !txt; }
       var botao = $("[data-atual]"), a = String(atual());
       if (botao.getAttribute("aria-pressed") !== a) botao.setAttribute("aria-pressed", a);
@@ -1621,6 +1662,7 @@
       camadas: function (c) { Object.keys(est.camadas).forEach(function (k) { if (c && k in c) est.camadas[k] = !!c[k]; }); ajustarMapa(); if (est.modo === "planta") legendaPlanta(); pedir(); },
       raio: function (m) { m = +m; if (!(m > 0) || m === est.raio) return; est.raio = m; if (est.modo === "entorno") { trocar(); mover(700); } pedir(); },
       forma: function (f) { f = f === "quadrado" ? "quadrado" : "circulo"; if (f === est.forma) return; est.forma = f; if (est.modo === "entorno") { trocar(); mover(700); } pedir(); },
+      girar: function (g) { g = +g || 0; if (g === est.giro) return; est.giro = g; if (est.modo === "entorno") sobrepor(); redesenhar(); },
       pausar: function () { est.pausado = true; parar(); },
       retomar: function () { if (morto) return; est.pausado = false; pedir(); },
       redimensionar: function (alto, ms) { if (morto || !dentroDoMapa) return; limite(); if (alto) altoMapa = alto; mover(ms === undefined ? 300 : ms); pedir(); },

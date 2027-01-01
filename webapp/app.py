@@ -273,6 +273,7 @@ _DERIVADOS = {
     "mapa-3d.js": ("mapa-exportar.js", "predios-vizinhos.js", "cena-worker.js"),
     "onde-v6.js": ("onde-mapa.css",),
     "sol.js": ("estudo3d.css",),
+    "onde.js": ("onde-worker.js", "busca-worker.js", "onde-municipal.bin"),
 }
 
 
@@ -570,7 +571,9 @@ def _montar_identificacao(res: dict, extras: dict, indice_consultado: str | None
     if area_terreno and area_ctm and area_terreno > 0:
         dif_pct = abs(area_terreno - area_ctm) / area_ctm * 100
         if dif_pct > 15:
-            divergencia = f"IPTU declara {area_terreno:g} m², CTM calcula {area_ctm:g} m² — divergência de {dif_pct:.0f}%, conferir."
+            def m2(a):   # sem notação científica em terrenos enormes
+                return f"{a:.0f}" if a >= 100000 else f"{a:g}"
+            divergencia = f"IPTU declara {m2(area_terreno)} m², CTM calcula {m2(area_ctm)} m² — divergência de {dif_pct:.0f}%, conferir."
 
     infra = {
         "Meio-fio": _SIM_NAO(registro.get("IND_MEIO_FIO")),
@@ -1702,7 +1705,8 @@ def _montar_viabilidade(lat: float, lon: float) -> dict:
                      "af": af_exc if af_exc is not None else af_por_rua.get(t["rua"]),
                      "estimada": bool(t.get("estimada"))} for t in testadas],
         "testada_m": max(t["comprimento_m"] for t in testadas),
-        "mapa": _lote_no_mapa(poly),
+        # "fundo": direção (leste, norte) da frente para os fundos; o volume no mapa corta os andares por esse lado
+        "mapa": {**_lote_no_mapa(poly), "fundo": [round(-math.sin(math.radians(_angulo)), 4), round(math.cos(math.radians(_angulo)), 4)]},
         "fundos_m": fundos_m,
         "alternativa": alternativa,
         "regra": regra_principal if alternativa else None,
@@ -2275,7 +2279,7 @@ _LLMS_TXT = """# Gabarito
 ## O que dá para baixar
 - Lote em DXF: contorno oficial, envelope construtivo, projeção máxima, taxa permeável e construções de 2015, em camadas e em UTM (SIRGAS 2000 / 23S).
 - Imagens do estudo de sol e sombra do lote (PNG), com data e hora.
-- Em breve (ainda não liberado): entorno em 3D com prédios, ruas e terreno em DAE, DXF ou OBJ.
+- Entorno em 3D com prédios, ruas e terreno em DAE, DXF ou OBJ.
 
 ## Sol e sombra
 - Na ficha do lote: modelo 3D do entorno com as sombras em qualquer dia e hora, horas de sol no chão do lote e teste de um volume hipotético.
@@ -2292,9 +2296,9 @@ Feito por Arthur Cunha Ferreira, graduando em Arquitetura e Urbanismo pela UFMG.
 ## Páginas
 - [Página inicial](https://gabaritoarq.com.br/): o que é e perguntas frequentes
 - [Exemplos de ficha](https://gabaritoarq.com.br/exemplos): três fichas completas de lotes reais (Savassi, Pampulha, Horto), com todas as seções
-- [Explorar a cidade](https://gabaritoarq.com.br/onde) (em breve, uso ainda não liberado): mapa de BH em que se escolhem regras (quanto a lei deixa construir, patrimônio, risco, zona, área do terreno) e aparecem os lotes que respondem, por regional e bairro; tem um modo arquiteto com filtros técnicos
+- [Explorar a cidade](https://gabaritoarq.com.br/onde): mapa de BH em que se escolhem regras (quanto a lei deixa construir, patrimônio, risco, zona, área do terreno) e aparecem os lotes que respondem, por regional e bairro; tem um modo arquiteto com filtros técnicos
 - [Como consultar o zoneamento de um lote em BH](https://gabaritoarq.com.br/como-consultar-zoneamento-bh): os caminhos (SIURBE, GeoSiurbe, BHMAP, lei) e onde o Gabarito entra
-- [Baixar o lote em DXF](https://gabaritoarq.com.br/baixar-lote-dxf-bh): camadas e coordenadas UTM (o entorno em 3D vem em breve)
+- [Baixar o lote em DXF](https://gabaritoarq.com.br/baixar-lote-dxf-bh): camadas e coordenadas UTM e o entorno em 3D
 - [Sobre](https://gabaritoarq.com.br/sobre): autoria, fontes e limites
 - [Consultar lote](https://gabaritoarq.com.br/consulta): busca por endereço ou índice cadastral
 - [Privacidade](https://gabaritoarq.com.br/privacidade)

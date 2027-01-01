@@ -1366,7 +1366,7 @@ input[type="range"]::-moz-range-thumb {
   background: var(--terra-fundo);
   border-left: 4px solid var(--terra);
   font-size: 13px; color: var(--terra);
-  display: flex; align-items: center;
+  display: block;
 }
 .chips { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 2px; }
 .chip {
@@ -2672,15 +2672,21 @@ nav .links a.nav-explorar + a.destaque { margin-left: 10px; }
   nav .links .tema-toggle { margin-left: 4px; width: 32px; min-width: 0; }
 }
 
+/* etiqueta "novo": a mesma em todo o site */
+.tag-novo { display: inline-block; font: 600 9.5px/1 var(--mono, monospace); letter-spacing: .12em; text-transform: uppercase; padding: 4px 6px 3px; margin-right: 8px; vertical-align: 2px; white-space: nowrap; flex-shrink: 0; background: var(--terra); color: var(--papel); }
+h3 .tag-novo, strong .tag-novo, .ficha-mais-rotulo .tag-novo { margin: 0 0 0 8px; }
+.levar-itens .tag-novo { margin: 0; align-self: center; }
+:root[data-tema="escuro"] .tag-novo { background: var(--acao); color: #FFF4EC; }
+
 /* "Explorar a cidade" no ar, com a etiqueta "novo" */
 nav .links a.nav-explorar { display: inline-flex; align-items: center; gap: 7px; }
 nav .links a.nav-explorar > .nav-lote { margin-left: -4px; }
-nav .links a.nav-explorar .tag-nova { font: 600 9.5px var(--mono, monospace); letter-spacing: .06em; text-transform: uppercase; background: var(--terra); color: var(--papel); padding: 2px 5px; }
+nav .links a.nav-explorar .tag-novo { margin: 0; font: 600 9.5px var(--mono, monospace); letter-spacing: .06em; text-transform: uppercase; background: var(--terra); color: var(--papel); padding: 2px 5px; }
 @media (max-width: 760px) { nav .links a.nav-explorar .nav-lote { display: none; } }
 /* no celular a etiqueta sobe para o canto do botão: ao lado do texto não cabe na barra */
 @media (max-width: 520px) {
   nav .links a.nav-explorar { position: relative; white-space: nowrap; overflow: visible; }   /* sem isto a etiqueta saía cortada ao meio */
-  nav .links a.nav-explorar .tag-nova { position: absolute; right: -5px; top: -8px; font-size: 8px; padding: 1px 4px; }
+  nav .links a.nav-explorar .tag-novo { position: absolute; right: -5px; top: -8px; font-size: 8px; padding: 1px 4px; }
   nav .links a.destaque .nav-lote { display: none; }
 }
 
@@ -2749,8 +2755,8 @@ nav .links a.nav-explorar .tag-nova { font: 600 9.5px var(--mono, monospace); le
 .doacao-popup { max-height: calc(100vh - 24px); overflow-y: auto; }
 .apoiar-pagina .recado { max-width: 420px; margin-left: auto; margin-right: auto; }
 .sol-painel .sol-faixa input[type="range"] { -webkit-appearance: auto; appearance: auto; background: transparent; border: 0; height: auto; margin: 2px 0 0; padding: 0; box-shadow: none; }
-/* quatro botões empilhados: o zoom vai para o lado da coluna, senão o "−" fica por baixo (no celular a coluna some e nada muda) */
-@media (min-width: 561px) { .mapa-lote.com-exportar:not(.cheio) .maplibregl-ctrl-top-right { right: calc(var(--borda-d, var(--borda)) + 190px); } }
+/* o zoom fica na mesma coluna dos botões, logo acima deles (no celular a coluna some e nada muda) */
+@media (min-width: 561px) { html:not(.lado) .mapa-lote.com-exportar:not(.cheio) .maplibregl-ctrl-top-right { top: auto; bottom: calc(var(--faixa-b, 98px) + 14px + 144px); right: var(--borda-d, var(--borda)); } html:not(.lado) .mapa-lote.com-exportar:not(.cheio) .maplibregl-ctrl-top-right .maplibregl-ctrl { margin: 0; } }
 
 /* celular (25/12): menu com folga em relação à marca, respiro nos exemplos, campos sem zoom no iPhone, QR só onde há outro aparelho */
 @media (min-width: 641px) and (max-width: 860px) { nav .container { gap: 16px; } nav .links { --gap-nav: 14px; } }
