@@ -169,14 +169,14 @@
     if (!alvo) {
       if (correndo && g > 1) { geracao--; return; }
       correndo = true;
-      // arranca decidido e vai amansando: a 0,4 nível por segundo, como antes, parecia parado
-      mapa.easeTo({ zoom: ZOOM_INICIAL + 3, duration: 5200, easing: function (t) { return t * (1.9 - 0.9 * t); }, essential: true });
-      seguir(g, 16.5);
+      // sem saber ainda onde fica: só um respiro, sem mergulhar no centro da cidade (dali ela teria de mudar de rumo)
+      mapa.easeTo({ zoom: ZOOM_INICIAL + 0.7, duration: 7000, easing: function (t) { return t * (2 - t); }, essential: true });
+      seguir(g, ZOOM_INICIAL + 1.4);
       return;
     }
     correndo = true;
     var reta = function (t) { return t; };
-    mapa.easeTo({ center: alvo, zoom: ZOOM_PERTO, duration: 11000, easing: function (t) { return t * (1.35 - 0.35 * t); }, essential: true });
+    mapa.easeTo({ center: alvo, zoom: ZOOM_PERTO, duration: 4200, easing: function (t) { return 1 - Math.pow(1 - t, 2.2); }, essential: true });
     mapa.once("moveend", function () {
       if (!ativa || g !== geracao) return;
       mapa.easeTo({ zoom: ZOOM_PERTO + 1.4, duration: 12000, easing: reta, essential: true });
@@ -207,17 +207,48 @@
     }).catch(function () {});
   }
 
-  function localizar() {
-    if (!ultimoForm || !window.fetch || !window.FormData) return;
-    fetch("/consulta/local", { method: "POST", body: new FormData(ultimoForm) })
+  /* Onde fica o que foi digitado. A consulta ao serviço de endereços pode levar segundos, então ela começa quando a pessoa para de
+     digitar um endereço com número (no máximo 3 vezes por página): no clique a resposta costuma já estar aqui. O servidor guarda a
+     mesma busca por 2 minutos, então a ficha não consulta o endereço de novo. */
+  var buscas = {}, adiantadas = 0, relogioDigita = 0;
+  function chaveDe(f) {
+    var v = function (n) { return (f.elements[n] && f.elements[n].value || "").trim(); };
+    var modo = v("modo") || "endereco", t = modo === "indice" ? v("indice_cadastral") : v("endereco");
+    return t ? modo + "|" + t.toLowerCase().replace(/\s+/g, " ") : "";
+  }
+  function onde(f) {
+    var k = chaveDe(f);
+    if (!k || !window.fetch || !window.FormData) return null;
+    if (buscas[k]) return buscas[k];
+    var b = buscas[k] = { lonlat: null };
+    b.p = fetch("/consulta/local", { method: "POST", body: new FormData(f) })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (d) {
-        if (!ativa || !d || !isFinite(d.lat) || !isFinite(d.lon)) return;
-        alvo = [d.lon, d.lat];
-        arrancar();
-        adiantar(d.lon, d.lat);
+        if (!d || !isFinite(d.lat) || !isFinite(d.lon)) { if (!d) delete buscas[k]; return null; }
+        return (b.lonlat = [d.lon, d.lat]);
       })
-      .catch(function () { /* sem a localização a ficha leva a câmera ao lote quando chegar */ });
+      .catch(function () { delete buscas[k]; return null; });
+    return b;
+  }
+  document.addEventListener("input", function (e) {
+    var f = e.target.form;
+    if (!f || !(f.id === "form-busca" || f.classList.contains("busca-hero"))) return;
+    clearTimeout(relogioDigita);
+    relogioDigita = setTimeout(function () {
+      var k = chaveDe(f);
+      if (ativa || leve() || buscas[k] || adiantadas >= 3 || k.length < 16 || !/\d/.test(k.split("|")[1])) return;
+      adiantadas++; onde(f);
+    }, 700);
+  }, true);
+
+  function localizar() {
+    var b = ultimoForm && onde(ultimoForm);
+    if (!b) return;
+    var ir = function (p) {
+      if (!ativa || !p || alvo) return;
+      alvo = p; arrancar(); adiantar(p[0], p[1]);
+    };
+    if (b.lonlat) ir(b.lonlat); else b.p.then(ir);   // sem a localização a ficha leva a câmera ao lote quando chegar
   }
   document.addEventListener("submit", function (e) { ultimoForm = e.target; }, true);
 
@@ -268,10 +299,21 @@
     pedirBiblioteca();
   }
 
+  /* a pergunta da entrada 9 ("enquanto o mapa carrega, quem está olhando?") já entra sobre a cobertura */
+  function perguntar() {
+    var n = null; try { n = sessionStorage.getItem("gab-entrada"); } catch (e) {}
+    if (n && n !== "9") return;
+    if (window.GabPergunta) return window.GabPergunta.mostrar(true);
+    var s = document.createElement("script");
+    s.src = "/static/entrada/v9.pergunta.js"; s.setAttribute("data-abrir", "1");
+    document.head.appendChild(s);
+  }
+
   function comecar() {
     if (ativa) return true;
     if (leve()) return false;
     ativa = true;
+    alvo = null;
     guardar();   // já deixa uma câmera padrão guardada, caso a página nova chegue antes do mapa estar de pé
     if (!cobertura) criarCobertura();
     cobertura.setAttribute("aria-hidden", "false");
@@ -280,6 +322,7 @@
     cobertura.classList.add("aberta");
     pedirBiblioteca();
     arrancar();
+    perguntar();
     localizar();
     medirAparelho();
     window.addEventListener("pagehide", guardar);
@@ -308,16 +351,18 @@
   if (form) {
     form.addEventListener("focusin", preparar);
     form.addEventListener("input", preparar);
-    // antes: montava o mapa 150 ms após abrir (803 KB + WebGL bem na hora da primeira rolagem).
-    // agora: ao chegar perto do campo (mouse ou dedo) ou, sem isso, quando o navegador folgar depois de carregar
+    /* o mapa escondido (WebGL, quadros e ruas) só é montado quando a pessoa chega perto do campo (mouse, dedo ou teclado).
+       Com a página parada, o computador só deixa o arquivo da biblioteca no cache, sem executar; no celular, nem isso. */
     form.addEventListener("pointerover", preparar, { once: true, passive: true });
     form.addEventListener("touchstart", preparar, { once: true, passive: true });
-    var ocioso = function () {
-      if (window.requestIdleCallback) requestIdleCallback(preparar, { timeout: 3000 });
-      else setTimeout(preparar, 300);
+    var guardarLib = function () {
+      var rede = navigator.connection || {};
+      if (libPedida || leve() || rede.saveData || !window.matchMedia("(pointer: fine)").matches) return;
+      fetch(LIB_JS, { priority: "low", mode: "cors" }).catch(function () {});
     };
-    if (document.readyState === "complete") setTimeout(ocioso, 1500);
-    else window.addEventListener("load", function () { setTimeout(ocioso, 1500); }, { once: true });
+    var ocioso = function () { setTimeout(guardarLib, 1500); };
+    if (document.readyState === "complete") ocioso();
+    else window.addEventListener("load", ocioso, { once: true });
   }
 
   window.GabaritoChegada = { comecar: comecar, zoom: function () { return mapa ? mapa.getZoom() : null; } };

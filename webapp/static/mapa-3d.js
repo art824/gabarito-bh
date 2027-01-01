@@ -68,7 +68,13 @@
   var preparo = null;
   function preparar(lote, base, js) {
     if (preparo) return preparo;
-    var meta = fetch(base + "/meta.json").then(function (r) { return r.ok ? r.json() : null; });
+    var pedir = function (vez) {      // rede ou servidor engasgado: tenta mais 3 vezes antes de deixar o mapa plano
+      return fetch(base + "/meta.json").then(function (r) { if (!r.ok) throw r.status; return r.json(); }).catch(function (e) {
+        if (vez >= 3 || e === 404) return null;
+        return new Promise(function (ok) { setTimeout(function () { ok(pedir(vez + 1)); }, 1200 * (vez + 1)); });
+      });
+    };
+    var meta = pedir(0);
     var listas = meta.then(function (m) {
       if (!m || !window.Worker || !m.zoom) return null;
       var o = medidas(lote), n = Math.pow(2, m.zoom), degrade = ehCelular() ? 220 : RAIO_DEGRADE_M;
@@ -346,10 +352,48 @@
     window.addEventListener("focus", retomar);
 
     /* ---------- entrada em cena ---------- */
+    /* chama "fazer" quando a câmera estiver perto o bastante para haver prédios (já, se já estiver) */
+    function quandoPerto(fazer) {
+      if (map.getZoom() >= ZOOM_MINIMO) return fazer();
+      var ver = function () { if (morto) return map.off("zoom", ver); if (map.getZoom() < ZOOM_MINIMO + 0.05) return; map.off("zoom", ver); fazer(); };
+      map.on("zoom", ver);
+    }
+    /* Nenhum prédio carregado ainda: ou a câmera está longe (outra aba aberta) ou um pedaço falhou ao baixar. Antes o mapa desistia aqui
+       e ficava plano até recarregar a página; agora solta o aviso e tenta mais 4 vezes, com espera crescente. */
+    var vezes = 0;
+    function tentarDeNovo() {
+      clearTimeout(relogio);
+      document.dispatchEvent(new Event("gabarito-3d-fora"));
+      if (map.getZoom() < ZOOM_MINIMO) return quandoPerto(function () { map.once("idle", iniciar); relogio = setTimeout(iniciar, 6000); });
+      if (++vezes > 4) return desmontar("sem_dados");
+      relogio = setTimeout(function () {
+        if (morto || iniciado) return;
+        try {
+          CAMADAS.forEach(function (id) { if (map.getLayer(id)) map.removeLayer(id); });
+          if (map.getSource("predios")) map.removeSource("predios");
+          criarCamadas();
+        } catch (e) { return desmontar("falha"); }
+        map.once("idle", iniciar);
+        relogio = setTimeout(iniciar, 9000);
+      }, 900 * vezes);
+    }
+    /* Ficou plano sem ninguém pedir (ex.: abriu uma aba antes de a câmera inclinar e, na volta, ela retomou a pose antiga): inclina outra vez.
+       Quem quer o mapa plano de propósito põe a classe "mapa-plano" no <html>. */
+    function conferirInclinacao() {
+      if (morto || !podeGirar || arrastando || !el.classList.contains("mapa-3d") || map.getPitch() > alvoPitch - 20 || map.getZoom() < ZOOM_MINIMO - 0.5) return;
+      if (girando && inclinado < DURACAO_INCLINAR_MS) return;
+      var h = document.documentElement, f = document.querySelector(".ficha"), aba = f && f.getAttribute("data-aba");
+      if (/cheio|voando|palco-|com-palco|chegada/.test(el.className) || h.classList.contains("lado") || h.classList.contains("no-estudo") || h.classList.contains("mapa-plano") || window.gabTrocando) return;
+      if ((aba && aba !== "lei" && aba !== "inicio") || (aba === "inicio" && /^[1345]$/.test(h.getAttribute("data-entrada") || ""))) return;
+      if (girando) inclinado = 0;
+      else if (!map.isMoving()) map.easeTo({ pitch: alvoPitch, duration: 900, essential: true });
+    }
+    map.on("moveend", conferirInclinacao);
+    new MutationObserver(function () { setTimeout(conferirInclinacao, 1600); }).observe(document.querySelector(".ficha") || el, { attributes: true, attributeFilter: ["data-aba"] });
     function iniciar() {
       if (iniciado || morto) return;
       try {
-        if (!prediosNaTela().length) return desmontar("sem_dados");
+        if (!prediosNaTela().length) return tentarDeNovo();
         iniciado = true;
         clearTimeout(relogio);
         if (prontas) avisoDoLote(prontas.origens); else realcar();
@@ -402,7 +446,8 @@
         setTimeout(function () { if (!morto) fazer(); }, op.chegada ? 0 : PAUSA_ANTES_MS);
       }
       // sem aviso na tela e sem chegada em andamento (html.chegando, mapa.js): não há o que esperar
-      if (!document.getElementById("overlay-mapa") && !document.documentElement.classList.contains("chegando")) return ir();
+      var veu = document.getElementById("overlay-mapa");
+      if ((!veu || veu.classList.contains("saindo")) && !document.documentElement.classList.contains("chegando")) return ir();
       document.addEventListener("gabarito-veu-fora", ir);
       setTimeout(ir, 8000);                  // segurança: o aviso nunca prende o 3D
     }
@@ -410,7 +455,7 @@
     function entrar() {
       if (morto) return;
       // lote enorme (ex.: campus da UFMG): a câmera para longe demais para os prédios aparecerem; inclinar um mapa vazio não ajuda ninguém
-      if (map.getZoom() < ZOOM_MINIMO - 0.5) return evento("longe");
+      if (map.getZoom() < ZOOM_MINIMO - 0.5) { evento("longe"); return quandoPerto(entrar); }
       try {
         // somem os prédios chapados do fundo (senão sobram sombras tortas) e as placas de rodovia,
         // que no 3D caíam na frente do lote
@@ -537,11 +582,10 @@
         if (window.requestIdleCallback) requestIdleCallback(exportador, { timeout: 1500 }); else setTimeout(exportador, 600);
       }
       if (map.getZoom() < ZOOM_MINIMO) {
-        if (!op.chegada || morto) return evento("longe");
-        // a câmera ainda está descendo (aparelho ou rede lentos): os prédios esperam ela chegar perto, em vez de desistir
-        var perto = function () { if (map.getZoom() < ZOOM_MINIMO + 0.05) return; map.off("zoom", perto); ligarCamadas(); };
+        // câmera ainda descendo, ou já noutra aba, afastada: os prédios esperam ela chegar perto, em vez de desistir
+        if (morto) return;
         document.dispatchEvent(new Event("gabarito-3d-fora"));
-        return void map.on("zoom", perto);
+        return quandoPerto(ligarCamadas);
       }
       ligarCamadas();
     }

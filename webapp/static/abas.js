@@ -1,9 +1,104 @@
+/* Lote enorme (campus, parque): devolve [oeste, sul, leste, norte] do contorno, para Transporte e Por perto o enquadrarem
+   junto com o ponto. Lote comum devolve null e a câmera fica como sempre. */
+window.gabCaixaLote = function () {
+  var c = window.GabaritoCena, g = c && c.lote && c.lote.geometry;
+  if (!g) return null;
+  var w = 180, s = 90, e = -180, n = -90;
+  [].concat(g.type === "Polygon" ? [g.coordinates] : g.coordinates).forEach(function (p) {
+    p[0].forEach(function (q) { w = Math.min(w, q[0]); e = Math.max(e, q[0]); s = Math.min(s, q[1]); n = Math.max(n, q[1]); });
+  });
+  return Math.hypot((e - w) * 104600, (n - s) * 110540) > 600 ? [w, s, e, n] : null;
+};
+
 /* Três abas do lote. A escolha feita antes da busca viaja em sessionStorage ("gab-aba", vale 3 min: o servidor grátis pode
    demorar a acordar) e a aba aberta fica no endereço (#estudar, #levar), para sobreviver ao recarregar. */
+/* O "i" da ficha, um só para todas as abas: a mesma bolinha da aba A lei (.fontes-btn) e a mesma janela. Este arquivo
+   carrega primeiro; quem abre e fecha a janela é o script.js (data-dialog). Uso: GabaritoI(titulo, html) devolve o botão. */
+(function () {
+  "use strict";
+  var textos = {}, ids = {}, n = 0, janela = null;
+  window.GabaritoI = function (titulo, corpo) {
+    var chave = titulo + "|" + corpo, id = ids[chave];
+    if (!id) { id = ids[chave] = "i" + (++n); textos[id] = [titulo, corpo]; }
+    var rotulo = ("De onde vêm estes dados? · " + titulo).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+    return '<button type="button" class="fontes-btn" data-i="' + id + '" data-dialog="dlg-i" aria-haspopup="dialog" aria-label="' + rotulo + '" title="De onde vêm estes dados?">i</button>';
+  };
+  document.addEventListener("click", function (e) {   // na captura: a janela é preenchida antes de o script.js abri-la
+    var b = e.target.closest && e.target.closest("[data-i]"), t = b && textos[b.getAttribute("data-i")];
+    if (!t) return;
+    e.preventDefault();
+    if (!janela) {
+      janela = document.createElement("dialog"); janela.className = "info-dialog"; janela.id = "dlg-i"; janela.setAttribute("aria-labelledby", "dlg-i-t");
+      janela.innerHTML = '<div class="info-dialog-caixa"><div class="info-dialog-cab"><h4 id="dlg-i-t"></h4><button type="button" class="info-dialog-x" data-fechar-dialog aria-label="Fechar">×</button></div><div class="info-dialog-corpo"></div></div>';
+      document.body.appendChild(janela);
+    }
+    janela.querySelector("h4").textContent = "De onde vêm estes dados? · " + t[0];
+    janela.querySelector(".info-dialog-corpo").innerHTML = t[1];
+  }, true);
+})();
+
 (function () {
   "use strict";
   var ABAS = ["inicio", "lei", "estudar", "transporte", "entorno", "levar", "mercado"], CHAVE = "gab-aba";
   function gtagAba(nome, onde) { try { if (window.gtag) window.gtag("event", nome, { onde: onde }); } catch (e) {} }
+  /* celular: três cascas para o Arthur escolher (?cel=1|2|3; a escolha fica enquanto a aba do navegador durar) */
+  var cel = 0;
+  if (window.matchMedia("screen and (max-width: 899px)").matches) {
+    var chegada = (window.performance.getEntriesByType("navigation")[0] || {}).name || "";   // o endereço é reescrito antes deste arquivo
+    var q = /[?&]cel=([123])/.exec(location.search) || /[?&]cel=([123])/.exec(chegada);
+    try { if (q) sessionStorage.setItem("gab-cel", q[1]); cel = +(q ? q[1] : sessionStorage.getItem("gab-cel")) || 1; } catch (e) { cel = q ? +q[1] : 1; }
+  }
+  function casca(ficha, barra, abrir) {
+    var html = document.documentElement, mapa = document.getElementById("mapa-lote"), nav = document.querySelector("nav");
+    function remedir(ms) {
+      setTimeout(function () { var m = window.GabaritoMapa; if (m && m.resize) m.resize(); window.dispatchEvent(new Event("resize")); }, ms);
+    }
+    html.classList.add("cel" + cel);
+    if (cel === 2 && mapa) {   // folha que se arrasta sobre o mapa: três alturas
+      var puxador = document.createElement("button");
+      puxador.type = "button"; puxador.className = "folha-puxador"; puxador.setAttribute("aria-label", "Arraste para mostrar mais mapa ou mais dados");
+      ficha.insertBefore(puxador, ficha.firstChild);
+      var alturas = function () { var n = nav ? nav.offsetHeight : 62; return [n + 70, Math.round(window.innerHeight * 0.48), window.innerHeight - 130]; };
+      var topo = alturas()[1], y0 = null, t0 = 0, andou = false;
+      var por = function (v) { topo = v; html.style.setProperty("--folha", v + "px"); };
+      por(topo);
+      puxador.addEventListener("pointerdown", function (e) { y0 = e.clientY; t0 = topo; andou = false; puxador.setPointerCapture(e.pointerId); html.classList.add("folha-arrasta"); });
+      puxador.addEventListener("pointermove", function (e) {
+        if (y0 === null) return;
+        var a = alturas(); if (Math.abs(e.clientY - y0) > 6) andou = true;
+        por(Math.max(a[0], Math.min(a[2], t0 + e.clientY - y0)));
+      });
+      var soltar = function (e) {
+        if (y0 === null) return;
+        var a = alturas(), d = e.clientY - y0, i = 0;
+        html.classList.remove("folha-arrasta"); y0 = null;
+        a.forEach(function (v, k) { if (Math.abs(v - topo) < Math.abs(a[i] - topo)) i = k; });
+        if (!andou) i = i === 1 ? 0 : 1;                       // um toque: alterna entre meio e quase tudo
+        else if (Math.abs(d) > 40 && a[i] === t0) i = Math.max(0, Math.min(2, i + (d > 0 ? 1 : -1)));
+        por(a[i]); remedir(380);
+      };
+      puxador.addEventListener("click", function (e) { if (e.detail === 0) { var a = alturas(); por(topo === a[1] ? a[0] : a[1]); remedir(380); } });   // teclado
+      puxador.addEventListener("pointerup", soltar); puxador.addEventListener("pointercancel", soltar);
+      remedir(600);
+    }
+    if (cel === 3) {   // cada aba em tela cheia, com "voltar" e um botão que troca dados por mapa
+      var cab = document.createElement("div");
+      cab.className = "cel-cab";
+      cab.innerHTML = '<button type="button" class="cel-volta">‹ Início</button><strong></strong><button type="button" class="cel-ver">Ver mapa</button>';
+      barra.appendChild(cab);
+      var ver = cab.querySelector(".cel-ver");
+      var mostrar = function (so) { html.classList.toggle("cel-mapa", so); ver.textContent = so ? "Ver dados" : "Ver mapa"; window.scrollTo(0, 0); remedir(50); };
+      cab.querySelector(".cel-volta").addEventListener("click", function () { abrir("inicio", true); });
+      ver.addEventListener("click", function () { mostrar(!html.classList.contains("cel-mapa")); });
+      var titulo = function () {
+        var b = barra.querySelector('[aria-selected="true"] b');
+        cab.querySelector("strong").textContent = b ? b.textContent : "";
+        mostrar(false);
+      };
+      new MutationObserver(titulo).observe(ficha, { attributes: true, attributeFilter: ["data-aba"] });
+      titulo();
+    }
+  }
   function setas(botoes, escolher) {   // ← → entre as abas, como manda o padrão de teclado
     botoes.forEach(function (b, i) {
       b.addEventListener("keydown", function (e) {
@@ -70,6 +165,7 @@
     var sai = document.createElement("div");
     sai.className = "aba-sai"; sai.setAttribute("aria-hidden", "true"); sai.inert = true;
     var f = ficha.getBoundingClientRect(), base = barra.getBoundingClientRect().bottom, topoSai = barra.offsetTop + barra.offsetHeight;
+    if (cel > 1 || getComputedStyle(barra).position === "fixed") topoSai = 0;
     sai.style.top = topoSai + "px";
     /* primeiro mede tudo, depois copia: intercalar as duas coisas refazia o desenho da página a cada bloco */
     [].map.call(ficha.children, function (c) { return [c, c.getBoundingClientRect(), getComputedStyle(c).display]; }).forEach(function (par) {
@@ -90,7 +186,7 @@
   function soltarAltura() { ficha.style.height = ficha.style.transition = ficha.style.overflow = ""; }
   function deslizar(de) {
     clearTimeout(relogioAltura); soltarAltura();
-    if (document.documentElement.classList.contains("lado")) return;   // ao lado a altura é fixa e o clip travava a rolagem por meio segundo
+    if (cel > 1 || document.documentElement.classList.contains("lado")) return;   // ao lado a altura é fixa e o clip travava a rolagem por meio segundo
     var para = ficha.offsetHeight;
     if (!de || de === para) return;
     ficha.style.height = de + "px"; ficha.style.overflow = "clip";    // "clip" não desfaz a barra de abas grudada
@@ -116,6 +212,7 @@
       b.setAttribute("aria-selected", on); b.tabIndex = on ? 0 : -1;
     });
     if (!gesto) return;
+    if (cel > 1) ficha.scrollTop = 0;
     deslizar(antesH);
     if (!doHistorico) guardarEndereco(de, aba);
     // quem trocou de aba lá embaixo volta ao começo da aba, não ao meio dela
@@ -144,6 +241,7 @@
   });
   botoes.forEach(function (b) { b.addEventListener("click", function () { abrir(b.getAttribute("data-aba"), true); }); });
   setas(botoes, abrir);
+  if (cel) casca(ficha, barra, abrir);
 
   /* barra com mais abas do que cabe: a aba aberta fica sempre à vista, e a beirada esmaece quando há mais para o lado */
   var inicioBotao = barra.querySelector('[data-aba="inicio"]');

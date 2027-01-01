@@ -22,3 +22,20 @@
   }, { rootMargin: "1200px 0px" });
   document.querySelectorAll("video.laco").forEach(function (v) { v.muted = true; capa.observe(v); olho.observe(v); });
 })();
+
+/* Dúvidas: "Ver mais" / "Ver menos" (sem JS, todas ficam abertas à vista) */
+(function () {
+  "use strict";
+  var b = document.getElementById("faq-botao"), m = document.getElementById("faq-mais");
+  if (!b || !m) return;
+  var mais = b.textContent;
+  m.style.transition = "none"; m.classList.add("fechado"); void m.offsetHeight; m.style.transition = "";
+  b.hidden = false;
+  b.addEventListener("click", function () {
+    var abrir = m.classList.contains("fechado"), s = document.getElementById("perguntas");
+    m.classList.toggle("fechado", !abrir);
+    b.setAttribute("aria-expanded", abrir);
+    b.textContent = abrir ? "Ver menos" : mais;
+    if (!abrir && s.getBoundingClientRect().top < 0) s.scrollIntoView({ behavior: "smooth" });
+  });
+})();

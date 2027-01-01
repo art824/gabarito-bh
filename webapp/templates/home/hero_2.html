@@ -1,0 +1,19 @@
+<link rel="stylesheet" href="{{ asset('home/arte.css') }}"><link rel="stylesheet" href="{{ asset('hero/comum.css') }}"><link rel="stylesheet" href="{{ asset('hero/h2.css') }}">
+<div class="hx h2x">
+  <div class="h2x-texto">
+    <h1 class="htit">Tudo sobre um lote de BH<span class="ponto">.</span></h1>
+    {% include "home/_hero_busca.html" %}
+  </div>
+  <div class="h2x-janela"><div class="h2x-palco"></div><div class="hnum"></div></div>
+  <ol class="h2x-sumario" aria-label="O que há sobre um lote">
+    <li><a href="#baixar-cad" data-k="baixar-cad" data-ga="hero_assunto" data-ga-onde="hero2"><i>01</i><b>Baixar</b><span>DXF e entorno em 3D</span></a></li>
+    <li><a href="#estudos" data-k="estudos" data-ga="hero_assunto" data-ga-onde="hero2"><i>02</i><b>Estudos</b><span>sol, vento e o que cabe</span></a></li>
+    <li><a href="#potencial" data-k="potencial" data-ga="hero_assunto" data-ga-onde="hero2"><i>03</i><b>Coeficiente</b><span>quanto dá para construir</span></a></li>
+    <li><a href="#por-perto" data-k="por-perto" data-ga="hero_assunto" data-ga-onde="hero2"><i>04</i><b>Por perto</b><span>escola, saúde e praça</span></a></li>
+    <li><a href="#transporte" data-k="transporte" data-ga="hero_assunto" data-ga-onde="hero2"><i>05</i><b>Transporte</b><span>tempo até o Centro</span></a></li>
+    <li><a href="#mercado" data-k="mercado" data-ga="hero_assunto" data-ga-onde="hero2"><i>06</i><b>Mercado</b><span>m² no bairro</span></a></li>
+    <li><a href="#encontrar" data-k="encontrar" data-ga="hero_assunto" data-ga-onde="hero2"><i>07</i><b>Explorar a cidade</b><span>a lei na cidade inteira</span></a></li>
+    <li><a href="#a-ficha" data-k="a-ficha" data-ga="hero_assunto" data-ga-onde="hero2"><i>08</i><b>A ficha</b><span>zona, altura, recuos</span></a></li>
+  </ol>
+</div>
+<script defer src="{{ asset('home/maquete.js') }}"></script><script defer src="{{ asset('hero/cena.js') }}"></script><script defer src="{{ asset('hero/h2.js') }}"></script>

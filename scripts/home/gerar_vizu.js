@@ -1,5 +1,5 @@
 /* Gera os dados das três prévias da home (webapp/static/home/*.json) para UM lote de amostra.
-   Usa os mesmos motores e dados da ficha. Rodar na raiz do repo: node scripts/home/gerar_vizu.js */
+   Usa os mesmos motores e dados da ficha. Rodar na raiz do repo: node scripts/home/gerar_vizu.js [transporte] [perto] [mercado] (sem nada = os três) */
 "use strict";
 const fs = require("fs"), path = require("path");
 const RAIZ = path.resolve(__dirname, "..", ".."), EST = path.join(RAIZ, "webapp", "static");
@@ -44,7 +44,17 @@ async function transporte() {
     if (!viaR.length) return [];
     if (viaR.length === 1) {
       let best = null;
-      for (const L of tracos(viaR[0])) { const [i, di] = perto(L, [0, 0]), [j, dj] = perto(L, alvo); const s = di + dj + (j < i ? 300 : 0); if (!best || s < best.s) best = { s, seg: [corta(L, i, j)] }; }
+      for (const L of tracos(viaR[0])) {
+        const [i0, di0] = perto(L, [0, 0]), [j, dj] = perto(L, alvo);
+        /* linha que passa duas vezes perto do lote: embarca na passagem com o caminho mais curto, sem desenhar a volta inteira */
+        for (let i = 0; i < L.length; i++) {
+          const di = h(L[i]);
+          if (i !== i0 && (di > di0 + 200 || i >= j)) continue;
+          let len = 0; for (let a = Math.min(i, j); a < Math.max(i, j); a++) len += Math.hypot(L[a + 1][0] - L[a][0], L[a + 1][1] - L[a][1]);
+          const s = (di + dj) * 4 + len + (j < i ? 1e5 : 0);
+          if (!best || s < best.s) best = { s, seg: [corta(L, i, j)] };
+        }
+      }
       return best.seg;
     }
     let best = null;
@@ -94,4 +104,5 @@ function mercado() {
   grava("mercado.json", { lote: LOTE.nome, meu, tipos, bairros });
 }
 
-(async () => { await transporte(); porPerto(); mercado(); })();
+const so = process.argv.slice(2), quer = (n) => !so.length || so.includes(n);
+(async () => { if (quer("transporte")) await transporte(); if (quer("perto")) porPerto(); if (quer("mercado")) mercado(); })();

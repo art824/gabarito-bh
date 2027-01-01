@@ -1,0 +1,36 @@
+<link rel="stylesheet" href="{{ asset('home/arte.css') }}"><link rel="stylesheet" href="{{ asset('hero/comum.css') }}"><link rel="stylesheet" href="{{ asset('hero/h1.css') }}">
+{# ?cel=1|2|3: três desenhos para o celular, para o dono escolher (31/12); no computador não muda nada #}
+{% set cel = request.args.get('cel') if request.args.get('cel') in ['2', '3'] else '1' %}
+<div class="hx h1x cel{{ cel }}">
+  <div class="h1x-palco" aria-hidden="false"></div>
+  <div class="h1x-veu"></div>
+  <div class="h1x-topo">
+    <h1 class="htit">Um lote é muito mais que uma ficha<span class="ponto">.</span></h1>
+    <p class="hsub">Digite um endereço de BH e veja tudo o que há nele.</p>
+    {% include "home/_hero_busca.html" %}
+  </div>
+  <div class="h1x-pe">
+    <div class="hnum"></div>
+    <a class="h1x-campus" href="https://www.institutoclaro.org.br/campus-mobile/noticias/campus-mobile-conheca-os-projetos-selecionados-para-a-15a-edicao/" rel="noopener" target="_blank" data-ga="clique_campus_mobile" data-ga-onde="home_confianca">
+      <span class="h1x-logos"><img src="/static/parceiros/campus-mobile-15.png" alt="Campus Mobile, 15ª edição" width="512" height="157"><img src="/static/parceiros/instituto-claro.png" alt="Instituto Claro" width="430" height="74"></span>
+      <span class="h1x-campus-txt"><b>1 dos 17 projetos selecionados no Brasil</b> em Tecnologias Urbanas</span>
+    </a>
+  <div role="navigation" class="h1x-trilho" aria-label="O que há sobre um lote">
+    <a href="#a-ficha" data-k="a-ficha" data-ga="hero_assunto" data-ga-onde="hero1"><b>A ficha</b><span>zona, altura, recuos</span></a>
+    <a href="#potencial" data-k="potencial" data-ga="hero_assunto" data-ga-onde="hero1"><b>Coeficiente</b><span>quanto dá para construir</span></a>
+    <a href="#estudos" data-k="estudos" data-ga="hero_assunto" data-ga-onde="hero1"><b>Estudos</b><span>sol, vento e o que cabe</span></a>
+    <a href="#transporte" data-k="transporte" data-ga="hero_assunto" data-ga-onde="hero1"><b>Transporte</b><span>tempo até o Centro</span></a>
+    <a href="#por-perto" data-k="por-perto" data-ga="hero_assunto" data-ga-onde="hero1"><b>Por perto</b><span>escola, saúde e praça</span></a>
+    <a href="#baixar-cad" data-k="baixar-cad" data-ga="hero_assunto" data-ga-onde="hero1"><b>Baixar</b><span>terreno e entorno em 3D</span></a>
+    <a href="#mercado" data-k="mercado" data-ga="hero_assunto" data-ga-onde="hero1"><b>Mercado</b><span>m² no bairro</span></a>
+    <a href="#encontrar" data-k="encontrar" data-ga="hero_assunto" data-ga-onde="hero1"><b>Explorar a cidade</b><span>a lei na cidade inteira</span></a>
+  </div>
+    <div class="h1x-passo">
+      <button type="button" class="h1x-ant" aria-label="Assunto anterior">&lsaquo;</button>
+      <p aria-live="polite"><b></b><span></span><i></i></p>
+      <button type="button" class="h1x-prox" aria-label="Próximo assunto">&rsaquo;</button>
+    </div>
+    <button type="button" class="h1x-ver"></button>
+  </div>
+</div>
+<script defer src="{{ asset('home/maquete.js') }}"></script><script defer src="{{ asset('hero/cena.js') }}"></script><script defer src="{{ asset('hero/h1.js') }}"></script>

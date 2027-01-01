@@ -93,3 +93,12 @@
 .palco-previa:not(.fora) ~ .palco-aviso { display: none; }
 
 @media print { .levar, .lv-mini { display: none !important; } }
+
+/* girar o quadrado: abre por altura quando a borda é quadrada */
+.levar-giro { display: grid; grid-template-rows: 0fr; visibility: hidden; flex-basis: 100%; margin-top: -10px; transition: grid-template-rows .3s ease, margin-top .3s ease, visibility 0s .3s; }
+.levar-giro > div { overflow: hidden; min-height: 0; }
+.levar-giro.on { grid-template-rows: 1fr; visibility: visible; margin-top: 0; transition: grid-template-rows .3s ease, margin-top .3s ease; }
+.levar-giro label { display: flex; flex-direction: row; margin: 0; align-items: center; gap: 0; min-height: 34px; font-size: 12px; color: var(--tinta-2); }
+.levar-giro span { min-width: 58px; }
+.levar-giro input { flex: 1; width: auto; margin: 0; min-width: 0; max-width: 250px; accent-color: var(--terra); }
+.levar-giro output { min-width: 44px; margin-left: 10px; font-family: var(--mono); font-size: 13px; color: var(--tinta); }

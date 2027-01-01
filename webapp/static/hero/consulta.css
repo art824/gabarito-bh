@@ -1,0 +1,40 @@
+/* /consulta sem lote: a janela inteira, sem rolar. Só com a janela muito baixa (celular deitado) a página volta a rolar. */
+body:has(.csx) { display: flex; flex-direction: column; height: 100vh; height: 100svh; min-height: 520px; margin: 0; }
+body:has(.csx) > nav { flex: none; }
+body:has(.csx) > footer { display: none; }
+.hx.csx { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; justify-content: space-between; }
+.csx-palco, .csx-veu { position: absolute; inset: 0; }
+.csx-veu { pointer-events: none; background: linear-gradient(to bottom, var(--papel) 0, color-mix(in srgb, var(--papel) 88%, transparent) 26%, transparent 54%), linear-gradient(to top, var(--papel), transparent 16%); }
+.csx-topo { position: relative; z-index: 3; display: flex; flex-direction: column; align-items: center; text-align: center; padding: clamp(16px, 4.5vh, 48px) 20px 0; gap: clamp(14px, 2.6vh, 28px); }
+.csx h1.htit { max-width: 24ch; }
+.csx-mais { display: block; }
+.csx-busca { width: 100%; max-width: 760px; text-align: left; }
+.csx .csx-modos { display: flex; margin: 0; gap: 4px; overflow: visible; }
+.csx .csx-modos .hm { min-height: 40px; padding: 8px 18px; border: 2px solid var(--linha); border-bottom: 0; background: var(--papel); color: var(--tinta-2); font: 500 15px var(--sans); letter-spacing: 0; text-transform: none; box-shadow: none; cursor: pointer; transition: background-color .3s ease, color .3s ease, border-color .3s ease; }
+.csx .csx-modos .hm.ativo { background: var(--terra); border-color: var(--terra); color: #FFFDF6; font-weight: 700; }
+@media (hover: hover) { .csx .csx-modos .hm:not(.ativo):hover { background: var(--papel-vivo); color: var(--tinta); } }
+.csx .busca-hero { display: flex; flex-direction: row; align-items: stretch; max-width: none; background: var(--papel-vivo); border: 3px solid var(--terra); box-shadow: 0 0 0 7px color-mix(in srgb, var(--terra) 18%, transparent), 0 22px 44px -20px rgba(20, 32, 44, .55); transition: box-shadow .3s ease; }
+.csx .busca-hero:focus-within { box-shadow: 0 0 0 11px color-mix(in srgb, var(--terra) 26%, transparent), 0 22px 44px -20px rgba(20, 32, 44, .55); }
+.csx-lupa { flex: none; align-self: center; width: 28px; height: 28px; margin-left: 18px; fill: none; stroke: var(--terra); stroke-width: 2.4; }
+.csx .busca-hero input[type="text"] { flex: 1; min-width: 0; width: 100%; min-height: 76px; padding: 0 14px; border: 0; background: transparent; color: var(--tinta); font-size: 21px; }
+.csx .busca-hero input[type="text"]:focus { outline: none; background: transparent; }
+.csx .busca-hero .botao { flex: none; min-width: 180px; margin: 0; border: 0; font-size: 19px; }
+.csx .erro { max-width: 760px; margin: 0; text-align: left; }
+.csx-pe { position: relative; z-index: 3; display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; padding: 0 max(20px, 3vw) 14px; }
+.csx-exemplo p { margin: 6px 0 0; font: 500 11px/1.4 var(--mono); color: var(--grafite); }
+.csx-aviso { margin: 0; max-width: 46ch; text-align: right; font: 500 12px/1.45 var(--sans); color: var(--tinta-2); text-shadow: 0 0 8px var(--papel), 0 0 16px var(--papel); }
+.csx-aviso a { color: inherit; text-decoration: underline; }
+@media (max-height: 760px) and (min-width: 761px) { .csx .busca-hero input[type="text"] { min-height: 66px; } .csx .hnum b { font-size: 44px; } }
+@media (max-width: 760px) {
+  .csx-topo { padding: 16px 16px 0; gap: 14px; }
+  .csx .csx-modos .hm { flex: 1; min-height: 44px; padding: 6px; }
+  .csx .busca-hero { flex-direction: column; }
+  .csx-lupa { display: none; }
+  .csx .busca-hero input[type="text"] { flex: none; min-height: 62px; padding: 0 14px; font-size: 17px; }
+  .csx .busca-hero .botao { min-height: 56px; width: 100%; }
+  .csx-pe { flex-direction: column; align-items: stretch; gap: 8px; padding: 0 16px 10px; }
+  .csx .hnum b { font-size: 36px; }
+  .csx .hnum span { font-size: 13px; }
+  .csx .hnum small { display: none; }
+  .csx-aviso { max-width: none; text-align: left; font-size: 11px; }
+}

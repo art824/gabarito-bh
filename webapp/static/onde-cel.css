@@ -1,0 +1,103 @@
+/* Explorar: tirar o filtro, lote fora do filtro, e o celular (três desenhos: .oc1, .oc2, .oc3; ver onde-cel.js). */
+
+/* ---------- tirar o filtro ---------- */
+.px-perg-cab { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 32px; margin-bottom: 8px; }
+.px-perg-cab .px-perg-t { margin: 0; }
+.px-limpar { flex: none; min-height: 32px; padding: 4px 10px; border: 1.5px solid var(--terra); background: none; color: var(--terra); font: 600 13px var(--sans); cursor: pointer; transition: opacity .3s ease, visibility .3s, background-color .25s ease; }
+.px-limpar.some { opacity: 0; visibility: hidden; }
+@media (hover: hover) { .px-limpar:hover { background: color-mix(in srgb, var(--terra) 13%, transparent); } }
+
+/* ---------- lote fora do filtro ---------- */
+.px-fora { display: table; margin-top: 8px; padding: 5px 8px; border: 1.5px dashed var(--tinta); color: var(--tinta); font: 600 11px var(--mono); animation: px-entra .3s ease; }
+.voo-fora .maplibregl-popup-content { text-align: center; }
+.voo-fora b { display: block; font: 700 13px var(--sans); }
+.voo-fora span { display: block; font: 500 12px var(--sans); opacity: .85; }
+.voo-fora button { display: block; margin-top: 6px; min-height: 44px; padding: 0 12px; border: 1.5px solid var(--papel); background: none; color: var(--papel); font: 600 13.5px var(--sans); cursor: pointer; }
+.voo-pop.voo-fora.fixo { pointer-events: auto; z-index: 5; }
+
+@media (max-width: 780px) {
+  /* ---------- comum aos três ---------- */
+  html body.onde-tela.oc .v6-mapa .maplibregl-ctrl-group:not(.voo-seg) { display: none; }   /* aproximar é com os dedos */
+  html body.onde-tela.oc[data-nivel="2"] .voo-voltar:not([hidden]), html body.onde-tela.oc[data-nivel="3"] .voo-voltar:not([hidden]) { display: block; min-height: 44px; }
+  body.oc .voo-voltar ~ .voo-passo { top: 52px; }
+
+  /* ---------- 1: fita de filtros sobre o mapa e gaveta baixa ---------- */
+  html body.onde-tela.oc1 { --gaveta-h: 196px; }
+  html body.onde-tela.oc1[data-nivel="2"] { --gaveta-h: 250px; }
+  html body.onde-tela.oc1[data-nivel="3"] { --gaveta-h: 318px; }
+  #oc-fita { position: fixed; z-index: 9; top: calc(var(--nav-h) + 8px); left: 0; right: 0; display: flex; gap: 8px; padding: 0 8px 4px; overflow-x: auto; scrollbar-width: none; }
+  #oc-fita::-webkit-scrollbar { display: none; }
+  #oc-fita .prontas { display: flex; flex-wrap: nowrap; gap: 8px; margin: 0; max-width: none; }
+  #oc-fita .prontas button, #oc-fita .px-limpar { flex: none; width: auto; min-height: 44px; padding: 0 12px; border: 1.5px solid var(--tinta); background: var(--papel-vivo); color: var(--tinta); white-space: nowrap; font: 600 14px var(--sans); transition: background-color .25s ease, color .25s ease; }
+  #oc-fita .prontas button.ativo { background: var(--tinta); color: var(--papel); }
+  #oc-fita .prontas .aba-ico, #oc-fita .prontas small { display: none; }
+  #oc-fita .prontas b { font: inherit; }
+  #oc-fita .px-limpar { border-color: var(--terra); color: #FFF8EE; background: var(--terra); }
+  #oc-fita .px-limpar.some { display: none; }
+  body.oc1 .px-perg { display: none; }
+  body.oc1 .v6-mapa .voo-topo { top: 60px; }
+  body.oc1 .v6-mapa .maplibregl-ctrl-top-right { top: 60px; }
+  body.oc1 .v6-alca { min-height: 26px; padding: 5px 14px 3px; }
+  body.oc1 .px-topo { display: grid; grid-template-rows: 0fr; border-bottom-width: 0; visibility: hidden; transition: grid-template-rows .35s ease, visibility 0s .35s; }
+  body.oc1 .px-topo > * { overflow: hidden; min-height: 0; }
+  body.oc1.v6-alta .px-topo { grid-template-rows: 1fr; border-bottom-width: 2px; visibility: visible; transition: grid-template-rows .35s ease; }
+  body.oc1 #px-pergunta:not([hidden]) { display: flex; flex-direction: column; padding-top: 8px; }
+  body.oc1 #px-pergunta .px-duas, body.oc1 #px-pergunta .px-esq, body.oc1 #px-pergunta .px-dir { display: contents; }
+  body.oc1 #px-pergunta > *, body.oc1 #px-pergunta .px-duas > * > * { order: 9; }
+  body.oc1 #px-pergunta .px-intro { display: none; }
+  body.oc1 #px-pergunta .px-lugar-cab, body.oc1 #px-pergunta .px-escolher { order: 1; }
+  body.oc1 #px-pergunta .fr-resp { order: 2; margin: 0 0 12px; }
+  body.oc1 #px-pergunta .px-busca { order: 3; }
+  body.oc1 #px-pergunta .fr-frase { order: 4; }
+  body.oc1 #px-pergunta .px-mais-linha { order: 5; }
+  body.oc1 #px-pergunta .px-ajustar { order: 6; }
+  body.oc1 #px-pergunta .px-regioes { order: 7; }
+  body.oc1 #px-pergunta .px-cidade, body.oc1 #px-pergunta .px-bairros { order: 8; }
+  body.oc1 #px-pergunta .px-ex, body.oc1 #px-pergunta .fr-nota { order: 10; }
+  body.oc1 .px-lugar-cab p { margin-bottom: 6px; }
+
+  /* ---------- 2 e 3: o painel é uma folha que abre por cima do mapa ---------- */
+  html body.onde-tela.oc2 { --gaveta-h: 122px; }
+  html body.onde-tela.oc3 { --gaveta-h: 64px; }
+  body.oc2 .v6-painel, body.oc3 .v6-painel { height: calc(100dvh - var(--nav-h) - 16px); transform: translateY(calc(100% + 24px)); visibility: hidden; transition: transform .45s cubic-bezier(.4, 0, .2, 1), height .45s cubic-bezier(.4, 0, .2, 1), visibility 0s .45s; }
+  body.oc2.oc-aberto .v6-painel, body.oc3.oc-aberto .v6-painel, body.oc2[data-nivel="3"] .v6-painel, body.oc3[data-nivel="3"] .v6-painel { transform: none; visibility: visible; transition: transform .45s cubic-bezier(.4, 0, .2, 1), height .45s cubic-bezier(.4, 0, .2, 1); }
+  body.oc2[data-nivel="3"] .v6-painel, body.oc3[data-nivel="3"] .v6-painel { height: 318px; }
+  body.oc2 .v6-rolo, body.oc3 .v6-rolo { opacity: 1; pointer-events: auto; }
+  body.oc2 .v6-alca, body.oc3 .v6-alca { display: none; }
+  #oc-fechar { flex: none; min-height: 44px; border: 0; border-bottom: 1px solid var(--linha); background: var(--papel-vivo); color: var(--tinta-2); font: 500 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; }
+  body[data-nivel="3"] #oc-fechar { display: none; }
+  body.oc2 .v6-painel > .fr-info, body.oc3 .v6-painel > .fr-info { top: 8px; }
+  body.oc2 .px-perg, body.oc3 .px-perg { margin: 14px 0 0; }
+  body.oc2 .px-perg-cab, body.oc3 .px-perg-cab { padding: 0; }
+  body.oc2 .px-perg-t, body.oc3 .px-perg-t { padding: 0; }
+  body.oc2 .px-tiles, body.oc3 .px-tiles { background: var(--linha); border: 1.5px solid var(--tinta); }
+  body.oc2 .px-tiles .prontas, body.oc3 .px-tiles .prontas { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5px; padding: 0; overflow: visible; }
+  body.oc2 .px-tiles button, body.oc3 .px-tiles button { min-height: 76px; padding: 8px 10px; border: 0; white-space: normal; }
+  body.oc2 .px-tiles .aba-ico, body.oc3 .px-tiles .aba-ico { display: none; }
+  body.oc2 .px-tiles button, body.oc3 .px-tiles button { grid-template-columns: minmax(0, 1fr); }
+  body.oc2 #px-pergunta:not([hidden]) { display: flex; flex-direction: column; }
+  body.oc2 #px-pergunta > * { order: 3; }
+  body.oc2 #px-pergunta > .px-busca { order: 1; }
+  body.oc2 #px-pergunta > .px-perg { order: 2; }
+  body.oc2 #px-pergunta > .px-intro { display: none; }
+  body.oc2 .v6-mapa .voo-topo, body.oc2 .v6-mapa .maplibregl-ctrl-top-right { top: 8px; }
+
+  #oc-barra { position: fixed; z-index: 9; left: 8px; right: 8px; bottom: 8px; box-sizing: border-box; padding: 8px 10px 10px; background: var(--papel); border: 1.5px solid var(--tinta); transition: opacity .3s ease, visibility .3s; }
+  #oc-barra p, #oc-chip { margin: 0; display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+  #oc-barra b, #oc-chip b { font: 600 34px/1.1 var(--serif); color: var(--terra); font-variant-numeric: tabular-nums lining-nums; }
+  #oc-barra span, #oc-chip span { min-width: 0; font: 500 13px/1.25 var(--sans); color: var(--tinta-2); }
+  #oc-barra div { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; }
+  #oc-barra button { min-height: 46px; border: 1.5px solid var(--tinta); background: var(--papel-vivo); color: var(--tinta); font: 600 14.5px var(--sans); }
+  #oc-barra button:first-child { background: var(--tinta); color: var(--papel); }
+  body.oc2.oc-aberto #oc-barra, body.oc2[data-nivel="3"] #oc-barra, body.oc3.oc-aberto #oc-chip, body.oc3[data-nivel="3"] #oc-chip, body.oc3[data-nivel="3"] #oc-troca { opacity: 0; visibility: hidden; }
+
+  #oc-chip { position: fixed; z-index: 9; top: calc(var(--nav-h) + 8px); left: 8px; max-width: calc(100% - 76px); padding: 6px 12px; background: var(--papel); border: 1.5px solid var(--tinta); transition: opacity .3s ease, visibility .3s; }
+  body.oc3 .v6-mapa .voo-topo { top: 70px; }
+  body.oc3 .v6-mapa .maplibregl-ctrl-top-right { top: 8px; }
+  #oc-troca { position: fixed; z-index: 11; left: 50%; bottom: 12px; transform: translateX(-50%); display: flex; padding: 3px; gap: 3px; background: var(--papel); border: 1.5px solid var(--tinta); box-shadow: 0 6px 20px rgba(0, 0, 0, .22); transition: opacity .3s ease, visibility .3s; }
+  #oc-troca button { min-width: 104px; min-height: 46px; border: 0; background: none; color: var(--tinta); font: 700 15px var(--sans); transition: background-color .25s ease, color .25s ease; }
+  #oc-troca button[aria-pressed="true"] { background: var(--tinta); color: var(--papel); }
+  body.oc3 #oc-fechar { display: none; }
+  body.oc3 #px-pergunta { padding-bottom: 84px; }
+  body.oc3 .px-topo { padding-right: 46px; }
+}

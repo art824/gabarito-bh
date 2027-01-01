@@ -1,0 +1,26 @@
+/* 3. A ficha se abre: uma ficha só vira oito folhas; a maquete fica atrás, entre a busca e as folhas. */
+.h3x { display: flex; flex-direction: column; min-height: max(660px, calc(100svh - var(--nav-h, 74px) - 30px)); }
+.h3x-palco, .h3x-veu { position: absolute; inset: 0; }
+.h3x-veu { pointer-events: none; background: linear-gradient(to bottom, var(--papel) 0, color-mix(in srgb, var(--papel) 86%, transparent) 26%, transparent 50%, transparent 68%, var(--papel) 88%); }
+.h3x-topo { position: relative; z-index: 3; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; padding: clamp(16px, 4vh, 44px) 20px 0; }
+.h3x-topo .hbusca { margin-top: 6px; text-align: left; }
+.h3x-meio { flex: 1; min-height: 170px; }
+.h3x-leque { position: relative; z-index: 4; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 10px; width: min(1360px, 100% - 40px); margin: 0 auto; }
+.h3x-leque a { position: relative; display: flex; flex-direction: column; min-height: 132px; padding: 12px 12px 10px; background: var(--papel-vivo); border: 1.5px solid var(--tinta); color: var(--tinta); text-decoration: none; box-shadow: 0 12px 24px -18px rgba(20, 32, 44, .55); transition: background-color .35s ease, border-color .35s ease; }
+.h3x-leque.abre a { transition: transform .9s cubic-bezier(.3, .8, .2, 1) calc(var(--i) * 60ms), background-color .35s ease; }
+.h3x-leque i { font: 600 15px/1.2 var(--sans); font-style: normal; }
+.h3x-leque b { margin-top: auto; font: 600 clamp(22px, 2.2vw, 32px)/1.1 var(--serif); color: var(--terra); white-space: nowrap; font-variant-numeric: lining-nums; }
+.h3x-leque span { margin-top: 4px; min-height: 2.7em; font: 500 12px/1.35 var(--sans); color: var(--tinta-2); }
+.h3x-leque a.em { background: var(--terra-fundo); border-color: var(--terra); }
+@media (hover: hover) { .h3x-leque a:hover { background: var(--terra-fundo); text-decoration: none; } }
+.h3x-ex { position: relative; z-index: 3; margin: 10px 0 12px; text-align: center; font: 500 11px var(--mono); color: var(--grafite); }
+@media (max-width: 1150px) { .h3x-leque { grid-template-columns: repeat(4, minmax(0, 1fr)); } .h3x-leque a { min-height: 112px; } .h3x-leque span { min-height: 0; } }
+@media (max-width: 760px) {
+  .h3x-leque { display: flex; gap: 8px; width: 100%; overflow-x: auto; scroll-snap-type: x mandatory; padding: 0 16px 4px; box-sizing: border-box; scroll-padding: 16px; }
+  .h3x-leque a { flex: 0 0 148px; scroll-snap-align: start; min-height: 132px; padding: 12px; }
+  .h3x-leque b { font-size: 24px; }
+  .h3x-meio { flex: 1 0 200px; }
+  .h3x-veu { background: linear-gradient(to bottom, var(--papel) 0, color-mix(in srgb, var(--papel) 88%, transparent) 24%, transparent 36%, transparent 52%, var(--papel) 88%); }
+  .h3x-leque span { min-height: 0; }
+}
+@media (min-width: 761px) and (max-height: 780px) { .h3x { min-height: 600px; } .h3x-topo { padding-top: 12px; gap: 6px; } .h3x-meio { min-height: 100px; } .h3x-leque a { min-height: 112px; } .h3x-ex { margin: 6px 0; } }

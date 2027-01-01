@@ -137,3 +137,10 @@
   .mk-camera button { font-size: 11px; min-height: 26px; padding: 2px 8px; }
   .mk-espera { font-size: 12px; margin: 4px 0; }
 }
+
+/* computador: nesta aba a caixa de busca cobria o alto do mapa dos bairros (o "Consultar lote" da barra do topo continua) */
+@media screen and (min-width: 700px) {
+  .consulta-topo.com-ficha > .modos, .consulta-topo.com-ficha > .caixa-busca { transition: opacity .35s ease, visibility 0s; }
+  .consulta-topo.com-ficha:has(.ficha[data-aba="mercado"]) > .modos,
+  .consulta-topo.com-ficha:has(.ficha[data-aba="mercado"]) > .caixa-busca { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .35s ease, visibility 0s .35s; }
+}

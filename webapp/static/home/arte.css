@@ -1,0 +1,48 @@
+/* A moldura única das artes da home (guia: docs/estetica_home.md). Cores fixas: a arte é sempre papel claro,
+   também no banner escuro e no tema escuro.
+   <figure class="arte">
+     <div class="arte-cena">            4:3; canvas, video ou svg preenche a cena
+       <div class="arte-info"><b class="arte-num">12<small>min</small></b><span class="arte-rotulo">a pé até a praça</span></div>
+       <span class="arte-etq">Escola</span>          etiqueta curta (quem usa posiciona); .arte-etq.lote = o lote, terracota
+     </div>
+     <div class="arte-abas" role="group"><button type="button" aria-pressed="true">Centro <b>12 min</b></button>...</div>
+     <figcaption>Fonte · data</figcaption>
+   </figure>
+   Trocar texto do número com suavidade: ponha a classe .arte-troca em .arte-info, mude o texto 250 ms depois e tire a classe. */
+.arte { --a-papel: #FBF8EE; --a-papel2: #F3ECDD; --a-tinta: #14202C; --a-topo: #DDD5BF; --a-lado: #BDB398; --a-lado2: #A59B80; --a-linha: #CFC5AD; --a-terra: #B0402C; --a-curva: cubic-bezier(.2,.7,.2,1);
+  display: block; box-sizing: border-box; margin: 0; padding: 0; width: 100%; max-width: none; min-width: 0; background: var(--a-papel); color: var(--a-tinta); border: 1.5px solid var(--a-tinta); border-radius: 0; box-shadow: none; color-scheme: light; container-type: inline-size; }
+.arte *, .arte *::before, .arte *::after { box-sizing: border-box; }
+.arte-cena { position: relative; aspect-ratio: 4 / 3; overflow: hidden; background: var(--a-papel); }
+.arte-cena > canvas, .arte-cena > video, .arte-cena > img, .arte-cena > svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; border: 0; object-fit: cover; }
+.arte .arte-info { position: absolute; z-index: 3; left: 20px; top: 16px; max-width: calc(100% - 40px); margin: 0; pointer-events: none; transition: opacity .25s var(--a-curva); }
+.arte .arte-info.arte-troca { opacity: 0; }
+.arte .arte-num { display: block; margin: 0; font: 600 56px/1 var(--serif); letter-spacing: -.02em; font-variant-numeric: lining-nums tabular-nums; color: var(--a-tinta); white-space: nowrap; }
+.arte .arte-num.terra { color: var(--a-terra); }
+.arte .arte-num small { margin-left: 6px; font: 600 22px/1 var(--serif); letter-spacing: 0; }
+.arte .arte-rotulo { display: block; margin: 6px 0 0; font: 600 14px/1.35 var(--sans); letter-spacing: 0; text-transform: none; color: var(--a-tinta); }
+.arte .arte-etq { display: inline-block; padding: 4px 8px; background: var(--a-papel); color: var(--a-tinta); border: 1.5px solid var(--a-tinta); border-radius: 0; box-shadow: none; font: 600 12px/1.25 var(--sans); letter-spacing: 0; text-transform: none; white-space: nowrap; }
+.arte .arte-etq.lote { background: var(--a-terra); color: var(--a-papel); border-color: var(--a-terra); }
+.arte .arte-abas { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); border-top: 1.5px solid var(--a-tinta); background: var(--a-papel); }
+.arte .arte-abas button { margin: 0; width: auto; min-width: 0; min-height: 48px; padding: 8px 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border: 0; border-right: 1.5px solid var(--a-tinta); border-radius: 0; box-shadow: none; background: var(--a-papel); color: var(--a-tinta); font: 600 13px/1.2 var(--sans); letter-spacing: 0; text-transform: none; text-align: center; cursor: pointer; transition: background-color .4s var(--a-curva), color .4s var(--a-curva); }
+.arte .arte-abas button:last-child { border-right: 0; }
+.arte .arte-abas button b { font: 600 22px/1.1 var(--serif); font-variant-numeric: lining-nums tabular-nums; white-space: nowrap; }
+.arte .arte-abas button[aria-pressed="true"], .arte .arte-abas button[aria-selected="true"] { background: var(--a-tinta); color: var(--a-papel); }
+.arte .arte-abas button:focus-visible { outline: 3px solid var(--a-terra); outline-offset: -5px; }
+@media (hover: hover) { .arte .arte-abas button:not([aria-pressed="true"]):not([aria-selected="true"]):hover { background: var(--a-papel2); color: var(--a-tinta); } }
+.arte figcaption { margin: 0; padding: 9px 14px 10px; border: 0; border-top: 1px solid var(--a-linha); background: var(--a-papel); color: #5C5A4E; opacity: 1; font: 500 11px/1.45 var(--mono); letter-spacing: 0; text-transform: none; text-align: left; }
+.arte .arte-abas + figcaption { border-top: 1.5px solid var(--a-tinta); }
+@container (max-width: 420px) {
+  .arte .arte-info { left: 14px; top: 12px; max-width: calc(100% - 28px); }
+  .arte .arte-num { font-size: 48px; }
+  .arte .arte-abas button { padding: 8px 3px; font-size: 12px; }
+  .arte .arte-abas button b { font-size: 19px; }
+}
+
+/* Tema escuro (pedido do dono, 31/12): os vídeos e maquetes dos banners escurecem junto, sem preto total.
+   As maquetes são desenhadas em papel claro; a inversão com giro de matiz mantém a terracota. A primeira tela (.hcena) já faz o seu. */
+:root[data-tema="escuro"] .arte:not(.hcena) { --a-papel: #24231F; --a-papel2: #2E2C27; --a-tinta: #ECE7DA; --a-linha: #4A473E; --a-terra: #D9664F; color-scheme: dark; border-color: #5A574D; }
+:root[data-tema="escuro"] .arte:not(.hcena) .arte-cena > video,
+:root[data-tema="escuro"] .arte:not(.hcena) .arte-cena > canvas { filter: invert(.87) hue-rotate(180deg) saturate(.8); }
+:root[data-tema="escuro"] .arte:not(.hcena) figcaption { color: #B9B4A6; }
+:root[data-tema="escuro"] .arte:not(.hcena) .arte-abas { border-color: #5A574D; }
+:root[data-tema="escuro"] .arte:not(.hcena) .arte-abas button { border-color: #5A574D; }

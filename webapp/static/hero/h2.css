@@ -1,0 +1,29 @@
+/* 2. O sumário: à esquerda a busca e a lista numerada dos assuntos; à direita a maquete muda conforme o assunto. */
+.h2x { background: var(--papel); display: grid; grid-template-columns: minmax(0, 560px) minmax(0, 1fr); grid-template-rows: auto 1fr; grid-template-areas: "texto janela" "lista janela"; column-gap: 0; padding-left: max(24px, calc((100vw - 1320px) / 2)); }
+.h2x-texto { grid-area: texto; position: relative; z-index: 3; padding: clamp(20px, 5vh, 56px) 0 0; display: flex; flex-direction: column; gap: 18px; }
+.h2x-janela { grid-area: janela; position: relative; min-height: 100%; }
+.h2x-palco { position: absolute; inset: 0; }
+.h2x-janela::after { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 1; background: linear-gradient(to right, var(--papel), transparent 34%), linear-gradient(to bottom, var(--papel), transparent 26%), linear-gradient(to top, var(--papel), transparent 12%); }
+.h2x .hnum { position: absolute; z-index: 3; right: max(24px, 3vw); top: clamp(20px, 5vh, 56px); text-align: right; }
+.h2x .hnum span, .h2x .hnum small { margin-left: auto; }
+.h2x-sumario { grid-area: lista; list-style: none; margin: 14px 0 0; padding: 0 0 18px; position: relative; z-index: 3; align-self: start; }
+.h2x-sumario a { display: grid; grid-template-columns: 40px auto 1fr; align-items: baseline; column-gap: 10px; padding: clamp(5px, 1.45vh, 15px) 10px; border-top: 1px solid var(--linha); color: var(--tinta); text-decoration: none; transition: background-color .35s ease, box-shadow .35s ease; }
+.h2x-sumario li:last-child a { border-bottom: 1px solid var(--linha); }
+.h2x-sumario i { font: 500 12px var(--mono); font-style: normal; color: var(--grafite); }
+.h2x-sumario b { font: 600 clamp(19px, 2.6vh, 25px)/1.15 var(--serif); white-space: nowrap; }
+.h2x-sumario span { font: 500 13px var(--sans); color: var(--grafite); text-align: right; }
+.h2x-sumario a.em { background: var(--terra-fundo); box-shadow: inset 4px 0 0 var(--terra); }
+.h2x-sumario a.em i { color: var(--terra); }
+@media (hover: hover) { .h2x-sumario a:hover { text-decoration: none; background: var(--terra-fundo); } }
+@media (max-width: 900px) {
+  .h2x { grid-template-columns: 1fr; grid-template-rows: auto; grid-template-areas: "texto" "janela" "lista"; padding: 0; }
+  .h2x-texto { padding: 20px 20px 0; }
+  .h2x-janela { min-height: 340px; }
+  .h2x-janela::after { background: linear-gradient(to bottom, var(--papel), transparent 30%), linear-gradient(to top, var(--papel), transparent 10%); }
+  .h2x .hnum { left: 20px; right: auto; top: 0; text-align: left; } .h2x .hnum span, .h2x .hnum small { margin-left: 0; }
+  .h2x-sumario { margin: 0; padding: 0 20px 24px; }
+  .h2x-sumario a { grid-template-columns: 30px auto 1fr; padding: 12px 6px; }
+  .h2x-sumario b { font-size: 19px; }
+  .h2x-sumario span { font-size: 12px; }
+}
+@media (min-width: 901px) and (max-height: 780px) { .h2x-texto { padding-top: 14px; gap: 10px; } .h2x-sumario { margin-top: 6px; padding-bottom: 6px; } .h2x-sumario a { padding-top: 5px; padding-bottom: 5px; } }

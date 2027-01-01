@@ -56,3 +56,4 @@
 .vt-vistas{display:flex;gap:4px;pointer-events:auto}
 .vt-escala{display:flex;align-items:center;gap:6px;font-size:11px;order:2;color:var(--grafite,#6B6557)}
 .vt-escala i{width:84px;height:8px;background:linear-gradient(90deg,#C2654A,#E8C9A8,#E9E2D0,#8FB0C8,#2C5F8E)}
+.vt-selo span[hidden]{display:none!important}

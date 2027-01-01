@@ -33,3 +33,45 @@ video.laco { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; obj
 #antes-depois .versus-titulo { margin-bottom: 6px; }
 #antes-depois .versus-uno { min-height: 0; padding-top: 16px; padding-bottom: 16px; }
 #antes-depois .prova-cta { margin-top: 18px; }
+
+/* Explorar com a arte à esquerda (a ordem dos banners alterna o lado) */
+.exp2-inv > .exp2-mapa { order: -1; }
+@media (max-width: 860px) { .exp2-inv > .exp2-mapa { order: 0; } }
+
+/* Dúvidas: as principais à vista; o resto abre com altura animada */
+.faq-mais { display: grid; grid-template-rows: 1fr; transition: grid-template-rows .5s cubic-bezier(.2,.7,.2,1), opacity .4s ease, visibility .5s; }
+.faq-mais > div { min-height: 0; overflow: hidden; }
+.faq-mais .faq-item:first-child { border-top: 0; }
+.faq-mais.fechado { grid-template-rows: 0fr; opacity: 0; visibility: hidden; }
+.faq-botao { margin: 24px 0 0; padding: 13px 22px; border: 1.5px solid currentColor; border-radius: 0; background: transparent; color: inherit; font: 600 14px var(--sans); cursor: pointer; transition: background-color .3s ease; }
+.faq-botao:focus-visible { outline: 2px solid var(--terra); outline-offset: 3px; }
+@media (hover: hover) { .faq-botao:hover { background: rgba(128,128,128,.14); } }
+
+/* ---------- celular: título, figura, e só então o texto e o botão. O que era apoio de tela larga sai. ---------- */
+@media (max-width: 760px) {
+  .container.est2, .container.exp2 { display: flex; flex-direction: column; align-items: stretch; gap: 0; }
+  .container.est2 > div, .container.exp2 > div { display: contents; }
+  .container.est2 > div > *, .container.exp2 > div > * { order: 4; }
+  .container.est2 > div > .rotulo-secao, .container.exp2 > div > .rotulo-secao { order: 1; }
+  .container.est2 > div > h2.titulo-secao, .container.exp2 > div > h2.titulo-secao { order: 2; margin-bottom: 16px; }
+  .container.est2 > figure, .container.exp2 > .exp2-mapa, .container.est2 > div > figure { order: 3; margin: 0 0 18px; width: 100%; }
+  .container.est2 > div > .cta-meio, .container.exp2 > div > .cta-meio { order: 6; margin-top: 14px; }
+  .container.est2 .cta-meio .botao, .container.exp2 .cta-meio .botao { display: flex; justify-content: center; align-items: center; min-height: 52px; width: 100%; box-sizing: border-box; text-align: center; }
+  .container.est2 .para-quem:not(.cel-nota), .container.exp2 .para-quem { display: none; }
+  .container.est2 .cel-nota { margin: 4px 0 0; }
+  .baixar-botoes p { display: flex; flex-wrap: wrap; justify-content: center; column-gap: 24px; margin: 6px 0 0; }
+  .baixar-botoes p a { display: inline-flex; align-items: center; min-height: 44px; }
+
+  /* antes e depois: os seis lugares em duas colunas, só o nome (a figura mostra o resto) */
+  #antes-depois .mq-passos { display: grid; grid-template-columns: 1fr 1fr; column-gap: 14px; margin-top: 0; }
+  #antes-depois .mq-passos li span { display: none; }
+
+  /* ficha: a maquete antes dos botões, para o toque ter efeito à vista */
+  #a-ficha .container > div > .mq-textos { order: 5; }
+  #potencial .mq-regua input { min-height: 48px; }
+  .faq-botao { width: 100%; min-height: 48px; }
+}
+@media (max-width: 760px) {   /* menos vazio entre um bloco e outro */
+  section.faixa:has(.est2, .exp2), section.faixa-escura:has(.est2, .exp2) { padding-top: 48px; padding-bottom: 48px; }
+  section.faixa > .container.est2, section.faixa-escura > .container.est2, section.faixa > .container.exp2 { padding-top: 0; padding-bottom: 0; }
+}

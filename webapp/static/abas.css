@@ -56,3 +56,49 @@
 /* a consulta vazia já saía colada na borda esquerda no site publicado (padding 0 medido em 24/12/2026) */
 .consulta-topo:not(.com-ficha) { padding-left: 32px; padding-right: 32px; }
 @media (max-width: 560px) { .consulta-topo:not(.com-ficha) { padding-left: 18px; padding-right: 18px; } }
+
+/* ---------- celular: as três cascas (?cel=1|2|3, abas.js) ---------- */
+.folha-puxador, .cel-cab { display: none; }
+@media screen and (max-width: 899px) {
+  /* nas três: com a ficha aberta, a busca não cobre o mapa (outro lote: "Consultar" no topo ou "Outro lote" no Início) */
+  .consulta-topo.com-ficha:has(.abas) > .modos, .consulta-topo.com-ficha:has(.abas) > .caixa-busca { display: none; }
+
+  /* 1: mapa em cima, ficha rola, abas embaixo, no alcance do polegar e todas à vista */
+  html.cel1 { --cel-pe: calc(56px + env(safe-area-inset-bottom)); }
+  html.cel1 body { padding-bottom: var(--cel-pe) !important; }
+  html.cel1 .ficha .abas { position: fixed; top: auto; left: 0; right: 0; bottom: 0; z-index: 60; display: flex; overflow: visible; border-top: 2px solid var(--tinta); border-bottom: 0; padding-bottom: env(safe-area-inset-bottom); -webkit-mask-image: none; mask-image: none; }
+  html.cel1 .ficha .abas::before, html.cel1 .ficha .abas::after, html.cel1 .abas-sep, html.cel1 .abas small { display: none; }
+  html.cel1 .ficha .abas button { flex: 1 1 auto; min-width: 0; height: 54px; padding: 6px 1px 4px; border: 0; }
+  html.cel1 .abas b { font-size: 11px; letter-spacing: -.01em; white-space: nowrap; }
+  html.cel1 .abas .aba-ico { width: 20px; height: 20px; margin-bottom: 4px; }
+  html.cel1 .ebx { bottom: var(--cel-pe); padding-bottom: 8px; }
+  html.cel1 .ficha .abas [data-aba="inicio"] { flex: 0 0 38px; }
+
+  /* 2: mapa fixo atrás, ficha numa folha que sobe e desce */
+  html.cel2 body { overflow: hidden; }
+  html.cel2 footer, html.cel2 .doacao-cartao { display: none !important; }
+  html.cel2 .consulta-topo #mapa-lote:not(.cheio) { position: fixed !important; left: 0; right: 0; top: var(--nav-h, 62px); margin: 0 !important; height: calc(var(--folha, 50vh) - var(--nav-h, 62px)) !important; transition: height .35s ease; }
+  html.cel2 .consulta-topo .ficha { position: fixed; left: 0; right: 0; bottom: 0; top: var(--folha, 50vh); margin: 0; height: auto; max-width: none; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; z-index: 45; border-top: 2px solid var(--tinta); transition: top .35s ease; }
+  html.folha-arrasta .consulta-topo #mapa-lote, html.folha-arrasta .consulta-topo .ficha { transition: none !important; }
+  html.cel2 .ficha[data-aba] > .folha-puxador { display: block !important; position: sticky; top: 0; z-index: 32; width: 100%; height: 30px; border: 0; padding: 0; background: var(--papel-vivo); cursor: grab; touch-action: none; }
+  html.cel2 .folha-puxador::after { content: ""; display: block; width: 48px; height: 4px; margin: 0 auto; background: var(--tinta); }
+  html.cel2 .ficha .abas { top: 30px; }
+
+  /* 3: o Início é a lista; cada aba abre em tela cheia */
+  html.cel3 .ficha:not([data-aba="inicio"]) .abas { display: block; overflow: visible; -webkit-mask-image: none; mask-image: none; }
+  html.cel3 .ficha:not([data-aba="inicio"]) .abas > :not(.cel-cab), html.cel3 .ficha:not([data-aba="inicio"]) .abas::before, html.cel3 .ficha:not([data-aba="inicio"]) .abas::after { display: none; }
+  html.cel3 .ficha[data-aba="inicio"] .abas { display: none; }
+  html.cel3 .ficha:not([data-aba="inicio"]) .cel-cab { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; min-height: 52px; }
+  html.cel3 .cel-cab strong { font: 600 18px var(--serif); color: var(--tinta); }
+  html.cel3 .abas .cel-cab button { border: 0; background: transparent; color: var(--tinta); height: 52px; padding: 0 14px; font: 700 14px var(--sans); }
+  html.cel3 .abas .cel-cab .cel-volta { justify-self: start; }
+  html.cel3 .abas .cel-cab .cel-ver { justify-self: end; color: var(--terra); }
+  html.cel3 .consulta-topo:has(.ficha:not([data-aba="inicio"])) .ficha { margin-top: 0; }
+  /* lei, transporte, por perto e mercado: só os dados (o mapa sai da tela sem mudar de tamanho) */
+  html.cel3:not(.cel-mapa) .consulta-topo:has(.ficha:is([data-aba="lei"], [data-aba="transporte"], [data-aba="entorno"], [data-aba="mercado"])) #mapa-lote { position: absolute !important; left: -200vw; width: 100vw; margin: 0 !important; }
+  html.cel3.cel-mapa .consulta-topo #mapa-lote { height: calc(100dvh - var(--nav-h, 62px) - 56px) !important; margin: 0 !important; }
+  html.cel3.cel-mapa .consulta-topo .ficha > :not(.abas) { display: none !important; }
+  html.cel3.cel-mapa .consulta-topo .ficha { position: fixed; left: 0; right: 0; bottom: 0; margin: 0; z-index: 45; }
+  html.cel3.cel-mapa .ebx, html.cel3.cel-mapa footer, html.cel3.cel-mapa .doacao-cartao { display: none !important; }
+}
+@media screen and (max-width: 899px) and (max-height: 700px) { html.cel1.no-estudo #mapa-lote, html.cel1 .no-estudo #mapa-lote { height: 44vh !important; } }   /* tela baixa: sobra lugar para os controles */

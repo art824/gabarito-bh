@@ -1,10 +1,11 @@
 <link rel="stylesheet" href="{{ asset('home/vizu.css') }}">
-<figure class="quadro vz" data-vz="mercado">
-  <div class="vz-tela">
-    <div class="vz-chips" role="group" aria-label="Tipo de imóvel"></div>
-    <div class="vz-palco"><svg role="img" aria-label="Bairros em volta do lote de amostra, coloridos pelo valor por metro quadrado"></svg></div>
-    <p class="vz-leitura" style="margin:0"></p>
+<figure class="arte" data-mq="mercado">
+  <div class="arte-cena">
+    <canvas role="img" aria-label="Maquete dos bairros em volta da Floresta: quanto mais alta e escura a peça, maior o valor do m² nas compras"></canvas>
+    <div class="arte-info"><b class="arte-num"></b><span class="arte-rotulo"></span></div>
+    <div class="mq-etiquetas" aria-hidden="true"></div>
   </div>
-  <figcaption class="mono">Em volta de um lote de amostra. Base de cálculo do ITBI, mediana do bairro: não é o preço do lote. Fonte: PBH (12/2024 a 11/2026; terreno desde 12/2023).</figcaption>
+  <div class="arte-abas" role="group" aria-label="Tipo de imóvel"><button type="button" aria-pressed="true">Apartamento</button><button type="button" aria-pressed="false">Casa</button><button type="button" aria-pressed="false">Terreno</button></div>
+  <figcaption>Valor do meio (mediana) das compras no ITBI. Não é o preço do lote. PBH, 2023 a 2026.</figcaption>
 </figure>
 <script defer src="{{ asset('home/vizu.js') }}"></script>

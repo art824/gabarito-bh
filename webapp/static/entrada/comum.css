@@ -1,0 +1,12 @@
+/* comum às cinco entradas: ressalvas, desenho provisório do lote e a barra de versões (teste) */
+html[data-entrada] .gab-aviso { margin: 8px 0 0; font: 500 11.5px/1.4 var(--sans); color: var(--tinta); border-left: 3px solid var(--terra); padding: 1px 0 1px 8px; text-align: left; }
+/* a barra de versões ocupa uma faixa própria no pé: nada fica embaixo dela */
+html[data-entrada] :is(.e1, .e2, .e6, .e7, .e8, .capa3, .e4, .capa5) { bottom: 30px; }
+html[data-entrada]:is(.e2-on, .e6-on, .e7-on, .e8-on, .capa3-aberta, .e4-aberta, .capa5-aberta) #mapa-lote { bottom: 30px !important; }
+html[data-entrada]:is(.e1-on, .e2-on, .e6-on, .e7-on, .e8-on, .capa3-aberta, .e4-aberta, .capa5-aberta) :is(.doacao-cartao, .doacao-popup, footer) { display: none !important; }
+html[data-entrada]:is(.capa3-aberta, .e4-aberta, .capa5-aberta) .consulta-topo > :not(.mapa-lote):not(.carregando-overlay) { display: none !important; }
+/* antes de o mapa chegar, sem o véu "Desenhando o mapa":
+   a entrada já mostra a identidade do lote */
+html[data-entrada]:is(.e1-on, .e2-on, .e6-on, .e7-on, .e8-on, .capa3-aberta, .e4-aberta, .capa5-aberta) .overlay-mapa { display: none !important; }
+@media print { nav[aria-label^="Escolher a versão"] { display: none !important; } }
+html[data-entrada] .gab-junto { white-space: nowrap; }

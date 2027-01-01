@@ -1,0 +1,32 @@
+/* 4. Da cidade ao lote: a tela fica presa e a rolagem desce quatro escalas; os assuntos moram na escala em que aparecem. */
+.h4x { position: relative; height: calc(var(--h4-h, 700px) + 2100px); }
+.h4x .h4x-tela { position: sticky; top: var(--h4-topo, 0px); height: var(--h4-h, 700px); min-height: 0; display: flex; flex-direction: column; }
+.h4x-palco, .h4x-veu { position: absolute; inset: 0; }
+.h4x-palco { transform: scale(var(--zoom, 1)); transform-origin: 50% 58%; }
+.h4x-veu { pointer-events: none; background: linear-gradient(to bottom, var(--papel) 0, color-mix(in srgb, var(--papel) 86%, transparent) 28%, transparent 52%, transparent 70%, var(--papel) 96%); }
+.h4x-topo { position: relative; z-index: 3; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; padding: clamp(14px, 3.6vh, 40px) 20px 0; }
+.h4x-topo .hbusca { margin-top: 4px; text-align: left; }
+.h4x .hnum { position: relative; z-index: 3; margin: auto 0 10px; padding: 0 0 0 max(20px, 50% - 620px); min-height: 100px; }
+.h4x-escala { position: relative; z-index: 4; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); width: min(1240px, 100% - 40px); margin: 0 auto 14px; background: var(--papel-vivo); border: 1.5px solid var(--tinta); }
+.h4x-nivel { position: relative; display: flex; flex-direction: column; padding: 8px 0; border-left: 1px solid color-mix(in srgb, var(--tinta) 20%, transparent); transition: background-color .45s ease; }
+.h4x-nivel:first-child { border-left: 0; }
+.h4x-nivel::before { content: ""; position: absolute; left: 0; top: -1.5px; height: 4px; width: calc(var(--cheio, 0) * 100%); background: var(--terra); }
+.h4x-nivel button { background: none; border: 0; box-shadow: none; margin: 0; padding: 4px 16px 6px; min-height: 0; text-align: left; font: 600 clamp(20px, 2vw, 28px)/1.1 var(--serif); letter-spacing: -.01em; text-transform: none; color: var(--tinta); cursor: pointer; transition: color .45s ease; }
+.h4x-nivel a { padding: 5px 16px; font: 500 14px/1.35 var(--sans); color: var(--tinta-2); text-decoration: none; transition: background-color .3s ease, color .3s ease; }
+.h4x-nivel.em { background: var(--terra-fundo); }
+.h4x-nivel.em button { color: var(--terra); }
+.h4x-nivel a.em { color: var(--tinta); font-weight: 600; }
+@media (hover: hover) { .h4x-nivel button:hover { background: none; color: var(--terra); } .h4x-nivel a:hover { background: var(--terra-fundo); color: var(--tinta); text-decoration: none; } }
+@media (max-width: 760px) {
+  .h4x-escala { grid-template-columns: 1fr 1fr; width: calc(100% - 24px); margin-bottom: 10px; }
+  .h4x-nivel { padding: 5px 0; }
+  .h4x-nivel:nth-child(3) { border-left: 0; }
+  .h4x-nivel:nth-child(n+3) { border-top: 1px solid color-mix(in srgb, var(--tinta) 20%, transparent); }
+  .h4x-nivel button { font-size: 19px; padding: 2px 12px 4px; }
+  .h4x-nivel a { padding: 4px 12px; font-size: 13px; }
+  .h4x .hnum { min-height: 0; padding-left: 14px; }
+  .h4x .hnum b { font-size: 32px; }
+  .h4x .hnum span { font-size: 12px; max-width: 220px; }
+  .h4x .hnum small { display: none; }
+}
+@media (min-width: 761px) and (max-height: 780px) { .h4x-topo { padding-top: 10px; gap: 6px; } .h4x-nivel a { padding-top: 3px; padding-bottom: 3px; } .h4x .hnum { min-height: 0; } .h4x .hnum b { font-size: 40px; } }

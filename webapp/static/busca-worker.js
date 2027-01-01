@@ -109,16 +109,19 @@ function iniciar(base) {
       ["lon", "lat", "area"].forEach(function (k) { if (!COL[k]) throw new Error("coluna " + k + " ausente"); });
 
       centralidade();
-      pronto(Date.now() - t0);
-    });
+      return municipal(meta);
+    }).then(function () { pronto(Date.now() - t0); });
   }).catch(function (e) { aviso(e && e.message || e); });
 }
 
 /* CR e OM-4 não têm CAmax na Lei 11.181/19 (Anexo XII, tabela 10), e o índice vem sem número. O teto é (art. 45 e 108):
    CR = CAcent 5,0; OM-4 em área de centralidade = CAcent 1,2; OM-4 fora dela = o básico, 1,0.
    Fica sem número onde há exceção que o índice não resolve (ADEs, fundo de vale, projeto viário, operação urbana)
-   e no OM-4 só em parte dentro de centralidade. CAREGRA: 1 = CR, 2 = OM-4 centralidade, 3 = OM-4 básico. */
-var CAREGRA = null;
+   e no OM-4 só em parte dentro de centralidade. CAREGRA: 1 = CR, 2 = centralidade, 3 = OM-4 básico.
+   Conferido lote a lote com a ficha em 30/12/2026 (engine/viabilidade.py, parametros_ca), mais três casos em que o índice
+   dizia outro número: 2 = OM e OP com 90% ou mais do lote em centralidade local usam o CAcent; 4 = Agee até 720 m² não
+   passa do básico (t.10); 5 = Aeis-1, cujo CA é sobre a área bruta: sem número por lote. */
+var CAREGRA = null, CACENT = { "OM-1": 1.5, "OM-2": 1.6, "OM-3": 2, "OP-1": 2.4, "OP-2": 3.6 };
 function centralidade() {
   CAREGRA = null;
   var C = COL.ca_max, Z = COL.zona, R = COL.restr, A = COL.ades, CE = COL.centr;
@@ -129,8 +132,14 @@ function centralidade() {
   var semCamada = 0x8000 | (1 << 4) | (1 << 9) | (1 << 10);
   C.a = C.a.slice();   // o índice guardado no navegador continua como veio
   CAREGRA = new Uint8Array(N);
+  var cent = new Uint16Array(256), agee = zonas.indexOf("AGEE"), aeis1 = zonas.indexOf("AEIS-1"), AR = COL.area.a, CB = COL.ca_bas;
+  zonas.forEach(function (n, k) { if (CACENT[n]) cent[k] = Math.round(CACENT[n] * C.esc); });
+  if (CB) CB.a = CB.a.slice();
   for (var i = 0; i < N; i++) {
     var z = Z.a[i];
+    if (cent[z] && CE.a[i] >= 90 && C.a[i] !== C.nulo && !(A.a[i] & semAde) && !(R.a[i] & semCamada)) { C.a[i] = cent[z]; CAREGRA[i] = 2; continue; }
+    if (z === agee && AR[i] <= 720 && C.a[i] !== C.nulo) { C.a[i] = CB && CB.a[i] !== CB.nulo ? CB.a[i] : C.nulo; CAREGRA[i] = 4; continue; }
+    if (z === aeis1) { C.a[i] = C.nulo; if (CB) CB.a[i] = CB.nulo; CAREGRA[i] = 5; continue; }
     if ((z !== cr && z !== om4) || C.a[i] !== C.nulo || (A.a[i] & semAde) || (R.a[i] & semCamada)) continue;
     var regra = z === cr ? 1 : CE.a[i] >= 50 ? 2 : CE.a[i] === 0 ? 3 : 0;
     if (!regra) continue;
@@ -139,26 +148,25 @@ function centralidade() {
   }
 }
 
-function pronto(ms) {
-  var lon = COL.lon.a, lat = COL.lat.a;
-  // posição em Mercator (0..1), relativa à origem: em float32 sobra precisão até o zoom 20
-  var ox = (-43.94 + 180) / 360, oy = merY(-19.92);
-  var pos = new Float32Array(N * 2), cls = new Uint8Array(N);
-  var vz = COL.vazio && COL.vazio.a, ct = COL.construida && COL.construida.a;
-  for (var i = 0; i < N; i++) {
-    pos[2 * i] = (lon[i] + 180) / 360 - ox;
-    pos[2 * i + 1] = merY(lat[i]) - oy;
-    // 0 = vazio (provável ou confirmado), 1 = construído, 2 = sem cadastro (vazio = 255: não verificado)
-    var nv = vz ? vz[i] : 255;
-    cls[i] = nv === 2 || nv === 3 ? 0 : (nv === 255 || (ct && isNaN(ct[i])) ? 2 : 1);
-  }
-  var meta = Object.assign({}, META);
-  self.postMessage({ t: "pronto", meta: meta, n: N, ms: ms, pos: pos, cls: cls, origem: [ox, oy] }, [pos.buffer, cls.buffer]);
+/* proteção do Município (conjuntos urbanos e paisagísticos): o índice não traz, a ficha mostra. Um bit por lote num arquivo
+   à parte (scripts/gerar_busca_municipal.py), que entra na posição 14 das restrições. Arquivo ausente ou de outra data:
+   segue sem ele e meta.municipal fica falso, para a página dizer que não verificou. */
+var BIT_MUN = 14;
+function municipal(meta) {
+  return fetch("/static/onde-municipal.bin?v=" + encodeURIComponent(meta.gerado || "")).then(function (r) { return r.ok ? r.arrayBuffer() : null; }).then(function (buf) {
+    var R = COL.restr; if (!buf || !R) return;
+    var b = new Uint8Array(buf), data = String.fromCharCode.apply(null, b.subarray(0, 10));
+    if (data !== meta.gerado || b.length !== 10 + Math.ceil(N / 8)) return;
+    R.a = R.a.slice();
+    for (var i = 0; i < N; i++) if (b[10 + (i >> 3)] >> (i & 7) & 1) R.a[i] |= 1 << BIT_MUN;
+    if (Array.isArray(meta.bits.restr) && meta.bits.restr.length === BIT_MUN) meta.bits.restr.push("Proteção municipal (conjunto urbano ou paisagístico)");
+    meta.municipal = true;
+  }).catch(function () {});
 }
 
-function merY(lat) {
-  var s = Math.sin(lat * Math.PI / 180);
-  return 0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI);
+function pronto(ms) {
+  if (self.preparar) self.preparar();   // onde-worker.js: contas feitas uma vez só
+  self.postMessage({ t: "pronto", meta: Object.assign({}, META), n: N, ms: ms });
 }
 
 /* ---------- leitura de um valor (null = não verificado) ---------- */
@@ -363,7 +371,7 @@ function linha(i) {
     caMin: val("ca_min", i), caBas: cb, caMax: cm, caRegra: CAREGRA ? CAREGRA[i] : 0, construida: ct, unid: val("unid", i),
     padrao: nomeDe("padroes", val("padrao", i)), tipo: nomeDe("tipos", val("tipo", i)), uso22: nomeDe("usos22", val("uso22", i)),
     ano: val("ano", i), alt15: val("alt15", i), pegada: val("pegada", i), situ: nomeDe("situacoes", val("situ", i)),
-    vazio: val("vazio", i), restr: bitsDe(bits.restr, (val("restr", i) || 0) & 0x3FFF), restrNV: !!((val("restr", i) || 0) & 0x8000), ades: bitsDe(bits.ades, val("ades", i)),
+    vazio: val("vazio", i), restr: bitsDe(bits.restr, (val("restr", i) || 0) & 0x7FFF), restrNV: !!((val("restr", i) || 0) & 0x8000), ades: bitsDe(bits.ades, val("ades", i)),
     centr: val("centr", i), natureza: nomeDe("naturezas", val("natureza", i)), moradia: val("moradia", i),
     proj: val("proj", i), obra: val("obra", i), aprov: mesAno(val("aprov", i)),
     potBas: potB, potMax: potM, folga: potM != null && ct != null ? potM - ct : null,

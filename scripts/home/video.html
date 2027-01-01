@@ -1,0 +1,229 @@
+<!doctype html><meta charset="utf-8"><style>body{margin:0;background:#FBF8EE}</style>
+<script type="importmap">{"imports":{"three":"/three.module.js"}}</script>
+<script type="module">
+// Os três vídeos da home (docs/estetica_home.md, "a maquete"): uma cena só, com a mesma luz, a mesma mesa e a
+// mesma câmera. window.seek(segundos) desenha o quadro e devolve o JPEG; tudo depende só do tempo (laço sem emenda).
+// Textos não entram no quadro: são HTML por cima (webapp/static/home-rotulos.js), presos aos pontos de window.marcas(t).
+import * as THREE from "three";
+const W = 1200, H = 900, q_ = new URLSearchParams(location.search), modo = q_.get("m"), N = +(q_.get("n") || 20);
+const D = await (await fetch("/dados.json")).json();
+const COR = { papel: 0xFBF8EE, papel2: 0xF3ECDD, tinta: 0x14202C, topo: 0xDDD5BF, lado: 0xEFE6CF, linha: 0xCFC5AD, linha2: 0xA59B80, terra: 0xB0402C };
+const r = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true }); r.setSize(W, H); document.body.appendChild(r.domElement);
+r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.autoClear = true;
+const cena = new THREE.Scene(); cena.background = new THREE.Color(COR.papel);
+const cam = new THREE.PerspectiveCamera(22, W / H, 20, 900);
+const V2 = p => new THREE.Vector2(p[0], p[1]);
+const sm = x => { x = Math.max(0, Math.min(1, x)); return x * x * x * (x * (x * 6 - 15) + 10); };
+const vai = (t, a, d) => sm((t - a) / d);
+
+// ---------------------------------------------------------------- papel, folhas e blocos (mundo: 100 unidades = largura da peça)
+const mate = (cor, extra = {}) => new THREE.MeshLambertMaterial({ color: cor, ...extra });
+const M = { topo: mate(COR.topo), lado: mate(COR.lado), folhaLado: mate(COR.linha), terra: mate(COR.terra), terraLado: mate(0xC04E38), papel2: mate(COR.papel2) };
+const L = { folha: new THREE.LineBasicMaterial({ color: COR.linha2, transparent: true, opacity: .75 }), bloco: new THREE.LineBasicMaterial({ color: 0x8C8168, transparent: true, opacity: .55 }), terra: new THREE.LineBasicMaterial({ color: 0x7E2A1B, transparent: true, opacity: .7 }), terraClara: new THREE.LineBasicMaterial({ color: 0xE9A797, transparent: true, opacity: .32 }) };
+function forma(aneis, e = 1) {
+  const s = new THREE.Shape(aneis[0].map(p => new THREE.Vector2(p[0] * e, p[1] * e)));
+  for (const h of aneis.slice(1)) s.holes.push(new THREE.Path(h.map(p => new THREE.Vector2(p[0] * e, p[1] * e))));
+  return s;
+}
+/** Bloco de y=0 a y=alt; mats = [tampo, lado]. */
+function bloco(formas, alt, mats, linha, quina = 30) {
+  const g = new THREE.ExtrudeGeometry(formas, { depth: alt, bevelEnabled: false }); g.rotateX(-Math.PI / 2);
+  const m = new THREE.Mesh(g, mats); m.castShadow = m.receiveShadow = true;
+  if (linha) m.add(new THREE.LineSegments(new THREE.EdgesGeometry(g, quina), linha));
+  cena.add(m); return m;
+}
+/** Só o contorno do tampo (a borda da folha). */
+function borda(aneis, e, y, mat) {
+  const v = []; for (const a of aneis) for (let i = 0; i < a.length; i++) { const p = a[i], q = a[(i + 1) % a.length]; v.push(p[0] * e, y, -p[1] * e, q[0] * e, y, -q[1] * e); }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(v, 3)); return new THREE.LineSegments(g, mat);
+}
+const mesa = new THREE.Mesh(new THREE.PlaneGeometry(1200, 1200), mate(COR.papel)); mesa.rotation.x = -Math.PI / 2; mesa.receiveShadow = true; cena.add(mesa);
+
+// ---------------------------------------------------------------- luz: um sol macio do noroeste + céu (N amostras por quadro, somadas)
+const SOLP = .44, CEUP = .32, AMB = .24;   // somam 1: papel sem sombra sai na cor exata do papel
+cena.add(new THREE.AmbientLight(0xffffff, AMB * Math.PI));
+const luz = (tam, lado) => { const s = new THREE.DirectionalLight(0xffffff, 1); s.castShadow = true; s.shadow.mapSize.set(tam, tam); Object.assign(s.shadow.camera, { left: -lado, right: lado, top: lado, bottom: -lado, near: 10, far: 420 }); s.shadow.bias = -.0003; s.shadow.normalBias = .015; cena.add(s); cena.add(s.target); return s; };
+const sol = luz(4096, 82), sol2 = modo === "estudos" ? luz(4096, 82) : null, ceu = luz(2048, 82);
+const van = (i, b) => { let f = 1, x = 0; while (i > 0) { f /= b; x += f * (i % b); i = Math.floor(i / b); } return x; };
+const CEU = [...Array(N)].map((_, k) => { const s = .34 + .66 * (k + .5) / N, a = 2 * Math.PI * van(k + 1, 2) + k * 2.399963; return [Math.cos(a) * Math.sqrt(1 - s * s), s, Math.sin(a) * Math.sqrt(1 - s * s)]; });
+const ceuMedio = CEU.reduce((x, v) => x + v[1], 0) / N;
+const dirSol = (alt, az) => new THREE.Vector3(Math.sin(az) * Math.cos(alt), Math.sin(alt), -Math.cos(az) * Math.cos(alt));   // az a partir do norte, para leste
+const NO = dirSol(.80, -Math.PI / 4 - .12);
+const t1 = new THREE.Vector3(), t2 = new THREE.Vector3(), dd = new THREE.Vector3();
+function poeSol(s, dir, k, peso) {
+  s.visible = peso > .001; if (!s.visible) return;
+  t1.set(0, 1, 0).cross(dir).normalize(); t2.copy(dir).cross(t1);
+  const rr = .030 * Math.sqrt((k + .5) / N), a = k * 2.399963;
+  dd.copy(dir).addScaledVector(t1, Math.cos(a) * rr).addScaledVector(t2, Math.sin(a) * rr).normalize();
+  s.position.copy(dd).multiplyScalar(200); s.intensity = peso * SOLP * Math.PI / dd.y;
+}
+let sois = () => [[sol, NO, 1]];
+
+// ---------------------------------------------------------------- câmera: a mesma nas três; só balança
+let DUR = 24, alvo = new THREE.Vector3(0, 3, 0), dist = 372, desce = 60, az0 = -.42, giro = .12;
+const EL = .80;
+const camera = t => {
+  const az = az0 + giro * Math.sin(t / DUR * 2 * Math.PI);   // giro de .12 rad em 24 s: no máximo 1,8 graus por segundo
+  cam.position.set(alvo.x + Math.sin(az) * Math.cos(EL) * dist, alvo.y + Math.sin(EL) * dist, alvo.z + Math.cos(az) * Math.cos(EL) * dist); cam.lookAt(alvo);
+};
+
+// ---------------------------------------------------------------- soma das amostras em ponto flutuante
+const rt = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, samples: 4 }), soma = new THREE.WebGLRenderTarget(W, H, { type: THREE.FloatType, depthBuffer: false });
+const cq = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), quad = (frag, u, extra) => { const s = new THREE.Scene(), m = new THREE.ShaderMaterial({ uniforms: u, vertexShader: "varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}", fragmentShader: "varying vec2 v;uniform sampler2D t;uniform float n;" + frag, depthTest: false, depthWrite: false, ...extra }); const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m); q.frustumCulled = false; s.add(q); return s; };
+const qSoma = quad("void main(){gl_FragColor=vec4(min(texture2D(t,v).rgb,vec3(1.))*n,1.);}", { t: { value: rt.texture }, n: { value: 1 / N } }, { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendEquation: THREE.AddEquation });
+const qFim = quad("void main(){vec3 c=texture2D(t,v).rgb;c=mix(c*12.92,1.055*pow(max(c,vec3(1e-5)),vec3(1./2.4))-.055,step(.0031308,c));gl_FragColor=vec4(c,1.);}", { t: { value: soma.texture }, n: { value: 1 } });
+let anima = () => {}, pontos = {};
+function desenha(t) {
+  camera(t); anima(t);
+  r.setRenderTarget(soma); r.setClearColor(0, 0); r.clear();
+  for (let k = 0; k < N; k++) {
+    for (const [s, d, p] of sois(t)) poeSol(s, d, k, p);
+    ceu.position.set(...CEU[k]).multiplyScalar(200); ceu.intensity = CEUP * Math.PI / ceuMedio;
+    cam.setViewOffset(W, H, van(k + 1, 2) - .5, van(k + 1, 3) - .5 - desce, W, H);
+    r.setRenderTarget(rt); r.render(cena, cam);
+    r.autoClear = false; r.setRenderTarget(soma); r.render(qSoma, cq); r.autoClear = true;
+  }
+  r.setRenderTarget(null); r.render(qFim, cq);
+}
+window.seek = t => { desenha(t % DUR); return r.domElement.toDataURL("image/jpeg", .97); };
+/** Pontos presos à cena, em % da largura e da altura. */
+window.marcas = t => {
+  camera(t); anima(t); cam.setViewOffset(W, H, 0, -desce, W, H); cam.updateMatrixWorld(); const o = {}, v = new THREE.Vector3();
+  for (const k in pontos) { v.set(...pontos[k](t)).project(cam); o[k] = [+((v.x + 1) * 50).toFixed(2), +((1 - v.y) * 50).toFixed(2)]; }
+  return o;
+};
+
+// ================================================================ RECORTE: folhas do relevo, prédios e o lote
+function recorte(EX) {
+  const e = 50 / D.meia, base = 3.2, y = z => base + (z - D.base) * EX * e;   // base: a chapa de baixo
+  // ruas e quarteirões pintados no papel
+  const c = document.createElement("canvas"); c.width = c.height = 4096; const g = c.getContext("2d"), px = v => (v / (2 * D.meia) + .5) * 4096;
+  g.fillStyle = "#FBF8EE"; g.fillRect(0, 0, 4096, 4096); g.lineJoin = "round";
+  for (const passe of [0, 1]) for (const a of D.lotes) {
+    g.beginPath(); a.forEach((p, i) => g[i ? "lineTo" : "moveTo"](px(p[0]), 4096 - px(p[1]))); g.closePath();
+    if (!passe) { g.fillStyle = g.strokeStyle = "#EFE6D2"; g.lineWidth = 6; g.fill(); g.stroke(); } else { g.strokeStyle = "rgba(165,155,128,.38)"; g.lineWidth = 3; g.stroke(); }
+  }
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 16; tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
+  const s = 1 / 100; tex.repeat.set(s, s); tex.offset.set(.5, .5);
+  const tampo = mate(0xffffff, { map: tex }), m = D.meia, q = [[-m, -m], [m, -m], [m, m], [-m, m]];
+  const chapa = bloco([forma([q], e)], base, [tampo, M.folhaLado]); chapa.add(borda([q], e, base, L.folha));
+  D.folhas.forEach((f, i) => {
+    if (!f.length) return; const x = bloco(f.map(p => forma(p, e)), D.passo * EX * e, [tampo, M.folhaLado]); x.position.y = base + i * D.passo * EX * e;
+    for (const p of f) x.add(borda(p, e, D.passo * EX * e + .02, L.folha));
+  });
+  const degrau = z => base + Math.floor((z - D.base) / D.passo + 1e-6) * D.passo * EX * e;
+  // o lote: chapa terracota no degrau dele
+  const cl = D.lote.reduce((a, p) => [a[0] + p[0] / D.lote.length, a[1] + p[1] / D.lote.length], [0, 0]), yl = degrau(D.zl);
+  return { e, y, degrau, cl, yl };
+}
+function predios(R, { semLote }) {
+  const casas = [];
+  for (const [h, z, noLote, p] of D.b) {
+    if (noLote && semLote) continue;
+    const y0 = R.degrau(z), afunda = 1.2, b = bloco([forma([p], R.e)], h * R.e + afunda, noLote ? [M.terra, M.terraLado] : [M.topo, M.lado], noLote ? L.terra : L.bloco);
+    const c = p.reduce((a, q) => [a[0] + q[0] / p.length, a[1] + q[1] / p.length], [0, 0]);
+    casas.push({ b, y0: y0 - afunda, d: Math.hypot(c[0] - R.cl[0], c[1] - R.cl[1]) / D.meia, alto: h * R.e + afunda, c, h, noLote }); b.position.y = y0 - afunda;
+  }
+  return casas;
+}
+
+if (modo.startsWith("volume")) {
+  const EX = +(q_.get("ex") || 2), R = recorte(EX); DUR = 24;
+  alvo.set(0, 4, 0);
+  const placa = bloco([forma([D.lote], R.e)], 3, [M.terra, M.terraLado], L.terra); placa.position.y = R.yl - 3 + .55;
+  const casas = predios(R, {});
+  // terreno nu; os prédios sobem do lote para fora, ficam e descem
+  anima = t => { for (const c of casas) { const k = vai(t, 4 + c.d * 2.6, 2.4) * (1 - vai(t, 19.2 + (1.4 - Math.min(1.4, c.d)) * 1.2, 2.4)); c.b.visible = k > .002; c.b.position.y = c.y0 - (1 - k) * (c.alto + .3); } };
+  pontos = { lote: () => [R.cl[0] * R.e, R.yl + 4, -R.cl[1] * R.e] };
+}
+
+if (modo === "estudos") {
+  const EX = 1, R = recorte(EX); DUR = 26; alvo.set(0, 4, 0); dist = 396; desce = 70;
+  const casas = predios(R, { semLote: true });
+  casas.forEach(c => { c.b.position.y = c.y0; });
+  // volume de exemplo no lote: recuado das divisas, com os andares marcados
+  const cl = R.cl, AND = 8, pd = 3 * R.e;
+  const off = D.volume;
+  const placa = bloco([forma([D.lote], R.e)], 3, [mate(0xD9A08F), M.terraLado], L.terra); placa.position.y = R.yl - 3 + .3;
+  const vol = bloco([forma([off], R.e)], AND * pd, [M.terra, M.terraLado], L.terra); vol.position.y = R.yl + .3;
+  const risco = L.terraClara;
+  for (let k = 1; k < AND; k++) vol.add(borda([off.map(p => [p[0], p[1]])], R.e, k * pd, risco));
+  // arco do sol de 21 de junho (posições calculadas), um arame de tinta com uma conta
+  const RA = 41, c0 = new THREE.Vector3(cl[0] * R.e, R.yl, -cl[1] * R.e), horas = [9, 15], noArco = h => { const i = Math.max(0, Math.min(D.sol.length - 1.001, (h - 7) * 10)), a = D.sol[Math.floor(i)], b = D.sol[Math.floor(i) + 1], f = i % 1; return dirSol(a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f); };
+  const tinta = o => new THREE.MeshBasicMaterial({ color: COR.tinta, transparent: true, opacity: o });
+  const mArco = tinta(1), mConta = tinta(1), mPapel = new THREE.MeshBasicMaterial({ color: COR.papel, transparent: true });
+  const arco = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([...Array(41)].map((_, i) => noArco(horas[0] + (horas[1] - horas[0]) * i / 40).multiplyScalar(RA).add(c0))), 160, .16, 8), mArco); cena.add(arco);
+  const marcasH = []; for (let h = horas[0]; h <= horas[1]; h++) { const m = new THREE.Mesh(new THREE.SphereGeometry(.42, 16, 12), mArco); m.position.copy(noArco(h)).multiplyScalar(RA).add(c0); cena.add(m); marcasH.push(m); }
+  const conta = new THREE.Mesh(new THREE.SphereGeometry(1.7, 40, 24), mConta), miolo = new THREE.Mesh(new THREE.SphereGeometry(1.35, 40, 24), mPapel); cena.add(conta, miolo);
+  // vento de leste: linhas finas que contornam os volumes mais altos e passam por cima dos outros (desenho, não simulação)
+  const obst = casas.map(c => { let a = 0; return { c: c.c, a: 0, top: R.y(0) * 0 + c.y0 + c.alto, p: null, casa: c }; });
+  const area = p => { let a = 0; p.forEach((u, i) => { const v = p[(i + 1) % p.length]; a += u[0] * v[1] - v[0] * u[1]; }); return Math.abs(a / 2); };
+  let ib = 0; for (const b of D.b) { if (b[2]) continue; const o = obst[ib++]; o.a = Math.sqrt(area(b[3]) / Math.PI) * R.e; o.p = b[3].map(q => [q[0] * R.e, q[1] * R.e]); }
+  obst.push({ c: cl, a: 7, top: R.yl + AND * pd, p: off.map(q => [q[0] * R.e, q[1] * R.e]), forte: true });
+  const chaoY = (x, y) => { let z = 3.2; D.folhas.forEach((f, i) => { if (f.some(p => dentro([x / R.e, y / R.e], p[0]))) z = 3.2 + (i + 1) * D.passo * R.e; }); return z; };
+  function dentro(p, a) { let d = false; for (let i = 0, j = a.length - 1; i < a.length; j = i++) if ((a[i][1] > p[1]) !== (a[j][1] > p[1]) && p[0] < (a[j][0] - a[i][0]) * (p[1] - a[i][1]) / (a[j][1] - a[i][1]) + a[i][0]) d = !d; return d; }
+  const linhas = [], rnd = (s => () => (s = (s * 16807) % 2147483647) / 2147483647)(77);
+  for (let k = 0; k < 34; k++) {
+    // um terço delas chega na altura do volume, para se ver o desvio
+    const perto = k % 3 === 0, y0 = perto ? cl[1] * R.e - 9 + 18 * ((k * .2061) % 1) : -45 + 90 * ((k * .618034) % 1), alt = perto ? 5 + k % 5 : [5, 9, 13][k % 3] + rnd() * 2; let x = 49, y = y0, z = chaoY(48, y0) + alt; const pts = [];
+    while (x > -50) {
+      let vx = -1, vy = 0, teto = chaoY(Math.max(-49, x - 2), y) + alt * .8;
+      for (const o of obst) {
+        const ox = o.c[0] * (o.forte ? R.e : R.e), oy = o.c[1] * R.e, dx = x - ox, dy = y - oy, d2 = dx * dx + dy * dy; if (d2 > 900) continue;
+        const acima = o.top - z;
+        if (acima > (o.forte ? 0 : 3)) { const f = Math.min(.95, o.a * o.a * 1.15 / Math.max(d2, o.a * o.a)), un = -dx / Math.sqrt(d2); vx += f * (-1 - 2 * un * dx / Math.sqrt(d2)); vy += f * (-2 * un * dy / Math.sqrt(d2)); }
+        else if (dentro([x - 3.5, y], o.p) || dentro([x, y], o.p) || dentro([x - 1.5, y], o.p)) teto = Math.max(teto, o.top + 1.1);
+      }
+      const l = Math.max(.35, Math.hypot(vx, vy)); vx = Math.min(-.25, vx / l); vy /= l; x += vx * .6; y += vy * .6;
+      z += (teto - z) * (teto > z ? .24 : .035); pts.push(new THREE.Vector3(x, z, -y));
+      if (Math.abs(y) > 50) break;
+    }
+    // alisa
+    for (let v = 0; v < 6; v++) for (let i = 1; i < pts.length - 1; i++) pts[i].multiplyScalar(.5).addScaledVector(pts[i - 1], .25).addScaledVector(pts[i + 1], .25);
+    if (pts.length < 60) continue;
+    const mt = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { f: { value: 0 }, a: { value: 0 }, c: { value: new THREE.Color(COR.tinta) } }, vertexShader: "varying float u;void main(){u=uv.x;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+      fragmentShader: "varying float u;uniform float f,a;uniform vec3 c;void main(){float d=f-u;float s=d<0.?0.:smoothstep(0.,.02,d)*pow(max(0.,1.-d/.6),.8);float b=smoothstep(0.,.05,u)*smoothstep(1.,.95,u);gl_FragColor=vec4(c,a*b*(.08+.92*s));}" });
+    const tb = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), Math.round(pts.length * 1.5), .22, 6), mt); cena.add(tb); linhas.push({ mt, tb, fase: rnd() });
+  }
+  // 0 a 13 s: o sol das 9h às 15h; 13 a 14,5 dissolve; 14 a 24: vento; volta
+  const T = { h: t => 9 + 6 * Math.max(0, Math.min(1, (t - .6) / 12)), vento: t => vai(t, 13.2, 1.5) * (1 - vai(t, 23.8, 1.5)) };
+  window.hora = t => T.h(t < 24.4 ? t : 0);
+  const horaDe = t => T.h(t < 18 ? t : 0);
+  sois = t => { const w = T.vento(t); return [[sol, noArco(horaDe(t)), 1 - w], [sol2, NO, w]]; };
+  anima = t => {
+    const w = T.vento(t), a = 1 - w; mArco.opacity = a * .85; mConta.opacity = mPapel.opacity = a; arco.visible = conta.visible = miolo.visible = a > .01; marcasH.forEach(m => m.visible = a > .01);
+    conta.position.copy(noArco(horaDe(t))).multiplyScalar(RA).add(c0); miolo.position.copy(conta.position).addScaledVector(t1.copy(cam.position).sub(conta.position).normalize(), 1.2);
+    for (const l of linhas) { l.tb.visible = w > .01; l.mt.uniforms.a.value = w; const f = ((t - 13) / 5.5 + l.fase) % 1; l.mt.uniforms.f.value = (f < 0 ? f + 1 : f) * 1.55; }
+  };
+  pontos = { sol: () => conta.position.toArray(), lote: () => [cl[0] * R.e, R.yl + AND * pd + 1, -cl[1] * R.e], leste: () => [49, 14, 0] };
+}
+
+if (modo === "explorar") {
+  DUR = 24; az0 = -.22;
+  const todos = D.regionais.flatMap(x => x.a.flat()), lim = i => [Math.min(...todos.map(q => q[i])), Math.max(...todos.map(q => q[i]))];
+  const [x0, x1] = lim(0), [y0, y1] = lim(1), e = 96 / (y1 - y0), mx = (x0 + x1) / 2, my = (y0 + y1) / 2, conv = a => a.map(p => [(p[0] - mx) * e, (p[1] - my) * e]);
+  const base = 1.4, folha = .5; alvo.set(0, 0, 2); dist = 290; desce = 70;
+  const centro = a => { let A = 0, x = 0, y = 0; a.forEach((u, i) => { const v = a[(i + 1) % a.length], c = u[0] * v[1] - v[0] * u[1]; A += c; x += (u[0] + v[0]) * c; y += (u[1] + v[1]) * c; }); return [x / (3 * A), y / (3 * A)]; };
+  const maior = l => l.reduce((a, b) => a.length > b.length ? a : b);
+  // a chapa da cidade, com os bairros riscados
+  for (const x of D.regionais) for (const a of x.a) bloco([forma([conv(a)])], base, [M.papel2, M.folhaLado]);
+  // regionais: uma folha de papel por 1% dos lotes
+  const regs = D.regionais.map(x => {
+    const f = x.nome === "Centro-Sul", h = x.pct * folha, an = x.a.map(conv), b = bloco(an.map(a => forma([a])), h, f ? [M.terra, M.terraLado] : [M.topo, M.lado]);
+    for (const a of an) { for (let k = 1; k * folha < h; k++) b.add(borda([a], 1, h - k * folha, f ? L.terraClara : L.folha)); b.add(borda([a], 1, h + .02, f ? L.terra : L.bloco)); }
+    return { b, h, c: centro(maior(an)), nome: x.nome };
+  });
+  const bairros = D.bairros.filter(x => x.a.length).map(x => {
+    const f = x.pct > 50, h = Math.max(.15, x.pct * .12), an = x.a.map(conv), b = bloco(an.map(a => forma([a])), h, f ? [M.terra, M.terraLado] : [M.topo, M.lado]);
+    for (const a of an) b.add(borda([a], 1, h + .02, f ? L.terra : L.folha));
+    return { b, h, c: centro(maior(an)), nome: x.nome };
+  });
+  const cs = regs.find(x => x.nome === "Centro-Sul").c;
+  anima = t => {
+    for (const x of regs) { const d = Math.hypot(x.c[0] - cs[0], x.c[1] - cs[1]) / 70, k = 1 - vai(t, 8.6 + (1 - d) * .5, 1.8) + vai(t, 21.2 + d * .5, 2.1); x.b.visible = k > .002; x.y = base + x.h * Math.min(1, k); x.b.position.y = x.y - x.h - .02; }
+    for (const x of bairros) { const d = Math.min(1, Math.hypot(x.c[0] - cs[0], x.c[1] - cs[1]) / 80), k = vai(t, 10.2 + d * 1.1, 1.9) * (1 - vai(t, 19 + (1 - d) * .8, 1.8)); x.b.visible = k > .002; x.y = base + x.h * k; x.b.position.y = x.y - x.h - .01; }
+  };
+  for (const x of regs) pontos[x.nome] = () => [x.c[0], x.y, -x.c[1]];
+}
+window.dur = DUR; window.seek(0); window.pronto = true;
+</script>

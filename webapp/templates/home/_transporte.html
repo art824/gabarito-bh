@@ -1,10 +1,16 @@
-<link rel="stylesheet" href="{{ asset('home/vizu.css') }}">
-<figure class="quadro vz" data-vz="transporte">
-  <div class="vz-tela">
-    <div class="vz-chips" role="group" aria-label="Destino"></div>
-    <div class="vz-palco"><svg role="img" aria-label="Caminhos de ônibus do lote de amostra até quatro destinos"></svg></div>
-    <p class="vz-leitura" style="margin:0"></p>
+<link rel="stylesheet" href="{{ asset('home/perto3d.css') }}">
+<figure class="arte maq" data-t3d="{{ asset('home/cidade3d.bin') }}">
+  <div class="arte-cena">
+    <canvas role="img" aria-label="Belo Horizonte em maquete, com o trajeto do ônibus da Rua Célio de Castro, 777 até cada destino"></canvas>
+    <div class="arte-info"><b class="arte-num">&nbsp;</b><span class="arte-rotulo"></span></div>
   </div>
-  <figcaption class="mono">Um lote de amostra: R. Célio de Castro, 777. 35 linhas a até 380 m; horário programado, sem trânsito; distâncias comprimidas no desenho. Fonte: PBH/BHTRANS (GTFS, 12/2026).</figcaption>
+  <div class="arte-abas" role="group" aria-label="Destino">
+    <button type="button" aria-pressed="true">Centro <b>&nbsp;</b></button>
+    <button type="button" aria-pressed="false">Savassi <b>&nbsp;</b></button>
+    <button type="button" aria-pressed="false">São Gabriel <b>&nbsp;</b></button>
+    <button type="button" aria-pressed="false">Pampulha <b>&nbsp;</b></button>
+  </div>
+  <figcaption>Programado, pico da manhã de dia útil, sem trânsito · PBH, 12/2026. De longe, relevo e prédios estão ampliados.</figcaption>
 </figure>
-<script defer src="{{ asset('home/vizu.js') }}"></script>
+<script defer src="{{ asset('home/maquete.js') }}"></script>
+<script defer src="{{ asset('home/transporte3d.js') }}"></script>

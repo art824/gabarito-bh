@@ -1,0 +1,48 @@
+{# /consulta sem lote: uma tela só, sem rolagem. O assunto em cena é o do botão que trouxe a pessoa (?ver=...). #}
+{% set titulos = {'a-ficha': ('Veja a ficha do lote', 'lei'), 'potencial': ('Veja quanto dá para construir', 'lei'),
+   'estudos': ('Veja o sol e o vento', 'estudar'), 'baixar-cad': ('Baixe o lote em 3D', 'levar'),
+   'por-perto': ('Veja o que há por perto', 'entorno'), 'transporte': ('Veja o transporte', 'transporte'),
+   'mercado': ('Veja o mercado do bairro', 'mercado')} %}
+{% set pedido = request.values.get('ver', '') %}
+{% set ver = pedido if pedido in titulos else '' %}
+<link rel="stylesheet" href="{{ asset('home/arte.css') }}"><link rel="stylesheet" href="{{ asset('hero/comum.css') }}"><link rel="stylesheet" href="{{ asset('hero/consulta.css') }}">
+<div class="hx csx" data-ver="{{ ver or 'a-ficha' }}" data-aba-destino="{{ titulos[ver][1] if ver else '' }}">
+  <div class="csx-palco"></div>
+  <div class="csx-veu"></div>
+  <div class="csx-topo">
+    <h1 class="htit">{{ titulos[ver or 'a-ficha'][0] }} <span class="csx-mais">e muito mais<span class="ponto">.</span></span></h1>
+    <div class="csx-busca">
+      <div class="hero-modos csx-modos" id="hero-modos">
+        <button type="button" class="hm {{ 'ativo' if modo != 'indice' }}" data-modo="endereco">Endereço</button>
+        <button type="button" class="hm {{ 'ativo' if modo == 'indice' }}" data-modo="indice">Índice cadastral</button>
+      </div>
+      <form class="busca-hero" method="post" action="/consulta">
+        <input type="hidden" name="modo" id="hero-modo" value="{{ modo or 'endereco' }}">
+        {% if ver %}<input type="hidden" name="ver" value="{{ ver }}">{% endif %}
+        <svg class="csx-lupa" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+        <input type="text" name="endereco" id="busca-input" placeholder="Digite um endereço em BH" aria-label="Endereço do lote" value="{{ endereco or '' }}"
+               autocomplete="street-address" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="search" {{ 'hidden' if modo == 'indice' }}>
+        <input type="text" name="indice_cadastral" id="busca-indice" placeholder="Ex.: 863004A004 0034" aria-label="Índice cadastral" value="{{ indice_cadastral or '' }}"
+               autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="search" {{ 'hidden' if modo != 'indice' }}>
+        <button class="botao" type="submit">Consultar</button>
+      </form>
+    </div>
+    {% if erro %}
+    <div class="erro" data-tipo="{{ tipo_erro or 'outro' }}">{{ erro }}
+      {% if sugestao %}<br><b>{{ sugestao.nome }}</b><br><a class="botao botao-mini" href="{{ sugestao.url }}">Sim, abrir a ficha deste endereço</a>{% endif %}
+    </div>
+    {% endif %}
+  </div>
+  <div class="csx-pe">
+    <div class="csx-exemplo"><div class="hnum"></div><p>Exemplo: R. Célio de Castro, 777</p></div>
+    <p class="csx-aviso">Estudo preliminar: não substitui responsável técnico nem a consulta oficial à Prefeitura. Plano Diretor em revisão. <a href="/privacidade">Privacidade</a></p>
+  </div>
+</div>
+<div class="carregando-overlay" id="carregando-overlay" hidden aria-hidden="true" role="status">
+  <div class="carregando-caixa">
+    <span class="carregando-spinner"></span>
+    <p>Consultando o lote nas bases oficiais…</p>
+  </div>
+</div>
+<script src="{{ asset('chegada.js') }}" defer></script>
+<script defer src="{{ asset('home/maquete.js') }}"></script><script defer src="{{ asset('hero/cena.js') }}"></script><script defer src="{{ asset('hero/consulta.js') }}"></script>

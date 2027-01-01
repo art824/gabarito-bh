@@ -1,0 +1,77 @@
+/* 1. A maquete na janela: o quarteirão ocupa a tela, o título mora na névoa de cima e os assuntos num trilho no pé. */
+.h1x { min-height: max(600px, calc(100svh - var(--nav-h, 74px))); display: flex; flex-direction: column; justify-content: space-between; }
+.h1x-palco, .h1x-veu { position: absolute; inset: 0; }
+.h1x-veu { pointer-events: none; background: linear-gradient(to bottom, var(--papel) 0, color-mix(in srgb, var(--papel) 88%, transparent) 22%, transparent 48%), linear-gradient(to right, var(--papel), transparent 16%, transparent 84%, var(--papel)); }
+.h1x-topo { position: relative; z-index: 3; display: flex; flex-direction: column; align-items: center; text-align: center; padding: clamp(18px, 4.5vh, 48px) 20px 0; gap: 10px; }
+.h1x-topo .hbusca { margin-top: 8px; text-align: left; }
+.h1x .hnum { position: absolute; z-index: 3; left: max(20px, 3vw); bottom: calc(100% + 14px); }
+.h1x-passo, .h1x-ver { display: none; }
+.h1x-trilho { position: relative; z-index: 3; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); background: color-mix(in srgb, var(--papel-vivo) 93%, transparent); border-top: 2px solid var(--tinta); }
+.h1x-trilho a { position: relative; display: flex; flex-direction: column; gap: 4px; padding: 16px 12px 18px; border-right: 1px solid var(--linha); color: var(--tinta); text-decoration: none; transition: background-color .35s ease; }
+.h1x-trilho a:last-child { border-right: 0; }
+.h1x-trilho a::before { content: ""; position: absolute; left: 0; right: 0; top: -2px; height: 4px; background: var(--terra); transform: scaleX(0); transform-origin: left; transition: transform .45s ease; }
+.h1x-trilho a.em::before { transform: none; }
+.h1x-trilho a.em { background: var(--terra-fundo); }
+.h1x-trilho b { font: 600 clamp(15px, 1.3vw, 19px)/1.15 var(--serif); }
+.h1x-trilho span { font: 500 12px/1.35 var(--sans); color: var(--tinta-2); }
+@media (hover: hover) { .h1x-trilho a:hover { background: var(--terra-fundo); text-decoration: none; } }
+@media (max-width: 1100px) { .h1x-trilho { grid-template-columns: repeat(4, minmax(0, 1fr)); } .h1x-trilho a { padding: 11px 10px; border-bottom: 1px solid var(--linha); } }
+/* Campus Mobile dentro do mapa, no canto de baixo à direita (pedido do dono, 31/12: 30% maior) */
+.h1x-pe { position: relative; z-index: 3; }
+.h1x-campus { position: absolute; right: max(14px, 1.4vw); bottom: calc(100% + 14px); box-sizing: border-box; width: 318px; display: flex; flex-direction: column; gap: 9px; padding: 13px 16px; background: #FBF8EE; border: 1.5px solid var(--tinta); color: #14202C; text-decoration: none; transition: background-color .35s ease; }
+.h1x-logos { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.h1x-logos img { display: block; width: auto; height: auto; max-width: 120px; max-height: 31px; }
+.h1x-campus-txt { font: 500 15px/1.35 var(--sans); }
+.h1x-campus-txt b { display: block; }
+@media (hover: hover) { .h1x-campus:hover { background: #F3ECDD; text-decoration: none; color: #14202C; } }
+/* escuro: o cartão escurece junto; nos logos o preto vira claro e o laranja e o vermelho continuam (inverte e devolve o matiz) */
+.h1x-logos img { transition: filter .35s ease; }
+:root[data-tema="escuro"] .h1x-campus { background: var(--papel-vivo); border-color: var(--borda-controle); color: var(--tinta); }
+:root[data-tema="escuro"] .h1x-logos img { filter: invert(.9) hue-rotate(180deg); }
+@media (hover: hover) { :root[data-tema="escuro"] .h1x-campus:hover { background: var(--papel); color: var(--tinta); } }
+
+/* ===== Celular: pensado para o dedo. O bloco de baixo é número, Campus Mobile e assuntos. ===== */
+@media (max-width: 760px) {
+  .h1x { min-height: max(600px, calc(100svh - var(--nav-h, 74px))); }
+  .h1x-topo { padding: 18px 16px 0; gap: 8px; }
+  .h1x-topo .hbusca { margin-top: 4px; }
+  .h1x .hsub { max-width: 30ch; text-wrap: balance; }
+  .h1x .hbusca .busca-hero { flex-direction: row; }
+  .h1x .hbusca .busca-hero input[type="text"] { flex: 1; min-height: 52px; padding: 0 12px; border-right: 0; border-bottom: 2px solid var(--tinta); }
+  .h1x .hbusca .botao { padding: 0 16px; min-height: 52px; }
+  .h1x .hbusca .hero-modos .hm:not(.ativo) { min-height: 36px; }
+  .h1x-veu { background: linear-gradient(to bottom, var(--papel) 0, color-mix(in srgb, var(--papel) 88%, transparent) 30%, transparent 48%); }
+  .h1x .hnum { position: static; display: flex; align-items: center; gap: 12px; padding: 0 16px 8px; min-height: 46px; }
+  .h1x .hnum b { font-size: 36px; }
+  .h1x .hnum span { margin: 0; font-size: 13px; max-width: 24ch; }
+  .h1x .hnum small { display: none; }
+  .h1x-campus { position: static; width: auto; margin: 0 10px 8px; flex-direction: row; align-items: center; gap: 12px; padding: 9px 12px; }
+  .h1x-logos { flex-direction: column; align-items: flex-start; gap: 6px; flex: 0 0 auto; }
+  .h1x-logos img { max-width: 96px; max-height: 25px; }
+  .h1x-campus-txt { font-size: 14px; }
+  .h1x-trilho a { justify-content: center; text-align: center; min-height: 52px; }
+  .h1x-trilho span { display: none; }
+  .h1x-trilho b { font-size: 15px; }
+
+  /* cel=1: faixa de assuntos que desliza; tocar mostra no 3D, o botão leva até a explicação */
+  .cel1 .h1x-trilho { display: flex; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; }
+  .cel1 .h1x-trilho a { flex: 0 0 auto; padding: 10px 18px; white-space: nowrap; scroll-snap-align: center; border-bottom: 0; }
+  .cel1 .h1x-ver, .cel3 .h1x-ver { display: block; width: 100%; min-height: 52px; border: 0; border-radius: 0; background: var(--tinta); color: var(--papel); font: 600 16px var(--sans); cursor: pointer; }
+
+  /* cel=2: os oito assuntos à vista; tocar já leva até lá */
+  .cel2 .h1x-trilho { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cel2 .h1x-trilho a { min-height: 46px; padding: 6px 8px; }
+  .cel2 .h1x-campus { margin-bottom: 6px; }
+
+  /* cel=3: um assunto por vez, grande; setas ou deslizar o mapa */
+  .cel3 .h1x-trilho { display: none; }
+  .cel3 .h1x-palco { touch-action: pan-y; }
+  .cel3 .h1x-passo { display: flex; align-items: stretch; background: var(--papel-vivo); border-top: 2px solid var(--tinta); }
+  .h1x-passo button { flex: 0 0 56px; border: 0; border-radius: 0; background: none; color: var(--tinta); font: 500 30px var(--serif); cursor: pointer; }
+  .h1x-passo p { flex: 1; margin: 0; padding: 10px 0; text-align: center; min-height: 72px; }
+  .h1x-passo b { display: block; font: 600 22px/1.15 var(--serif); color: var(--tinta); }
+  .h1x-passo span { display: block; font: 500 13px/1.35 var(--sans); color: var(--tinta-2); }
+  .h1x-passo i { display: flex; justify-content: center; gap: 5px; margin-top: 7px; }
+  .h1x-passo u { width: 14px; height: 3px; background: var(--linha); transition: background-color .35s ease; }
+  .h1x-passo u.em { background: var(--terra); }
+}

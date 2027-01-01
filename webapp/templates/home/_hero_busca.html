@@ -1,0 +1,15 @@
+{# busca das versões de entrada: mesmos ids e nomes da busca atual (script.js, chegada.js e o envio funcionam igual). O índice é um texto discreto. #}
+<div class="hbusca">
+  <form class="busca-hero" method="post" action="/consulta">
+    <input type="hidden" name="modo" id="hero-modo" value="endereco">
+    <input type="text" name="endereco" id="busca-input" placeholder="Ex.: Rua Fernandes Tourinho, 200" aria-label="Endereço do lote"
+           autocomplete="street-address" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="search">
+    <input type="text" name="indice_cadastral" id="busca-indice" placeholder="Ex.: 863004A004 0034" hidden aria-label="Índice cadastral"
+           autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="search">
+    <button class="botao" type="submit">Consultar</button>
+  </form>
+  <div class="hero-modos hbusca-modo" id="hero-modos">
+    <button type="button" class="hm ativo" data-modo="endereco">Buscar por endereço</button>
+    <button type="button" class="hm" data-modo="indice">Buscar por índice cadastral</button>
+  </div>
+</div>

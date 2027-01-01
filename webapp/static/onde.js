@@ -3,10 +3,12 @@
 (function () {
   "use strict";
   var $ = function (id) { return document.getElementById(id); };
-  var w = new Worker("/static/onde-worker.js");
+  // o motor leva o mesmo ?v= desta página: sem isso o navegador pode usar por um dia o motor antigo com a página nova
+  var eu = document.currentScript && document.currentScript.src || "", w = new Worker("/static/onde-worker.js" + (eu.indexOf("?") > 0 ? eu.slice(eu.indexOf("?")) : ""));
   var META = null, req = 0, reqP = 0, pend = {}, ultima = null, mostrados = 6;
   var CAMPOS = ["z", "c", "a", "pt", "ad", "ce", "rs"];
   var S = { z: "", c: "alto", a: "", pt: "", ad: "", ce: "", rs: "", lugar: null, ord: "pot", ref: null, compara: false };
+  var ORDENS = ["pot", "area", "m2", "menor"];   // as duas últimas só existem no modo arquiteto
   var REG = [], REG_J = null, NOMES = null;
   var REG_NOMES = ["Barreiro", "Centro-Sul", "Leste", "Nordeste", "Noroeste", "Norte", "Oeste", "Pampulha", "Venda Nova", "Hipercentro"];
   var BAIRRO_REG = {};
@@ -20,16 +22,20 @@
 
   /* ---------- URL: #p=&o=&a=&r=&m=&b=&ord=&ref=lat,lon ---------- */
   function lerHash() {
-    if (location.hash.length < 2) return;
-    var h = new URLSearchParams(location.hash.slice(1));
+    var h;
+    if (location.hash.length < 2) {   // link com ?b=Lourdes (sem #): também abre no bairro
+      var qb = new URLSearchParams(location.search).get("b"); if (qb) S._b = qb;
+      return;
+    }
+    h = new URLSearchParams(location.hash.slice(1));
     // links antigos (#p=&o=) caem na pergunta padrão; só vale o que a página conhece
     if (CAMPOS.some(function (k) { return h.has(k); })) CAMPOS.forEach(function (k) { S[k] = h.get(k) || ""; });
     CAMPOS.forEach(function (k) { if (OPC[k].indexOf(S[k]) < 0) S[k] = ""; });
-    if (h.get("ord") === "area") S.ord = "area";
+    S.ord = ORDENS.indexOf(h.get("ord")) > 0 ? h.get("ord") : "pot";
     S._b = h.get("b") || "";
     var lt = (h.get("lt") || "").split(",");
     S.lote = lt.length === 4 ? { i: +lt[0], lat: +lt[1], lon: +lt[2], quadra: lt[3] } : null;
-    try { var aq = JSON.parse(h.get("arq") || "null"); S.arq = aq && typeof aq === "object" ? aq : null; } catch (e) { S.arq = null; }
+    try { var aq = JSON.parse(h.get("arq") || "null"); S.arq = aq && typeof aq === "object" && !Array.isArray(aq) ? aq : null; } catch (e) { S.arq = null; }
     var rf = h.get("ref"); if (rf) { if (!CAMPOS.some(function (k) { return h.has(k); })) S.c = ""; var pz = rf.split(","); S._ref = { lat: +pz[0], lon: +pz[1], z: h.get("zr") || null, ar: +h.get("ar") || null }; }
   }
   var travado = false;   // recuando: atualiza o endereço sem criar passo novo no histórico
@@ -42,10 +48,10 @@
     if (S.arq) h.set("arq", JSON.stringify(S.arq));
     if (S.ref) { h.set("ref", S.ref.lat.toFixed(6) + "," + S.ref.lon.toFixed(6)); if (S.ref.z) h.set("zr", S.ref.z); if (S.ref.ar) h.set("ar", S.ref.ar); }
     if (S.lote) h.set("lt", [S.lote.i, S.lote.lat.toFixed(6), S.lote.lon.toFixed(6), S.lote.quadra].join(","));
-    var nivel = S.lote ? 3 : S.lugar ? 2 : 1, st = history.state;
+    var nivel = S.lote ? 3 : S.lugar ? (S.lugar.tipo === "regional" ? 1.5 : 2) : 1, st = history.state;
     var prof = st && st.prof || 0;   // quantos passos deste passeio há atrás no histórico
-    if (!travado && st && st.nivel && nivel > st.nivel) (window.gabPush || history.pushState.bind(history))({ nivel: nivel, prof: prof + 1 }, "", "#" + h.toString());
-    else (window.gabReplace || history.replaceState.bind(history))({ nivel: nivel, prof: prof }, "", "#" + h.toString());
+    if (!travado && st && st.nivel && nivel > st.nivel) (window.gabPush || history.pushState.bind(history))({ nivel: nivel, prof: prof + 1, lugar: S.lugar && S.lugar.rotulo }, "", "#" + h.toString());
+    else (window.gabReplace || history.replaceState.bind(history))({ nivel: nivel, prof: prof, lugar: S.lugar && S.lugar.rotulo }, "", "#" + h.toString());
   }
 
   /* ---------- lugar ---------- */
@@ -71,6 +77,8 @@
   /* ---------- pergunta ---------- */
   function perguntar() {
     if (!META || !NOMES) return;
+    if (!S.arq && ORDENS.indexOf(S.ord) > 1) S.ord = "pot";
+    document.dispatchEvent(new Event("onde:arq"));   // o formulário do modo arquiteto acompanha
     gravarHash(); marcarBotoes(); resumo();
     document.body.classList.add("onde-pensando");
     reqP = ++req;
@@ -90,7 +98,7 @@
     c: { baixo: "permitem construir até 1× a área do terreno", medio: "permitem construir de 1× a 2× a área do terreno", alto: "permitem construir mais de 2× a área do terreno" },
     a: { "0-360": "têm até 360 m²", "360-1000": "têm de 360 a 1.000 m²", "1000-": "têm mais de 1.000 m²" },
     pt: { sim: "são protegidos pelo patrimônio" }, ad: { sim: "estão em área com regra especial (ADE)" },
-    ce: { sim: "tocam um eixo de comércio e serviço" }, rs: { sim: "têm risco mapeado de inundação ou escorregamento" }
+    ce: { sim: "tocam uma centralidade local" }, rs: { sim: "têm risco mapeado de inundação ou escorregamento" }
   };
   function partes() { return ["pt", "rs", "ad", "a", "c", "z", "ce"].map(function (k) { return S[k] ? DESC[k][S[k]] : ""; }).filter(Boolean); }
   function eJunta(p) { return p.length < 2 ? p.join("") : p.slice(0, -1).join(", ") + " e " + p[p.length - 1]; }
@@ -101,7 +109,10 @@
     var p = partes();
     $("resumo").innerHTML = "Pergunta: <b>" + esc(p.length ? "lotes que " + eJunta(p) + ", " + lugarTxt() : "todos os lotes " + lugarTxt()) + "</b>";
   }
+  function semFiltro() { return !S.arq && !S.ref && CAMPOS.every(function (k) { return !S[k]; }); }
+  function limpar() { CAMPOS.forEach(function (k) { S[k] = ""; }); S.arq = null; S.compara = false; S.ord = "pot"; mostrados = 6; perguntar(); }
   function marcarBotoes() {
+    var lp = $("px-limpar"); if (lp) { var nada = !S.arq && CAMPOS.every(function (k) { return !S[k]; }); lp.classList.toggle("some", nada); lp.disabled = nada; }
     Array.prototype.forEach.call(document.querySelectorAll(".q"), function (fs) {
       var c = fs.dataset.c;
       Array.prototype.forEach.call(fs.querySelectorAll("button"), function (b) {
@@ -118,13 +129,14 @@
     // a pergunta pronta acende sempre que o estado bate com ela (vale também para quem chega por um link da home)
     Array.prototype.forEach.call(document.querySelectorAll("#prontas button"), function (b) {
       var h = new URLSearchParams(b.dataset.q);
-      var on = CAMPOS.every(function (k) { return (h.get(k) || "") === S[k]; }) && (h.get("ord") || "pot") === S.ord && !!b.dataset.compara === !!S.compara && !S.ref;
+      var on = CAMPOS.every(function (k) { return (h.get(k) || "") === S[k]; }) && (h.get("ord") || "pot") === S.ord && !!b.dataset.compara === !!S.compara && !S.ref && !S.arq;
       b.classList.toggle("ativo", on); b.setAttribute("aria-pressed", on);
     });
   }
   document.addEventListener("click", function (e) {
     var b = e.target.closest && e.target.closest(".q button");
     if (b) { S[b.closest(".q").dataset.c] = b.dataset.v; S.compara = false; mostrados = 6; perguntar(); return; }
+    if (e.target.closest && e.target.closest("#px-limpar")) return limpar();
     var pr = e.target.closest && e.target.closest("#prontas button");
     if (pr) { pronta(pr); return; }
     var r = e.target.closest && e.target.closest("#ops-lugar button, [data-reg]");
@@ -136,12 +148,14 @@
   });
   // pergunta pronta: zera as respostas, aplica as dela e desce até a resposta (ou até o campo do bairro)
   function pronta(pr) {
+    if (pr.classList.contains("ativo")) return limpar();   // tocar de novo no filtro aceso tira o filtro
     var h = new URLSearchParams(pr.dataset.q);
     CAMPOS.forEach(function (k) { S[k] = h.get(k) || ""; });
+    S.arq = null;   // sem isto, com o modo arquiteto ligado o clique não mudava nada
     S.ord = h.get("ord") || "pot"; S.compara = !!pr.dataset.compara;
     if (S.compara && S.lugar) { S.lugar = null; $("bairro").value = ""; }
     mostrados = 6; perguntar();
-    if (window.OndeVoo) try { OndeVoo.cidade(); } catch (e) {}
+    if (window.OndeVoo && !S.lugar) try { OndeVoo.cidade(); } catch (e) {}
     if (window.OndePassos) OndePassos.pronta(pr.dataset.foco === "bairro" && !S.lugar);
   }
   var campoB = $("bairro"), tB = 0;
@@ -161,7 +175,7 @@
   campoB.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); campoB.blur(); bairroDigitado(true); } });
 
   $("copiar").addEventListener("click", function () {
-    var b = this; (navigator.clipboard ? navigator.clipboard.writeText(location.href) : Promise.reject()).then(function () { b.textContent = "Link copiado"; setTimeout(function () { b.textContent = "Copiar link desta pergunta"; }, 1800); }).catch(function () {});
+    var b = this; (navigator.clipboard ? navigator.clipboard.writeText(location.href) : Promise.reject()).then(function () { b.textContent = "Link copiado"; setTimeout(function () { b.textContent = "Copiar link desta pergunta"; }, 1800); }).catch(function () { b.textContent = "Copie o endereço no alto do navegador"; setTimeout(function () { b.textContent = "Copiar link desta pergunta"; }, 3500); });
   });
 
   /* ---------- 02 resposta ---------- */
@@ -203,7 +217,7 @@
   function chaveQ(k) { var q = META.contornos.quadrados[k]; return q[0] + "_" + q[1]; }
   function contornos(k) {
     var ch = chaveQ(k);
-    if (!QUADS[ch]) QUADS[ch] = fetch("/busca/c/" + ch + ".bin?v=" + encodeURIComponent(META.gerado)).then(function (r) { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(ler);
+    if (!QUADS[ch]) QUADS[ch] = fetch("/busca/c/" + ch + ".bin?v=" + encodeURIComponent(META.gerado)).then(function (r) { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(ler).catch(function (e) { delete QUADS[ch]; throw e; });   // falhou: a próxima tentativa pede de novo
     return QUADS[ch];
   }
   function ler(buf) {
@@ -233,14 +247,16 @@
   function prancha(m) {
     var todos = lista(m), ls = todos.slice(0, mostrados), el = $("prancha");
     $("mais").hidden = todos.length <= mostrados;
-    $("prancha-nota").textContent = "Exemplos tirados da resposta, não um ranking: a conta acima vale para todos os " + n0(m.total) + " lotes." + (m.glebas ? " " + n0(m.glebas) + " lotes com mais de 1 hectare ou em área de grande equipamento ou de preservação ficam fora dos exemplos (continuam acesos no mapa)." : "");
-    el.innerHTML = ls.map(linhaLote).join("") || '<li class="px-vazio">' + (m.glebas ? "Aqui os lotes da resposta são áreas muito grandes ou de preservação, por isso não entram nos exemplos. Toque num deles no mapa." : "Nenhum lote para mostrar.") + "</li>";
+    $("prancha-nota").textContent = "Exemplos tirados da resposta, não um ranking: a conta acima vale para todos os " + n0(m.total) + " lotes." + (m.soGlebas ? " Aqui entram também áreas muito grandes, de equipamento ou de preservação, porque a resposta só tem delas." : m.glebas ? " " + n0(m.glebas) + " lotes com mais de 1 hectare ou em área de grande equipamento ou de preservação ficam fora dos exemplos (continuam acesos no mapa)." : "");
+    el.innerHTML = ls.map(linhaLote).join("") || '<li class="px-vazio">Nenhum lote para mostrar.</li>';
   }
+  // uma linha por lote: tamanho, quanto se constrói e o total em m². A seta abre no mapa; "Ficha" vai direto para a página do lote
   function linhaLote(l) {
-    var r = (l.restr || []).join(" · "), marca = /tombado/i.test(r) ? "tombado" : /IEPHA|IPHAN/i.test(r) ? "patrimônio" : /escorregamento|inunda/i.test(r) ? "risco" : "";
-    return '<li><button type="button" class="px-lin" data-i="' + l.i + '" data-quadra="' + chaveQ(l.quad) + '" data-lat="' + l.lat.toFixed(6) + '" data-lon="' + l.lon.toFixed(6) + '">' +
-      "<span><b>" + esc(l.bairro || "Bairro não verificado") + "</b><small>" + (l.caMax == null ? "quanto se constrói: Não verificado" : "até " + num(l.caMax) + "× o terreno") + " · " + m2(l.area) + "</small></span>" +
-      (marca ? "<em>" + marca + "</em>" : "") + '<i aria-hidden="true">→</i></button></li>';
+    var r = (l.restr || []).join(" · "), marca = /tombado/i.test(r) ? "tombado" : /IEPHA|IPHAN|municipal/i.test(r) ? "patrimônio" : /escorregamento|inunda/i.test(r) ? "risco" : "";
+    var bairro = l.bairro || "Bairro não verificado";
+    return '<li class="px-item"><button type="button" class="px-lin" data-i="' + l.i + '" data-quadra="' + chaveQ(l.quad) + '" data-lat="' + l.lat.toFixed(6) + '" data-lon="' + l.lon.toFixed(6) + '">' +
+      "<span><b>" + esc(bairro) + (S.arq && l.zona ? " <i>" + esc(l.zona) + "</i>" : "") + "</b><small>" + m2(l.area) + " de terreno, " + (l.caMax == null ? "quanto se constrói: Não verificado" : "até " + num(l.caMax) + "×" + (l.potMax != null ? " = " + m2(l.potMax) : "")) + "</small></span>" +
+      (S.ord === "m2" && l.potMax != null ? '<em class="px-tot">' + m2(l.potMax) + "</em>" : marca ? "<em>" + marca + "</em>" : "") + '</button><a class="px-ficha" href="' + linkFicha(l) + '#lei" data-ga="explorar_ficha_lista" aria-label="Abrir a ficha deste lote em ' + esc(bairro) + '">Ficha</a></li>';
   }
   function caixa(aneis) {
     var b = [Infinity, Infinity, -Infinity, -Infinity];
@@ -261,21 +277,23 @@
   var num = function (x) { return x.toLocaleString("pt-BR", { maximumFractionDigits: 1 }); };
   // o lote em uma frase de leigo: o múltiplo do terreno, nunca "andares" (a altura depende de regras que este índice não tem)
   function fraseLote(l) {
-    if (l.caMax == null) return "Quanto se pode construir aqui: Não verificado.";
+    if (l.caMax == null) return "Quanto se pode construir aqui: Não verificado." + (l.caRegra === 5 ? " Em Aeis-1 o coeficiente vale sobre a área bruta, e não sobre o lote." : "") + avisoLote(l);
     var conta = "<b>" + num(l.caMax) + "×</b> a área do terreno" + (l.potMax != null ? ": cerca de " + m2(l.potMax) + " somando os andares" : "") + ".", av = avisoLote(l);
     // com tombamento ou risco, o número do zoneamento sozinho engana: a frase muda e o aviso vem logo abaixo
     return (av ? "O zoneamento permitiria até " : "Pode construir até ") + conta + notaCa(l) + av;
   }
   // CR e OM-4 não têm CAmax: dizer qual número da lei está na tela (ver busca-worker.js)
   function notaCa(l) {
-    var t = { 1: "Em centralidade regional vale o CA de centralidade (CAcent).", 2: "Lote em área de centralidade: vale o CAcent.", 3: "Em OM-4, fora de centralidade, não há máximo acima do básico." }[l.caRegra];
+    var t = { 1: "Em centralidade regional vale o CA de centralidade (CAcent).", 2: "Lote em área de centralidade: vale o CAcent.", 3: "Em OM-4, fora de centralidade, não há máximo acima do básico.",
+      4: "Em Agee, passar do básico só é admitido em terreno com mais de 720 m²." }[l.caRegra];
     return t ? " " + t : "";
   }
   function avisoLote(l) {
     var r = (l.restr || []).join(" · "), a = [];
     if (/tombado/i.test(r)) a.push("<b>Bem tombado.</b> Obra ou demolição aqui depende do órgão de patrimônio, e pode não ser permitida.");
-    else if (/IEPHA|IPHAN/i.test(r)) a.push("<b>Área de proteção do patrimônio.</b> O projeto precisa passar pelo órgão responsável.");
+    else if (/IEPHA|IPHAN|municipal/i.test(r)) a.push("<b>Área de proteção do patrimônio.</b> O projeto precisa passar pelo órgão responsável.");
     if (/escorregamento|inunda/i.test(r)) a.push("<b>Risco mapeado</b> pela Prefeitura: " + esc((l.restr || []).filter(function (x) { return /escorregamento|inunda/i.test(x); }).join(", ").toLowerCase()) + ".");
+    if (l.caMax != null && (l.ades || []).indexOf("ADE Bacia da Pampulha") >= 0) a.push("<b>ADE Bacia da Pampulha:</b> nos setores 1 e 2 o limite é menor. A ficha diz se o setor deste lote está mapeado.");
     if (l.restrNV) a.push("<b>Patrimônio e risco: não verificado</b> neste lote.");
     return a.length ? '<span class="lote-aviso">' + a.join("<br>") + "</span>" : "";
   }
@@ -299,9 +317,9 @@
   }
   function regras(l) {
     if (l.restrNV) return nv;
-    var r = (l.restr || []).filter(function (x) { return /tombado|IEPHA|IPHAN|escorregamento|inunda/i.test(x); });
+    var r = (l.restr || []).filter(function (x) { return /tombado|IEPHA|IPHAN|municipal|escorregamento|inunda/i.test(x); });
     var t = r.concat(l.ades || []);
-    return t.length ? esc(t.join(" · ")) : "nenhuma mapeada";
+    return t.length ? esc(t.join(" · ")) : META.municipal ? "nenhuma mapeada" : "nenhuma nas camadas desta busca (proteção municipal: só na ficha)";
   }
   $("mais").addEventListener("click", function () { mostrados += 12; if (ultima) prancha(ultima); });
   function linkFicha(l) { return "/consulta?lat=" + l.lat.toFixed(6) + "&lon=" + l.lon.toFixed(6); }
@@ -311,10 +329,10 @@
     var reg = l.bairro && BAIRRO_REG[l.bairro] ? BAIRRO_REG[l.bairro] : "";
     // as três portas são as abas da ficha, com os mesmos desenhos e as mesmas palavras
     var ICO = { "": '<path d="M6 3h9l4 4v14H6zM15 3v4h4M9 12h7M9 16h7"/>', estudar: '<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>', levar: '<path d="M12 3v12m0 0l-4-4m4 4l4-4M5 20h14"/>' };
-    var porta = function (aba, t, s) { return '<a href="' + linkFicha(l) + (aba ? "#" + aba : "") + '" data-ga="explorar_ficha_' + (aba || "lei") + '"><svg class="aba-ico" viewBox="0 0 24 24" aria-hidden="true">' + ICO[aba] + "</svg><b>" + t + "</b><small>" + s + "</small></a>"; };
-    return '<p class="px-olho">Lote em ' + esc(l.bairro || "bairro não verificado") + (reg ? " · " + esc(reg) : "") + "</p>" +
+    var porta = function (aba, t, s) { return '<a href="' + linkFicha(l) + "#" + (aba || "lei") + '" data-ga="explorar_ficha_' + (aba || "lei") + '"><svg class="aba-ico" viewBox="0 0 24 24" aria-hidden="true">' + ICO[aba] + "</svg><b>" + t + "</b><small>" + s + "</small></a>"; };
+    return '<p class="px-olho">Lote em ' + esc(l.bairro || "bairro não verificado") + (reg ? " · " + esc(reg) : "") + (l.fora ? '<b class="px-fora">Fora do filtro ativo</b>' : "") + "</p>" +
       '<p class="lote-frase">' + fraseLote(l) + "</p>" +
-      '<p class="px-k">Abrir a ficha deste lote</p><nav class="px-portas" aria-label="Ficha do lote">' + porta("", "A lei", "o que pode") + porta("estudar", "Estudar", "sol e altura") + porta("levar", "Levar", "CAD, link, PNG") + "</nav>" +
+      '<p class="px-k">Abrir a ficha deste lote</p><nav class="px-portas" aria-label="Ficha do lote">' + porta("", "A lei", "o que pode") + porta("estudar", "Estudos", "sol e vento") + porta("levar", "Baixar", "3D, CAD, link") + "</nav>" +
       "<dl class='lote-dl'><div><dt>Terreno</dt><dd>" + m2(l.area) + "</dd></div><div><dt>Tipo de área</dt><dd>" + esc(zonaTxt(l.zona)) + "</dd></div>" +
       "<div><dt>Hoje</dt><dd>" + hoje(l) + "</dd></div><div><dt>Proteção e regras</dt><dd>" + regras(l) + "</dd></div></dl>" +
       '<div class="px-des"></div>' + tecnico(l) +
@@ -339,14 +357,27 @@
       quadrado: function (k) { return pedir({ t: "quadrado", k: k }); },
       contornos: function (k) { return contornos(k); },
       linha: function (i) { return pedir({ t: "linha", i: i }).then(function (m) { return m.l; }); },
-      htmlLote: htmlLote, desenho: desenho,
+      htmlLote: htmlLote, desenho: desenho, semFiltro: semFiltro,
       compara: function () { return S.compara; },
+      exemplos: function (n) {   // para abrir um lote: primeiro os sem tombamento nem risco, que são o caso comum
+        if (!ultima) return "";
+        var marcado = function (x) { return (x.restr || []).some(function (r) { return /tombado|IEPHA|IPHAN|municipal|escorregamento|inunda/i.test(r); }) ? 1 : 0; };
+        return lista(ultima).slice().sort(function (p, q) { return marcado(p) - marcado(q); }).slice(0, n).map(linhaLote).join("");
+      },
+      retrato: function () { return pedir({ t: "retrato", bairros: S.lugar ? S.lugar.lista : null }).then(function (m) { return m.r; }); },
+      so: function (c, v) { CAMPOS.forEach(function (k) { S[k] = ""; }); S[c] = v; S.arq = null; S.compara = false; S.ord = "pot"; mostrados = 6; perguntar(); },
       ref: function () { return !!S.ref; },
       lote: function (d) { var antes = S.lote && S.lote.i; S.lote = d || null; if ((S.lote && S.lote.i) !== antes) gravarHash(); },
       loteNoLink: function () { return S.lote; },
-      sem: function (f) { travado = true; try { f(); } finally { travado = false; } },
+      sem: function (f) { travado = true; try {
+        var st = history.state, de = S.lugar && S.lugar.rotulo, dl = S.lote && S.lote.i; f();
+        // "voltar" de um bairro aberto a partir da regional: o passo de trás é a regional, não a cidade
+        if (st && st.lugar && S.lugar && st.lugar !== S.lugar.rotulo) { var l = acharLugar(st.lugar, !/^Regional /.test(st.lugar)); if (l) { mostrados = 6; usarLugar(l); } }
+        else if (st && st.nivel === 1.5 && st.prof && de === (S.lugar && S.lugar.rotulo) && dl == null) history.back();   // passo que a tela já tinha fechado: pula
+      } finally { travado = false; } },
       regionalDe: function (bairro) { return BAIRRO_REG[bairro] || null; },
       arquiteto: function (a) { S.arq = a || null; mostrados = 6; perguntar(); },
+      escalas: function (campos) { return pedir({ t: "escalas", campos: campos }).then(function (m) { return m.e; }); },
       arqAtual: function () { return S.arq || null; },
       lugar: function (nome) { mostrados = 6; usarLugar(nome ? acharLugar(nome) : null); },
       lugarAtual: function () { return S.lugar; },
@@ -386,6 +417,9 @@
             REG.push({ nome: nome, n: norm(nome), lista: mm.membros[k] });
             mm.membros[k].forEach(function (b) { BAIRRO_REG[META.dicts.bairros[b]] = nome; });
           });
+          // a camada do Município entrou na conta: o botão diz o que ela conta
+          var pt = document.querySelector('.q[data-c="pt"] button[data-v="sim"] small');
+          if (pt && META.municipal) pt.textContent = "tombado, conjunto protegido pelo Município ou entorno (IEPHA, IPHAN)";
           expor(j);
           $("ops-lugar").innerHTML = '<button type="button" data-r="">Toda BH</button>' + REG.map(function (r) { return '<button type="button" data-r="' + r.nome + '">' + r.nome + "</button>"; }).join("");
           if (S._b) { var l = acharLugar(S._b, true); if (l) { S.lugar = l; if (l.tipo === "bairro") $("bairro").value = l.nome; } }
@@ -411,7 +445,7 @@
     else if (m.t === "erro") $("resumo").textContent = "Não consegui carregar os dados (" + m.msg + "). Recarregue a página.";
   };
   // link novo na mesma página (voltar, ou um link com outro #): relê a pergunta
-  window.addEventListener("hashchange", function () { if (history.state && history.state.nivel) return; S.lugar = null; S.compara = false; lerHash(); if (S._b && NOMES) { var l = acharLugar(S._b, true); if (l) S.lugar = l; } $("bairro").value = S.lugar && S.lugar.tipo === "bairro" ? S.lugar.nome : ""; mostrados = 6; perguntar(); });
+  window.addEventListener("hashchange", function () { if (history.state && history.state.nivel) return; S.lugar = null; S.compara = false; if (!/[#&]ref=/.test(location.hash)) { S.ref = null; origem(null); } lerHash(); if (S._b && NOMES) { var l = acharLugar(S._b, true); if (l) S.lugar = l; } $("bairro").value = S.lugar && S.lugar.tipo === "bairro" ? S.lugar.nome : ""; mostrados = 6; perguntar(); });
   lerHash(); marcarBotoes();
   w.postMessage({ t: "iniciar", base: "/busca/" });
 })();

@@ -1,0 +1,33 @@
+<link rel="stylesheet" href="{{ asset('home/arte.css') }}"><link rel="stylesheet" href="{{ asset('hero/comum.css') }}"><link rel="stylesheet" href="{{ asset('hero/h5.css') }}">
+<div class="hx h5x">
+  <div class="h5x-topo">
+    <h1 class="htit">Era uma fichinha. Agora é o <em>lote inteiro</em>.</h1>
+    {% include "home/_hero_busca.html" %}
+  </div>
+  <div class="h5x-mesa">
+    <div class="h5x-agora">
+      <div class="h5x-palco"></div>
+      <div class="hnum"></div>
+    </div>
+    <div class="h5x-antes" aria-hidden="true">
+      <div class="h5x-velha">
+        <p>Antes</p>
+        <svg viewBox="0 0 200 150"><g fill="none" stroke="currentColor" stroke-width="1" opacity=".35"><path d="M0 128H200M20 20V128M54 20V128M122 20V128M156 20V128M190 20V128M0 20H200"/></g><rect x="74" y="26" width="28" height="102" fill="var(--terra-fundo)" stroke="var(--terra)" stroke-width="2"/></svg>
+        <dl><dt>Zona</dt><dd></dd><dt>Altura</dt><dd></dd><dt>Recuos</dt><dd></dd></dl>
+      </div>
+    </div>
+    <div class="h5x-corte" role="slider" tabindex="0" aria-label="Comparar antes e agora" aria-valuemin="0" aria-valuemax="100"><span aria-hidden="true">‹ ›</span></div>
+    <p class="h5x-selo" aria-hidden="true">Agora</p>
+    <div role="navigation" class="h5x-pinos" aria-label="O que há sobre um lote">
+      <a style="--i:0" href="#a-ficha" data-k="a-ficha" data-ga="hero_assunto" data-ga-onde="hero5">A ficha</a>
+      <a style="--i:1" href="#potencial" data-k="potencial" data-ga="hero_assunto" data-ga-onde="hero5">Coeficiente</a>
+      <a style="--i:2" href="#estudos" data-k="estudos" data-ga="hero_assunto" data-ga-onde="hero5">Sol e vento</a>
+      <a style="--i:3" href="#baixar-cad" data-k="baixar-cad" data-ga="hero_assunto" data-ga-onde="hero5">Baixar em 3D</a>
+      <a style="--i:4" href="#por-perto" data-k="por-perto" data-ga="hero_assunto" data-ga-onde="hero5">Por perto</a>
+      <a style="--i:5" href="#transporte" data-k="transporte" data-ga="hero_assunto" data-ga-onde="hero5">Transporte</a>
+      <a style="--i:6" href="#mercado" data-k="mercado" data-ga="hero_assunto" data-ga-onde="hero5">Mercado</a>
+      <a style="--i:7" href="#encontrar" data-k="encontrar" data-ga="hero_assunto" data-ga-onde="hero5">Explorar a cidade</a>
+    </div>
+  </div>
+</div>
+<script defer src="{{ asset('home/maquete.js') }}"></script><script defer src="{{ asset('hero/cena.js') }}"></script><script defer src="{{ asset('hero/h5.js') }}"></script>

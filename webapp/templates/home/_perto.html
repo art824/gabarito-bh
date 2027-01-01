@@ -1,10 +1,15 @@
-<link rel="stylesheet" href="{{ asset('home/vizu.css') }}">
-<figure class="quadro vz" data-vz="perto">
-  <div class="vz-tela">
-    <div class="vz-chips" role="group" aria-label="Tipo de lugar"></div>
-    <div class="vz-palco"><svg role="img" aria-label="Escolas, saúde, praças e cultura em anéis de 5, 10 e 15 minutos a pé"></svg></div>
-    <p class="vz-leitura" style="margin:0"></p>
+<link rel="stylesheet" href="{{ asset('home/perto3d.css') }}">
+<figure class="arte maq" data-p3d="{{ asset('home/perto3d.bin') }}">
+  <div class="arte-cena">
+    <canvas role="img" aria-label="Maquete da Floresta em volta da Rua Célio de Castro, 777: a escola, a praça e o posto de saúde mais próximos acendem um por vez, com os minutos a pé"></canvas>
+    <div class="arte-info"><b class="arte-num">&nbsp;</b><span class="arte-rotulo"></span></div>
   </div>
-  <figcaption class="mono">Um lote de amostra: R. Célio de Castro, 777. Minutos estimados pela linha reta. Fonte: Prefeitura de BH (BHMap, 11/2026).</figcaption>
+  <div class="arte-abas" role="group" aria-label="Lugar">
+    <button type="button" aria-pressed="true">Escola <b>&nbsp;</b></button>
+    <button type="button" aria-pressed="false">Praça <b>&nbsp;</b></button>
+    <button type="button" aria-pressed="false">Posto de saúde <b>&nbsp;</b></button>
+  </div>
+  <figcaption>Estimado em linha reta · PBH, 11/2026 · Overture, OpenStreetMap</figcaption>
 </figure>
-<script defer src="{{ asset('home/vizu.js') }}"></script>
+<script defer src="{{ asset('home/maquete.js') }}"></script>
+<script defer src="{{ asset('home/perto3d.js') }}"></script>

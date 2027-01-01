@@ -1,0 +1,10 @@
+/* As duas cenas ao vivo da home (maquete.js). A moldura, o número, as etiquetas e as abas são de arte.css. */
+.maq canvas { opacity: 0; transition: opacity .6s cubic-bezier(.2,.7,.2,1); }
+.maq-pronta canvas { opacity: 1; }
+.maq .arte-info { opacity: 0; }
+.maq-pronta .arte-info:not(.arte-troca) { opacity: 1; }
+.maq .maq-etq { position: absolute; z-index: 2; left: 0; top: 0; opacity: 0; pointer-events: none; will-change: transform; }
+.maq .maq-etq::after { content: ""; position: absolute; left: 50%; top: 100%; width: 1.5px; height: 16px; margin-left: -.75px; background: var(--a-tinta); }
+.maq .maq-etq.lote::after { background: var(--a-terra); }
+.maq-sem .arte-cena::before { content: "A maquete 3D não abriu neste navegador."; position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; font: 600 14px var(--sans); }
+@container (max-width: 420px) { .maq[data-t3d] .arte-rotulo { max-width: 172px; } }

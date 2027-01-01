@@ -1,0 +1,12 @@
+/* Do Explorar para a ficha, os estudos ou os arquivos: o mesmo aviso nas duas páginas, para não haver emenda (onde-ir.js) */
+html.gab-destino::before { content: attr(data-destino); position: fixed; inset: 0; z-index: 2000; display: flex; align-items: center; justify-content: center;
+  padding: 64px 24px 0; box-sizing: border-box; text-align: center; background: var(--papel, #F2EDE0); color: var(--tinta, #16202C);
+  font: 400 28px/1.25 "Fraunces", Georgia, serif; opacity: 1; transition: opacity .25s ease; }
+html.gab-destino::after { content: ""; position: fixed; z-index: 2001; left: 50%; top: 50%; width: 34px; height: 34px; margin: -40px 0 0 -17px; box-sizing: border-box;
+  border: 3px solid rgba(180, 67, 46, .22); border-top-color: #B4432E; border-radius: 50%; animation: gab-gira .8s linear infinite; transition: opacity .25s ease; }
+html.gab-destino.gab-entrando::before { animation: gab-entra .15s ease backwards; }
+html.gab-destino.gab-saindo::before, html.gab-destino.gab-saindo::after { opacity: 0; pointer-events: none; }
+@keyframes gab-gira { to { transform: rotate(360deg); } }
+@keyframes gab-entra { from { opacity: 0; } }
+/* quem veio do Explorar não espera o mapa: ele se desenha ao lado, sem cobrir o que foi pedido */
+html.gab-veio #overlay-mapa { display: none !important; }

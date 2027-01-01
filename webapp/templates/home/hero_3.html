@@ -1,0 +1,23 @@
+<link rel="stylesheet" href="{{ asset('home/arte.css') }}"><link rel="stylesheet" href="{{ asset('hero/comum.css') }}"><link rel="stylesheet" href="{{ asset('hero/h3.css') }}">
+<div class="hx h3x">
+  <div class="h3x-palco"></div>
+  <div class="h3x-veu"></div>
+  <div class="h3x-topo">
+    <h1 class="htit">A ficha <em>se abriu</em>.</h1>
+    <p class="hsub">Antes eram alguns números. Agora cada lote de BH abre em oito assuntos.</p>
+    {% include "home/_hero_busca.html" %}
+  </div>
+  <div class="h3x-meio"></div>
+  <div role="navigation" class="h3x-leque" aria-label="O que há sobre um lote">
+    <a href="#a-ficha" data-k="a-ficha" data-ga="hero_assunto" data-ga-onde="hero3" style="--i:0"><i>A ficha</i><b>Zona</b><span>altura e recuos</span></a>
+    <a href="#baixar-cad" data-k="baixar-cad" data-ga="hero_assunto" data-ga-onde="hero3" style="--i:1"><i>Baixar</i><b>DXF</b><span>o lote no seu programa</span></a>
+    <a href="#estudos" data-k="estudos" data-ga="hero_assunto" data-ga-onde="hero3" style="--i:2"><i>Estudos</i><b>Sol</b><span>e vento, onde batem</span></a>
+    <a href="#potencial" data-k="potencial" data-ga="hero_assunto" data-ga-onde="hero3" style="--i:3"><i>Coeficiente</i><b>CA</b><span>quantas vezes o terreno</span></a>
+    <a href="#por-perto" data-k="por-perto" data-ga="hero_assunto" data-ga-onde="hero3" style="--i:4"><i>Por perto</i><b>3 min</b><span>até a escola</span></a>
+    <a href="#transporte" data-k="transporte" data-ga="hero_assunto" data-ga-onde="hero3" style="--i:5"><i>Transporte</i><b>12 min</b><span>até o Centro</span></a>
+    <a href="#mercado" data-k="mercado" data-ga="hero_assunto" data-ga-onde="hero3" style="--i:6"><i>Mercado</i><b>R$ 4.884</b><span>o m² na Floresta, ITBI</span></a>
+    <a href="#encontrar" data-k="encontrar" data-ga="hero_assunto" data-ga-onde="hero3" style="--i:7"><i>Explorar a cidade</i><b>23%</b><span>da Centro-Sul passa de 2×</span></a>
+  </div>
+  <p class="h3x-ex">Exemplo: R. Célio de Castro, 777, Floresta</p>
+</div>
+<script defer src="{{ asset('home/maquete.js') }}"></script><script defer src="{{ asset('hero/cena.js') }}"></script><script defer src="{{ asset('hero/h3.js') }}"></script>

@@ -62,15 +62,19 @@
   function folga() {
     var m = mapaEl ? mapaEl.getBoundingClientRect() : { top: 0, left: 0, right: innerWidth, bottom: innerHeight, width: innerWidth };
     var f = { top: 16, bottom: 40, left: 16, right: 16 };
-    var topo = document.querySelector("#voo .voo-topo"), pe = document.querySelector("#voo .voo-pe");
-    if (topo) f.top = Math.max(f.top, topo.getBoundingClientRect().bottom - m.top + 14);
-    if (pe && !cel()) f.bottom = Math.max(f.bottom, m.bottom - pe.getBoundingClientRect().top + 10);
+    var pe = document.querySelector("#voo .voo-pe"), ctrl = document.querySelector("#voo .maplibregl-ctrl-top-right");
+    f.top = cel() ? 14 : 28;
+    if (ctrl && ctrl.offsetWidth) f.right = Math.max(f.right, m.right - ctrl.getBoundingClientRect().left + (cel() ? 8 : 20));   // a coluna de botões na borda direita
+    if (pe && !cel()) f.bottom = Math.max(f.bottom, m.bottom - pe.getBoundingClientRect().top + 14);
     var r = caixa("v6-painel");
     if (r && r.right > m.left && r.left < m.right && r.bottom > m.top) {
-      if (cel()) f.bottom = Math.max(f.bottom, m.bottom - r.top + 12);
+      if (cel()) f.bottom = Math.max(f.bottom, m.bottom - r.top + (pe && !b.classList.contains("v6-alta") ? pe.offsetHeight + 16 : 12));
       else if (r.left - m.left <= m.right - r.right) f.left = Math.max(f.left, r.right - m.left + 28);
       else f.right = Math.max(f.right, m.right - r.left + 28);
     }
+    // celular (onde-cel.js): a fita, o número e a barra também tiram um pedaço do mapa
+    var fita = caixa("oc-fita") || caixa("oc-chip"); if (fita) f.top = Math.max(f.top, fita.bottom - m.top + 8);
+    var barra = caixa("oc-barra") || caixa("oc-troca"); if (barra && b.dataset.nivel !== "3") f.bottom = Math.max(f.bottom, m.bottom - barra.top + 40);
     // não deixa a folga engolir o mapa (janela estreita)
     var maxL = m.width * 0.62; if (f.left > maxL) f.left = maxL;
     if (mapaEl) { mapaEl.style.setProperty("--mapa-topo", f.top + "px"); mapaEl.style.setProperty("--mapa-esq", f.left + "px"); }

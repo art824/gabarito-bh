@@ -215,6 +215,7 @@
       if (o.camadas) h.camadas(o.camadas);
       if (o.raio) h.raio(o.raio);
       if (o.forma) h.forma(o.forma);
+      if (h.girar) h.girar(o.giro);
     } else if (levar.item === "dxf") { h.modo("planta"); if (o.camadas) h.camadas(o.camadas); }
     else h.modo("link");
   }
@@ -367,20 +368,11 @@
       var a = medir(); if (h) h.redimensionar(a, 300);
     }, 340);
   }).observe(p); });
-  /* "Quer baixar este estudo?": Levar já abre no item das sombras; a troca é a mesma das abas */
-  ficha.querySelectorAll("[data-baixar-estudo]").forEach(function (b) {
-    b.addEventListener("click", function () {
-      try { if (window.gtag) window.gtag("event", "estudo_baixar_pedido"); } catch (e) {}
-      var item = document.getElementById("lv-sol"), aba_ = ficha.querySelector('.abas [data-aba="levar"]');
-      if (item) item.click();
-      if (aba_) { aba_.click(); aba_.focus({ preventScroll: true }); }
-    });
-  });
   /* primeira mexida nos controles do sol (datas, hora, animação): conta uma vez por página */
   var solUsado = false, abaSol = ficha.querySelector(":scope > .aba-estudar");
   if (abaSol) ["click", "input"].forEach(function (t) {
     abaSol.addEventListener(t, function (e) {
-      if (solUsado || !e.isTrusted || !e.target.closest("button, input, select") || e.target.closest("[data-baixar-estudo], [data-abre-sol], .viab-painel, .estudo-tipos")) return;   // a viabilidade e o seletor de estudo não são uso do sol
+      if (solUsado || !e.isTrusted || !e.target.closest("button, input, select") || e.target.closest(".viab-painel, .estudo-tipos")) return;   // a viabilidade e o seletor de estudo não são uso do sol
       solUsado = true; try { if (window.gtag) window.gtag("event", "estudo_sol_usado"); } catch (x) {}
     }, true);
   });

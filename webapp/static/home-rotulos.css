@@ -1,0 +1,11 @@
+/* Etiquetas e trocas de texto dos vídeos da home (ver home-rotulos.js); a moldura é home/arte.css. */
+.arte-cena [data-quando] { transition: opacity .5s cubic-bezier(.2,.7,.2,1); }
+.arte-cena .some { opacity: 0 !important; }
+.arte-cena .arte-etq[data-ponto] { position: absolute; z-index: 2; left: calc(50% + (var(--x, 50) - 50) * var(--z, 1) * 1%); top: calc(100% + (var(--y, 50) - 100) * var(--z, 1) * 1%); transform: translate(-50%, -115%); opacity: 0; pointer-events: none; }
+.arte-cena.com-pontos .arte-etq[data-ponto] { opacity: 1; }
+.arte-cena .arte-etq b { font-weight: 600; color: #B0402C; margin-left: 5px; }
+.arte-cena .arte-etq.lote b { color: inherit; }
+/* no celular o número ocupa mais da cena: a maquete recua um pouco (o papel do vídeo é o da moldura, sem emenda) */
+.arte-cena video[data-rotulos] { transform: scale(var(--z, 1)); transform-origin: 50% 100%; }
+.arte .arte-info .arte-rotulo { opacity: 1; }
+@container (max-width: 440px) { .arte-cena:has(video[data-rotulos]) { --z: .88; } .arte-cena .arte-etq.so-largo { display: none; } }

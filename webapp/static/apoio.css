@@ -1,17 +1,66 @@
-/* apoio compacto: um cartão pequeno no canto, o QR só depois de escolher Pix */
-.doacao-popup.apoio2 { width: 320px; right: 16px; left: auto; padding: 16px 16px 8px; }
-.doacao-popup.apoio2 .doacao-corpo { flex-direction: column; align-items: stretch; gap: 10px; }
-.apoio2 .doacao-txt, .apoio2 .doacao-eyebrow { display: none; }
-.doacao-popup.apoio2 .doacao-titulo { font-size: 17px; margin: 0; }
-.apoio2 .recado { margin: 8px 0 0; }
-.apoio2 .recado .sub { font-size: 11px; line-height: 1.4; margin: 0; opacity: .7; }
+/* apoio: o "bilhete de quem fez", em duas vistas (aviso no canto, fim da ficha e página inicial) */
+.doacao-popup.apoio2 { width: 340px; right: 16px; left: auto; padding: 20px 20px 8px; }
+.doacao-popup.apoio2 .doacao-corpo { display: block; }
+.ap-troca { flex: 1; width: 100%; min-width: 0; overflow: hidden; transition: height .36s cubic-bezier(.4, 0, .2, 1); text-align: left; }
+.ap-v { transition: opacity .2s ease; }
+.ap-v[hidden] { display: none; }
+.ap-v.ap-some { opacity: 0; }
+.ap-troca .doacao-eyebrow { color: var(--terra); }
+.ap-troca .doacao-titulo { margin: 0 0 10px; font: 600 24px/1.15 var(--serif); }
+.ap-troca .doacao-txt { margin: 0 0 10px; font-size: 14px; line-height: 1.5; color: var(--tinta); }
+.ap-botoes { display: grid; gap: 8px; margin-top: 16px; padding: 0 2px 2px; }
+.ap-btn { min-height: 48px; padding: 10px 14px; border: 2px solid var(--tinta); border-radius: 0; background: transparent; color: var(--tinta); font: 700 15px/1.2 var(--sans); cursor: pointer; transition: filter .35s ease, background-color .35s ease; }
+.ap-btn-forte { border-color: var(--terra); background: var(--terra); color: #fff; }
+@media (hover: hover) { .ap-btn-forte:hover { filter: brightness(1.1); } .ap-btn:not(.ap-btn-forte):hover { background: rgba(128, 128, 128, .14); } }
+.ap-volta { display: inline-flex; align-items: center; min-height: 44px; margin: -10px 0 4px; font: 600 14px var(--sans); }
+.ap-titulo { margin: 0; font: 600 22px/1.15 var(--serif); }
+.ap-grade { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
+.ap-pix { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
+.ap-troca .doacao-copiar, .ap-troca .doacao-link { box-sizing: border-box; width: 100%; max-width: 320px; min-height: 48px; margin: 0; display: flex; align-items: center; justify-content: center; }
+.ap-troca .doacao-qr { margin: 0; }
+.ap-troca .doacao-qr img { width: 140px; height: 140px; }
+.ap-passo { margin: 0; font: 500 13px/1.4 var(--sans); opacity: .75; }
+.ap-ver-qr { display: none; min-height: 44px; font: 600 14px var(--sans); }
+.ap-recado { display: none; min-width: 0; }
+.ap-com-recado .ap-recado { display: block; }
+.ap-troca .recado { margin: 0; padding: 0 2px 2px; }
+.ap-troca .recado .sub { margin: 0; font-size: 12px; line-height: 1.45; opacity: .75; }
+.ap-troca .recado-enviar { justify-self: center; min-height: 44px; font: 600 14px var(--sans); }
+
+/* página /apoiar */
 .apoio-dois { display: grid; grid-template-columns: 1fr 1fr; border: 2px solid var(--tinta); }
 .apoio-dois button { min-height: 44px; padding: 6px; border: 0; background: transparent; color: var(--tinta); font: 700 13px/1.25 var(--sans); cursor: pointer; }
 .apoio-dois button[data-e="pix"] { background: var(--tinta); color: var(--papel); }
-.apoio2 .doacao-qr, .apoio2 .doacao-copiar, .apoio2 .doacao-link { display: none !important; }
-.apoio2.apoio-pix .doacao-qr { display: flex !important; animation: apoio-abre .35s ease; }
-.apoio2.apoio-pix .doacao-copiar { display: inline-flex !important; }
-.apoio2.apoio-pix .doacao-link { display: inline-flex !important; }
-@keyframes apoio-abre { from { opacity: 0; transform: translateY(8px); } }
-.doacao-popup.apoio2 .doacao-qr img { width: 124px; height: 124px; }
-@media (max-width: 560px) { .doacao-popup.apoio2 { width: auto; left: 12px; right: 12px; } }
+
+/* cartão da página inicial */
+.doacao-cartao.apc { display: block; max-width: 960px; margin-left: auto; margin-right: auto; padding: 34px 36px; background: var(--papel-vivo); border: 2px solid var(--tinta); border-radius: 0; box-shadow: 10px 10px 0 var(--terra); }
+.apc .ap-v1 { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); align-items: center; }
+.apc .ap-v1[hidden] { display: none; }
+.apc .ap-v1 .doacao-texto { padding-right: 36px; border-right: 2px dashed var(--linha); }
+.apc .ap-v1 .ap-botoes { margin: 0; padding-left: 36px; }
+.apc .ap-btn { min-height: 56px; font-size: 17px; }
+.apc .doacao-titulo { font-size: 38px; margin-bottom: 14px; }
+.apc .doacao-txt { font-size: 17px; }
+.apc .ap-com-recado .ap-grade { grid-template-columns: 1fr 1fr; gap: 32px; align-items: start; }
+
+@media (max-width: 760px) {
+  .doacao-cartao.apc { padding: 24px 20px; box-shadow: 6px 6px 0 var(--terra); }
+  .apc .ap-v1 { grid-template-columns: minmax(0, 1fr); }
+  .apc .ap-v1 .doacao-texto { padding: 0 0 6px; border-right: 0; border-bottom: 2px dashed var(--linha); }
+  .apc .ap-v1 .ap-botoes { margin-top: 16px; padding-left: 0; }
+  .apc .doacao-titulo { font-size: 30px; }
+  .apc .doacao-txt { font-size: 16px; }
+  .apc .ap-com-recado .ap-grade { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+}
+/* celular: a pessoa não lê o QR da própria tela. Copiar vem primeiro; o QR abre se ela pedir (outro aparelho).
+   Com recado, os campos vêm antes do botão de copiar, para o recado ir junto. */
+@media (max-width: 560px) {
+  .doacao-popup.apoio2 { width: auto; left: 12px; right: 12px; }
+  .ap-com-recado .ap-recado { order: -1; }
+  .ap-troca .doacao-qr { display: none; }
+  .ap-troca.ap-qr .doacao-qr { display: flex; }
+  .ap-ver-qr { display: inline-flex; align-items: center; }
+  .ap-troca .recado input, .ap-troca .recado textarea { font-size: 16px; }
+}
+.ap-troca .doacao-copiar { border-color: var(--terra); background: var(--terra); color: #fff; font-size: 16px; }
+@media (hover: hover) { .ap-troca .doacao-copiar:hover { background: var(--terra); color: #fff; filter: brightness(1.1); } }

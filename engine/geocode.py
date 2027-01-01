@@ -100,6 +100,7 @@ def conferir(digitado: str, achado: dict) -> str | None:
 
 # A mesma busca chama a geocodificação duas vezes em sequência (/consulta/local para a câmera e /consulta para a ficha).
 # Memória de poucos segundos, só dentro do processo (nada em disco): evita a 2ª ida ao Mapbox sem guardar endereço por muito tempo.
+_SESSAO = requests.Session()   # mantém a conexão aberta com o Mapbox: a busca seguinte não repete DNS e TLS
 _RECENTES: dict = {}
 _RECENTES_TTL = 120      # segundos
 _RECENTES_MAX = 200
@@ -136,7 +137,7 @@ def endereco_para_latlon(endereco: str) -> dict:
         raise GeocodeError("A busca por endereço atingiu o limite de hoje. Use o índice cadastral.")
     _CHAMADAS_DIA.append(agora)
     try:
-        resp = requests.get(URL, params=params, timeout=10)
+        resp = _SESSAO.get(URL, params=params, timeout=10)
         resp.raise_for_status()
         data = resp.json()
     except (requests.RequestException, ValueError) as e:

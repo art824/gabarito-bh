@@ -39,6 +39,7 @@
       op.camadas = chaves("entorno", "data-k");
       op.raio = +escolhaSeg("raio");
       op.forma = escolhaSeg("forma");
+      op.giro = op.forma === "quadrado" ? window.GabaritoGiro || 0 : 0;
     }
     return { item: item, opcoes: op };
   }
@@ -123,8 +124,15 @@
   caixa.querySelectorAll(".levar-seg button").forEach(function (b) {
     b.addEventListener("click", function () {
       b.parentNode.querySelectorAll("button").forEach(function (o) { o.setAttribute("aria-pressed", o === b); });
+      if (b.parentNode.getAttribute("data-g") === "forma") mostrarGiro();
       if (b.parentNode.getAttribute("data-g") !== "formato") avisar();   // o formato não muda o desenho
     });
+  });
+  /* o quadrado gira: o controle só aparece com a borda quadrada, e o 3D acompanha enquanto se arrasta */
+  var giro = caixa.querySelector(".levar-giro");
+  function mostrarGiro() { if (giro) giro.classList.toggle("on", escolhaSeg("forma") === "quadrado"); }
+  if (giro) giro.querySelector("input").addEventListener("input", function () {
+    window.GabaritoGiro = +this.value; giro.querySelector("output").textContent = this.value + "°"; avisar();
   });
   function travas() {
     var p = painel("entorno"), botao = p && p.querySelector("[data-abre-3d]"), c = chaves("entorno", "data-k");

@@ -1,0 +1,5 @@
+{# Provisório: barra para escolher a primeira tela (?hero=1..5), como a da ficha. Sai quando uma for escolhida. #}
+{% set hv = request.args.get('hero', '') %}
+<div role="navigation" class="hversoes" aria-label="Escolher a versão da primeira tela (só neste teste)" style="position:fixed;left:0;right:0;top:auto;bottom:0;margin:0;height:30px;box-sizing:border-box;z-index:9999;display:flex;justify-content:center;align-items:center;gap:4px;background:var(--papel);border-top:1px solid #888;font:600 11px monospace">
+  {% for n, nome in [('', 'atual'), ('1', '1'), ('2', '2'), ('3', '3'), ('4', '4'), ('5', '5')] %}<a href="{{ '/?hero=' ~ n if n else '/' }}" style="padding:4px 9px;border:1px solid #888;text-decoration:none;{{ 'background:#B0402C;color:#fff' if hv == n else 'background:#fff;color:#222' }}">{{ nome }}</a>{% endfor %}
+</div>

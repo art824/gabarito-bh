@@ -1,33 +1,38 @@
-/* Prévias da home (Transporte, Por perto, Mercado). Tudo em currentColor + --vz-a, para servir em faixa clara e escura. */
-.vz { --vz-a: #B0402C; --vz-escola: #6d28d9; --vz-saude: #be185d; --vz-praca: #8a6414; --vz-cultura: #1d4ed8; --vz-esporte: #0e7490; --vz-social: #475569; --vz-mercado: #c2410c; min-width: 0; width: 100%; }
-.faixa-escura .vz, html[data-tema="escuro"] .vz { --vz-a: #E08D74; --vz-escola: #b79cff; --vz-saude: #ff8fc4; --vz-praca: #e0b354; --vz-cultura: #86b4ff; --vz-esporte: #5fd0e8; --vz-social: #b9c4d4; --vz-mercado: #ff9a62; }
-.vz-tela { aspect-ratio: 4 / 3; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
-.vz .vz-chips { flex: none; display: flex; gap: 4px; padding: 8px 6px 0; overflow-x: auto; scrollbar-width: none; }
-.vz .vz-chips button { flex: 1 0 auto; white-space: nowrap; margin: 0; width: auto; min-height: 30px; padding: 3px 4px; border: 1px solid rgba(128,128,128,.45); border-radius: 0; background: transparent; color: inherit; box-shadow: none; font: 600 10.5px/1.2 var(--sans); letter-spacing: 0; text-transform: none; cursor: pointer; transition: background .25s, border-color .25s; }
-.vz .vz-chips button[aria-pressed="true"] { border-color: var(--vz-a); background: color-mix(in srgb, var(--vz-a) 20%, transparent); }
-.vz .vz-chips button i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 4px; background: var(--c); }
-.vz .vz-chips button b { margin-left: 4px; font-weight: 700; opacity: .75; }
-.vz .vz-palco { flex: 1; min-height: 0; position: relative; }
-.vz svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.vz .vz-leitura { flex: none; min-height: 40px; display: flex; align-items: center; justify-content: center; text-align: center; padding: 3px 10px 5px; font: 500 12px/1.3 var(--sans); border-top: 1px solid rgba(128,128,128,.25); }
-.vz svg text { font-family: var(--sans); fill: currentColor; }
-.vz .vz-fino { fill: none; stroke: currentColor; stroke-width: 1.6; opacity: .22; stroke-linejoin: round; stroke-linecap: round; transition: opacity .3s; }
-.vz .vz-rota { fill: none; stroke: var(--vz-a); stroke-width: 3.2; stroke-linejoin: round; stroke-linecap: round; stroke-dasharray: 1; animation: vz-traco 1.3s ease-out both; }
-.vz .vz-toque { fill: none; stroke: transparent; stroke-width: 16; cursor: pointer; }
-.vz .vz-alvo { cursor: pointer; }
-.vz .vz-lote { fill: var(--vz-a); stroke: currentColor; stroke-width: 1.5; }
-.vz .vz-pulso { fill: none; stroke: var(--vz-a); stroke-width: 1.5; transform-box: fill-box; transform-origin: center; animation: vz-pulso 2.4s ease-out infinite; }
-.vz .vz-anel { fill: none; stroke: currentColor; stroke-width: 1; stroke-dasharray: 3 5; opacity: .28; transition: opacity .4s; }
-.vz .vz-anel.on { opacity: .85; stroke: var(--vz-a); }
-.vz .vz-ponto { fill: var(--c); cursor: pointer; opacity: 0; transform: scale(.2); transform-box: fill-box; transform-origin: center; transition: opacity .35s, transform .35s; pointer-events: none; }
-.vz .vz-ponto.on { opacity: 1; transform: none; pointer-events: auto; }
-.vz .vz-ponto.sel { stroke: currentColor; stroke-width: 2.5; }
-.vz .vz-bairro { fill: var(--vz-a); stroke: currentColor; stroke-width: .8; stroke-opacity: .45; cursor: pointer; transition: fill-opacity .4s; }
-.vz .vz-bairro.sem { fill: transparent; stroke-dasharray: 2 3; }
-.vz .vz-contorno { fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linejoin: round; pointer-events: none; }
-.vz .vz-rotulo { pointer-events: none; paint-order: stroke; stroke: var(--vz-halo, #F2EDE0); stroke-width: 3px; stroke-linejoin: round; }
-.faixa-escura .vz { --vz-halo: #14202C; }
-html[data-tema="escuro"] .vz { --vz-halo: #171717; }
-.vz-parado * { animation-play-state: paused !important; }
-@keyframes vz-traco { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
-@keyframes vz-pulso { from { transform: scale(1); opacity: .9; } to { transform: scale(3.4); opacity: 0; } }
+/* Artes da home desenhadas por vizu.js (Mercado, A ficha, Potencial, Antes e depois) e os controles da coluna de texto.
+   A moldura, o número, as etiquetas e as abas são de arte.css; aqui só o que é destas quatro. */
+.arte .mq-etiquetas { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.arte .mq-etq { position: absolute; left: 0; top: 0; transition: opacity .4s var(--a-curva), background-color .4s var(--a-curva), color .4s var(--a-curva), border-color .4s var(--a-curva); }
+.arte .mq-etq.lote { z-index: 2; }
+.arte .mq-etq.mq-apagada { opacity: .45; }
+.arte.mq-estreita .mq-extra { visibility: hidden; }
+.arte .arte-num.mq-frase { font-size: 34px; line-height: 1.15; }
+.arte.mq-estreita .arte-num.mq-frase { font-size: 30px; }
+.arte[data-mq="potencial"] .arte-num { color: var(--a-terra); }
+
+/* a ficha: a lista escolhe a camada; as explicações ocupam o mesmo lugar, para nada pular */
+.mq-itens { display: grid; grid-template-columns: 1fr 1fr; column-gap: 20px; margin: 22px 0 16px; }
+.mq-itens button { margin: 0; width: auto; min-height: 42px; padding: 8px 0 8px 12px; text-align: left; border: 0; border-bottom: 1px solid color-mix(in srgb, currentColor 28%, transparent); border-radius: 0; background: transparent; color: inherit; box-shadow: inset 0 0 0 0 #B0402C; font: 600 15px/1.25 var(--sans); letter-spacing: 0; text-transform: none; cursor: pointer; transition: box-shadow .4s cubic-bezier(.2,.7,.2,1), background-color .4s cubic-bezier(.2,.7,.2,1); }
+.mq-itens button[aria-pressed="true"] { box-shadow: inset 4px 0 0 0 #B0402C; background: color-mix(in srgb, currentColor 9%, transparent); }
+.mq-itens button:focus-visible { outline: 3px solid #B0402C; outline-offset: -3px; }
+@media (hover: hover) { .mq-itens button:hover { background: color-mix(in srgb, currentColor 9%, transparent); } }
+.mq-textos { display: grid; }
+.mq-textos p { grid-area: 1 / 1; margin: 0; opacity: 0; transition: opacity .45s cubic-bezier(.2,.7,.2,1); pointer-events: none; }
+.mq-textos p.vale { opacity: 1; }
+
+/* potencial: a régua da área */
+.mq-regua { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 2px 12px; max-width: 460px; margin: 24px 0 20px; font: 600 15px/1.3 var(--sans); }
+.mq-regua output { font: 600 26px/1 var(--serif); font-variant-numeric: lining-nums tabular-nums; }
+.mq-regua input { grid-column: 1 / -1; -webkit-appearance: none; appearance: none; width: 100%; height: 36px; margin: 0; padding: 0; border: 0; background: linear-gradient(currentColor, currentColor) center / 100% 2px no-repeat; color: inherit; cursor: pointer; }
+.mq-regua input::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 22px; height: 22px; border: 0; border-radius: 0; background: #B0402C; cursor: grab; }
+.mq-regua input::-moz-range-thumb { width: 22px; height: 22px; border: 0; border-radius: 0; background: #B0402C; cursor: grab; }
+.mq-regua input:focus-visible { outline: 3px solid #B0402C; outline-offset: 2px; }
+
+/* antes e depois: os seis lugares, um por linha */
+.mq-passos { list-style: none; margin: 0 0 20px; padding: 0; counter-reset: passo; display: grid; grid-template-columns: 1fr 1fr; column-gap: 20px; }
+.mq-passos li { counter-increment: passo; display: grid; grid-template-columns: 24px 1fr; align-content: start; align-items: baseline; padding: 9px 4px 10px 0; border-bottom: 1px solid color-mix(in srgb, currentColor 28%, transparent); font-size: 14px; line-height: 1.4; transition: background-color .4s cubic-bezier(.2,.7,.2,1); }
+.mq-passos li::before { content: counter(passo); font: 600 18px/1 var(--serif); }
+.mq-passos b { font-size: 15px; font-weight: 700; }
+.mq-passos span { grid-column: 2; }
+@media (max-width: 480px) { .mq-passos { grid-template-columns: 1fr; } }
+@media (hover: hover) { .mq-passos li:hover { background: color-mix(in srgb, currentColor 9%, transparent); } }
+.arte[data-mq="ficha"].mq-estreita .arte-info { display: none; }

@@ -1,41 +1,149 @@
-/* Estudo de viabilidade (aba Estudos, viabilidade.js). Mesma linguagem da ficha "A lei": seção com cabeçalho, células,
-   "De onde vêm estes dados?". Só variáveis do style.css, então o tema escuro vem junto. Carregado só ao abrir Estudos. */
-.viab-painel { min-width: 0; }
-.viab-painel .viab-espera { margin: 0; padding: 22px 18px; font-size: 13.5px; color: var(--tinta-2); }
+/* Estudo de viabilidade (aba Estudos, viabilidade.js). 30/12: uma tela só, sem caixas. Resposta (frase + número), motivo, o prédio em
+   corte ao lado dos controles, uma linha de avisos e a porta para a conta completa. O resto mora em [data-vista="detalhe"], em linhas
+   que abrem. Só variáveis do style.css, então o tema escuro vem junto. Botões colados, régua e linhas que abrem são os dos três
+   estudos (v2.css: .est-seg, input range, .viab-linha). */
+.viab-painel { min-width: 0; font-family: var(--sans); color: var(--tinta); }
+.viab-painel p { margin: 0; }
+.viab-painel button { font-family: var(--sans); cursor: pointer; }
+.viab-painel .viab-nv { font: 600 1em/1.3 var(--sans); color: var(--tinta); }
 .ficha .viab-sec { margin: 12px 18px 24px; }
-.viab-painel .viab-sec .fsec-cab h3 { font-size: 20px; white-space: nowrap; }
-.viab-painel .viab-sec .fsec-cab .fonte { text-align: right; }
-.viab-painel .viab-nv { font-family: var(--sans); font-size: 15px; font-weight: 600; color: var(--tinta-2); }
+.viab-painel .viab-sec { display: flex; flex-direction: column; border: 0; background: none; padding: 0; }
+.viab-painel .some { display: none; }
 
-/* a resposta: o número grande e os andares, na caixa da ficha */
-.viab-painel .viab-resposta { border: 1.5px solid var(--tinta); border-top: 0; background: var(--papel-vivo); padding: 14px 16px 15px; }
-.viab-painel .viab-k { display: block; font: 600 10px/1.4 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--terra); }
-.viab-painel .viab-grande { margin: 4px 0 0; font-family: var(--serif); line-height: 1.05; color: var(--tinta); }
-.viab-painel .viab-grande b { font-size: 44px; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
-.viab-painel .viab-grande i { font: normal 500 14px var(--mono); color: var(--grafite); }
-.viab-painel .viab-grande-nv { font-size: 22px; }
-.viab-painel .viab-andares { margin: 4px 0 0; font-size: 15px; color: var(--tinta-2); }
-.viab-painel .viab-andares b { font-family: var(--serif); font-size: 19px; color: var(--tinta); }
-.viab-painel .viab-sem { margin: 10px 0 0; padding-top: 9px; border-top: 1px dashed var(--linha); font-size: 13.5px; color: var(--tinta-2); }
-.viab-painel .viab-sem b { color: var(--tinta); }
-.viab-painel .viab-limita { margin: 9px 0 0; font-size: 13px; line-height: 1.5; color: var(--tinta-2); }
-.viab-painel .viab-limita b { color: var(--tinta); }
-.viab-painel .viab-regra { padding-top: 8px; border-top: 1px dashed var(--linha); }
-.viab-painel .viab-alerta { margin: 9px 0 0; padding: 7px 10px; border-left: 3px solid var(--terra); background: var(--terra-fundo); font-size: 12.5px; line-height: 1.45; color: var(--terra); }
+/* a resposta */
+.viab-painel .viab-topo { order: 1; }
+.viab-painel .viab-antes, .viab-painel .viab-andares { font: 400 17px/1.4 var(--sans); color: var(--tinta-2); }
+.viab-painel .viab-andares b { font-weight: 700; color: var(--tinta); }
+.viab-painel .viab-resposta { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0 18px; }
+.viab-painel .viab-antes { flex: 1 0 100%; }
+.viab-painel [data-vista="estudo"] .viab-andares { flex: 1 1 200px; min-width: 0; padding-bottom: 7px; }
+.viab-painel .viab-andares strong { font-weight: 700; color: var(--tinta); }
+.viab-painel [data-vista="estudo"] .viab-andares strong { display: block; font: 700 24px/1.2 var(--serif); }
+.viab-painel .viab-grande { margin: 0 0 2px; font-family: var(--serif); line-height: 1; color: var(--tinta); white-space: nowrap; }
+.viab-painel .viab-grande b { font-size: clamp(60px, 9.4vh, 88px); font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.viab-painel .viab-grande i { font: normal 500 24px/1 var(--serif); color: var(--tinta-2); }
+.viab-painel .viab-grande-nv { margin: 6px 0; white-space: normal; }
+.viab-painel .viab-grande-nv .viab-nv { font: 700 34px/1.15 var(--serif); }
+.viab-painel .em-previa .viab-grande b { color: var(--terra); }
+.viab-painel .viab-grande b { transition: color .2s; }
 
-/* atenção neste lote: logo abaixo da resposta, no aviso da casa (.cel-aviso) */
-.viab-painel .viab-atencao { margin: 12px 0 0; }
-.viab-painel .viab-sec .viab-atencao .celulas { margin-top: 0; }
+/* o motivo, em uma linha */
+.viab-painel .viab-motivo { order: 2; margin: 8px 0 0; font-size: 15px; line-height: 1.45; color: var(--tinta-2); }
+.viab-painel .viab-motivo:empty { display: none; }
+.viab-painel .viab-motivo b { color: var(--terra); font-weight: 700; }
+.viab-painel .viab-link { padding: 0; border: 0; background: none; font: inherit; color: var(--tinta); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--grafite); transition: color .2s; }
 
-/* pé-direito: suposição do estudo, à vista */
-.viab-painel .viab-pd { margin: 14px 0 0; }
-.viab-painel .viab-pd label { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font: 600 10px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--grafite); }
-.viab-painel .viab-pd output { font: 600 17px var(--serif); letter-spacing: 0; text-transform: none; color: var(--tinta); }
-.viab-painel .viab-pd input[type=range] { display: block; width: 100%; min-height: 30px; margin: 2px 0 0; accent-color: var(--terra); background: transparent; border: 0; padding: 0; }
-.viab-painel .viab-pd small { display: block; font-size: 11.5px; line-height: 1.45; color: var(--grafite); }
+/* o corte e os controles */
+.viab-painel .viab-corpo { order: 3; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.18fr); gap: 0 30px; align-items: stretch; margin: 20px 0 0; }
+.viab-painel .viab-corpo.sem-corte { grid-template-columns: minmax(0, 1fr); }
+.viab-painel .sem-corte .viab-corte { display: none; }
+.viab-painel .viab-corte { display: flex; min-height: 236px; padding-top: 38px; box-sizing: border-box; }
+.viab-painel .vp-cena { position: relative; flex: 1; align-self: flex-start; height: min(100%, calc(var(--t) * 64px)); border-bottom: 3px solid var(--tinta); cursor: ns-resize; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.viab-painel .vp-torre { position: absolute; inset: 0 40% 0 46px; display: flex; flex-direction: column; }
+.viab-painel .vp-torre i { position: relative; flex: 1 1 0; min-height: 0; display: block; }
+.viab-painel .vp-torre i::before, .viab-painel .vp-torre i::after { content: ""; position: absolute; top: 0; bottom: 1px; left: 50%; transform: translateX(-50%); transition: width .28s ease, background-color .28s ease; }
+.viab-painel .vp-torre i::before { width: var(--c); background: color-mix(in srgb, var(--tinta) 9%, transparent); }
+.viab-painel .vp-torre i::after { width: var(--c); background: transparent; }
+.viab-painel .vp-torre i.usa::after { width: var(--w, var(--c)); background: var(--terra); }
+.viab-painel .vp-agora { position: absolute; left: 0; bottom: max(calc(var(--p) * 100%), 42px); width: 40px; transform: translateY(100%); font: 400 13px/1.25 var(--sans); color: var(--tinta-2); white-space: nowrap; transition: bottom .28s ease; pointer-events: none; }
+.viab-painel .vp-agora b { display: block; font: 700 19px/1.1 var(--serif); color: var(--tinta); }
+.viab-painel .vp-lim { position: absolute; left: 46px; right: 0; bottom: calc(var(--p) * 100%); border-bottom: 1px dashed var(--grafite); pointer-events: none; transition: bottom .28s ease; }
+.viab-painel .vp-lim em { position: absolute; right: 0; bottom: 4px; width: 37%; text-align: right; font: 400 12.5px/1.25 var(--sans); color: var(--tinta-2); }
+.viab-painel .vp-lim.segura { border-bottom: 2px solid var(--tinta); }
+.viab-painel .vp-lim.segura em { font-weight: 600; color: var(--tinta); }
 
-/* o desenho: uma faixa por andar, largura pela área */
-.viab-painel .viab-desenho { margin: 14px 0 0; border: 1.5px solid var(--tinta); background: var(--papel-vivo); padding: 8px 10px 10px; }
+.viab-painel .viab-monte { display: flex; flex-direction: column; gap: 15px; min-width: 0; }
+.viab-painel .viab-q { font: 500 14px/1.4 var(--sans); color: var(--tinta); }
+.ficha .aba-estudar .estudo-painel .viab-monte .est-seg { margin: 7px 0 0; }
+.ficha .aba-estudar .estudo-painel .viab-monte .est-seg button { font-size: 14px; }
+.ficha .aba-estudar .estudo-painel .viab-monte .est-seg button small { display: block; margin-top: 2px; font: 400 13px/1.2 var(--sans); opacity: .82; }
+.ficha .aba-estudar .estudo-painel .viab-n.est-faixa { margin: 0; font: 500 14px/1.4 var(--sans); color: var(--tinta); }
+.ficha .aba-estudar .estudo-painel .viab-n.est-faixa output { font: 700 15px/1.3 var(--sans); }
+.viab-painel .viab-regua { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
+.viab-painel .viab-regua button { flex: none; width: 34px; height: 34px; padding: 0; border: 1.5px solid var(--est-borda, var(--tinta)); background: transparent; color: var(--tinta); font-size: 18px; line-height: 1; transition: background-color .2s; }
+.ficha .aba-estudar .estudo-painel .viab-regua input[type="range"] { flex: 1; min-width: 0; margin: 0; }
+.viab-painel .viab-pd { margin: 6px 0 0; }
+.viab-painel .viab-pd summary { display: inline-flex; align-items: baseline; gap: 5px; min-height: 24px; list-style: none; cursor: pointer; font-size: 13.5px; color: var(--tinta-2); }
+.viab-painel .viab-pd summary::-webkit-details-marker { display: none; }
+.viab-painel .viab-pd summary output { font-weight: 600; color: var(--tinta); }
+.viab-painel .viab-pd summary em { margin-left: 4px; font-style: normal; text-decoration: underline; text-underline-offset: 3px; }
+.viab-painel .viab-pd[open] summary em { visibility: hidden; }
+.viab-painel .viab-pd small { display: block; font-size: 13px; line-height: 1.4; color: var(--tinta-2); }
+.viab-painel .viab-pd[open] > :not(summary) { animation: aba-surge .3s ease; }
+.viab-painel .viab-uso-res { margin: 10px 0 0; font-size: 15px; line-height: 1.4; color: var(--tinta-2); }
+.viab-painel .viab-uso-res b { color: var(--tinta); }
+
+/* avisos: uma linha que abre o texto inteiro */
+.viab-painel .viab-avisos { order: 4; }
+.viab-painel .viab-curto { display: flex; align-items: baseline; gap: 9px; width: 100%; margin: 16px 0 0; padding: 10px 12px; border: 0; background: var(--terra-fundo); color: var(--tinta); font-size: 14px; line-height: 1.4; text-align: left; transition: background-color .2s; }
+.viab-painel .viab-curto span { color: var(--terra); }
+.viab-painel .viab-curto b { flex: 1; font-weight: 500; }
+.viab-painel .viab-curto em { font-style: normal; text-decoration: underline; text-underline-offset: 3px; }
+.viab-painel .viab-rodape { order: 5; display: flex; align-items: center; justify-content: space-between; gap: 6px 20px; margin: 8px 0 0; }
+.viab-painel .viab-rodape button { flex: none; min-height: 40px; padding: 0; border: 0; background: none; color: var(--tinta); font-size: 15px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--terra); }
+.viab-painel .viab-rodape p { max-width: 290px; font-size: 12.5px; line-height: 1.4; color: var(--grafite); text-align: right; }
+@media (hover: hover) {
+  .viab-painel .viab-link:hover { color: var(--terra); }
+  .viab-painel .viab-regua button:hover { background: var(--terra-fundo); }
+  .viab-painel .viab-curto:hover { background: color-mix(in srgb, var(--terra) 16%, var(--papel-vivo)); }
+  .viab-painel .viab-rodape button:hover, .viab-painel [data-viab-volta]:hover { color: var(--terra); }
+}
+.viab-painel :is(button, summary):focus-visible { outline: 2px solid var(--terra); outline-offset: 2px; }
+
+.viab-sobre.sem-volume .est-leg { display: none; }
+
+/* as duas vistas: o que é de uma some na outra, com um deslize curto */
+.viab-painel .viab-sec[data-vista="estudo"] > .viab-cab, .viab-painel [data-vista="estudo"] .viab-porque, .viab-painel [data-vista="estudo"] .viab-todos, .viab-painel [data-vista="estudo"] > .viab-resto, .viab-painel [data-vista="estudo"] .viab-k { display: none; }
+.viab-painel [data-vista="detalhe"] > :is(.viab-corpo, .viab-motivo, .viab-rodape), .viab-painel [data-vista="detalhe"] .viab-curto { display: none; }
+@keyframes viab-entra { from { opacity: 0; transform: translateX(22px); } }
+@keyframes viab-volta { from { opacity: 0; transform: translateX(-14px); } }
+.viab-painel [data-vista="detalhe"] > * { animation: viab-entra .34s cubic-bezier(.2, .7, .2, 1) backwards; }
+.viab-painel [data-vista="estudo"] > * { animation: viab-volta .34s cubic-bezier(.2, .7, .2, 1) backwards; }
+
+.viab-painel .viab-sec > .viab-cab { order: 0; display: flex; align-items: center; justify-content: flex-start; flex-wrap: nowrap; gap: 16px; margin: 0 0 10px; padding: 0; border: 0; background: none; }
+.viab-painel .viab-cab h3 { margin: 0; }
+.viab-painel .viab-cab button[data-viab-volta] { flex: none; min-height: 40px; padding: 0 14px 0 10px; border: 1.5px solid var(--est-borda, var(--tinta)); background: transparent; color: var(--tinta); font-size: 14px; font-weight: 600; transition: color .2s; }
+.viab-painel [data-vista="detalhe"] .viab-resposta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; padding: 0 0 14px; }
+.viab-painel [data-vista="detalhe"] :is(.viab-antes, .viab-andares) { font-size: 15px; }
+.viab-painel [data-vista="detalhe"] .viab-k { flex: 1 0 100%; font-size: 14px; line-height: 1.4; color: var(--tinta-2); }
+.viab-painel [data-vista="detalhe"] .viab-grande { margin: 0; }
+.viab-painel [data-vista="detalhe"] .viab-grande b { font-size: 26px; letter-spacing: -.01em; }
+.viab-painel [data-vista="detalhe"] .viab-grande i { font-size: 16px; }
+.viab-painel [data-vista="detalhe"] > .viab-resto { order: 5; }
+
+/* linhas que abrem: o traço e o + são de v2.css (os três estudos); aqui só o miolo */
+.viab-painel .viab-linha p, .viab-painel .viab-linha li { font-size: 14px; line-height: 1.55; color: var(--tinta-2); }
+.viab-painel .viab-linha p + p { margin-top: 10px; }
+.viab-painel .viab-linha b { color: var(--tinta); font-weight: 600; }
+.viab-painel .viab-linha ul, .viab-painel .viab-linha ol { margin: 0; padding-left: 20px; }
+.viab-painel .viab-linha li { margin: 0 0 9px; }
+.viab-painel .viab-linha .viab-nota { margin-top: 8px; font-size: 13px; color: var(--grafite); }
+.viab-painel .viab-simples span { display: block; font-weight: 600; color: var(--tinta); }
+.viab-painel .viab-fora-tit { display: none !important; }
+.viab-painel .viab-aviso-item { padding-left: 12px; border-left: 2px solid var(--terra); }
+.viab-painel .viab-resto > .viab-aviso { margin: 16px 0 0; font-size: 13px; line-height: 1.5; color: var(--tinta-2); }
+
+/* todos os números: uma lista, nome à esquerda e valor à direita */
+.viab-painel .viab-numeros-lote .celulas { display: block; margin: 0; border: 0; background: none; }
+.viab-painel .viab-numeros-lote .cel { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 16px; align-items: baseline; padding: 10px 0; border: 0; border-top: 1px solid var(--linha); background: none; min-height: 0; }
+.viab-painel .viab-numeros-lote .cel:first-child { border-top: 0; padding-top: 0; }
+.viab-painel .viab-numeros-lote .k { font: 500 14px/1.4 var(--sans); letter-spacing: 0; text-transform: none; color: var(--tinta); }
+.viab-painel .viab-numeros-lote .v { margin: 0; font: 700 18px/1.2 var(--serif); color: var(--tinta); text-align: right; }
+.viab-painel .viab-numeros-lote .v i { font: normal 500 13px var(--sans); color: var(--tinta-2); }
+.viab-painel .viab-numeros-lote .sub { grid-column: 1 / -1; max-width: 60ch; font: 400 13px/1.45 var(--sans); color: var(--grafite); }
+
+/* andar a andar */
+.viab-painel .viab-tab-rola { overflow-x: auto; }
+.viab-painel .viab-linha table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.viab-painel .viab-linha th { padding: 0 8px 8px; font: 500 13px/1.3 var(--sans); letter-spacing: 0; text-transform: none; color: var(--grafite); text-align: right; background: none; border-bottom: 1px solid var(--linha); }
+.viab-painel .viab-linha td { padding: 6px 8px; text-align: right; color: var(--grafite); border-bottom: 1px solid var(--linha); }
+.viab-painel .viab-linha :is(th, td):first-child { padding-left: 0; text-align: left; }
+.viab-painel .viab-linha :is(th, td):last-child { padding-right: 0; }
+.viab-painel .viab-linha tr.no-ca td { color: var(--tinta); font-weight: 600; }
+.viab-painel .viab-linha td small { font-weight: 400; color: var(--grafite); }
+
+/* o desenho da conta (faixa por andar, com as cotas) */
+.viab-painel .viab-desenho { max-width: 440px; margin: 14px auto 0; }
 .viab-painel .viab-svg { display: block; width: 100%; height: auto; font-family: var(--sans); }
 .viab-painel .viab-svg .vb-bas { fill: url(#vb-hx-bas); stroke: var(--tinta); stroke-width: 1; }
 .viab-painel .viab-svg .vb-max { fill: url(#vb-hx-max); stroke: var(--terra); stroke-width: 1.2; }
@@ -47,81 +155,34 @@
 .viab-painel .viab-svg .vb-rot { font-size: 12px; fill: var(--tinta); }
 .viab-painel .viab-svg .vb-teto { stroke: var(--terra); stroke-width: 1.5; stroke-dasharray: 6 4; }
 .viab-painel .viab-svg .vb-rot-teto { fill: var(--terra); font-weight: 600; }
-.viab-painel .viab-leg { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 6px; font-size: 11.5px; color: var(--tinta-2); }
+.viab-painel .viab-leg { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 6px; font-size: 13px; color: var(--tinta-2); }
 .viab-painel .viab-leg span { display: inline-flex; align-items: center; gap: 6px; }
 .viab-painel .viab-leg i { display: inline-block; width: 16px; height: 10px; }
 .viab-painel .viab-leg .vb-bas { border: 1px solid var(--tinta); background: repeating-linear-gradient(45deg, var(--tinta) 0 1.3px, transparent 1.3px 5px); }
 .viab-painel .viab-leg .vb-max { border: 1px solid var(--terra); background: repeating-linear-gradient(45deg, var(--terra) 0 1.5px, transparent 1.5px 5px); }
 .viab-painel .viab-leg .vb-livre { border: 1px dashed var(--grafite); }
-.viab-painel .viab-nota { margin: 6px 0 0; font-size: 11.5px; line-height: 1.45; color: var(--grafite); }
 
-/* o porquê: células da ficha, cada grupo na sua caixa */
-.viab-painel .viab-sec .celulas { margin-top: 14px; border-top: 1.5px solid var(--tinta); }
-.viab-painel .viab-sec .cel .sub { font-size: 11.5px; }
-.viab-painel .viab-sec .cel-aviso { font-size: 12.5px; line-height: 1.45; align-items: flex-start; }
-
-/* andar a andar */
-.viab-painel .viab-andar { margin: 14px 0 0; border: 1.5px solid var(--tinta); background: var(--papel-vivo); }
-.viab-painel .viab-andar summary { cursor: pointer; padding: 10px 14px; font: 600 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--tinta-2); }
-.viab-painel .viab-andar[open] summary { border-bottom: 1px solid var(--linha); }
-.viab-painel .viab-tab-rola { max-height: 320px; overflow: auto; overscroll-behavior: contain; }
-.viab-painel .viab-andar table { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
-.viab-painel .viab-andar th { position: sticky; top: 0; background: var(--papel-vivo); font: 600 9.5px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--grafite); text-align: right; padding: 7px 8px; border-bottom: 1px solid var(--linha); }
-.viab-painel .viab-andar td { text-align: right; padding: 4px 8px; border-bottom: 1px solid var(--linha); color: var(--tinta-2); }
-.viab-painel .viab-andar th:first-child, .viab-painel .viab-andar td:first-child { text-align: left; }
-.viab-painel .viab-andar tr.no-ca td { color: var(--tinta); font-weight: 600; }
-.viab-painel .viab-andar tr.no-ca td:first-child { box-shadow: inset 3px 0 0 var(--terra); }
-.viab-painel .viab-andar small { font-weight: 400; color: var(--grafite); }
-.viab-painel .viab-andar .viab-nota { padding: 8px 14px 10px; margin: 0; }
-
-/* como a conta foi feita, passo a passo */
-.viab-painel .viab-conta ol { margin: 0; padding: 10px 14px 6px 32px; }
-.viab-painel .viab-conta li { font-size: 12.5px; line-height: 1.5; color: var(--tinta-2); margin-bottom: 6px; }
-.viab-painel .viab-conta li b { color: var(--tinta); font-weight: 600; }
-
-/* o que não entra e o aviso de sempre */
-.viab-painel .viab-fora { margin: 14px 0 0; }
-.viab-painel .viab-fora-tit { margin: 0 0 4px; font: 600 10px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--grafite); }
-.viab-painel .viab-fora ul { margin: 0; padding-left: 18px; }
-.viab-painel .viab-fora li { font-size: 12px; line-height: 1.5; color: var(--tinta-2); margin-bottom: 4px; }
-.viab-painel .viab-fora li b { color: var(--tinta); font-weight: 600; }
-.viab-painel .viab-aviso { margin: 12px 0 0; padding: 9px 12px; border: 1px solid var(--linha); font-size: 12px; line-height: 1.5; color: var(--tinta-2); }
-.viab-painel .viab-sec .fsec-fontes { margin: 10px 0 0; }
-
-:root[data-tema="escuro"] .viab-painel .viab-resposta, :root[data-tema="escuro"] .viab-painel .viab-desenho, :root[data-tema="escuro"] .viab-painel .viab-andar,
-:root[data-tema="escuro"] .viab-painel .celulas { border-color: var(--borda-suave); }
-
-/* células: duas por linha na coluna lateral (6 colunas da ficha) e no celular (2 colunas) */
-.viab-painel .cel-meia { grid-column: span 3; }
-.viab-painel .celulas > .cel-meia:last-child:nth-child(odd) { grid-column: 1 / -1; }   /* sem meia célula vazia no fim */
+/* notebook baixo: tudo um pouco mais justo para caber sem rolar */
+@media (min-width: 900px) and (max-height: 800px) {
+  .viab-painel .viab-corpo { margin-top: 14px; }
+  .viab-painel .viab-monte { gap: 10px; }
+  .viab-painel .viab-corte { padding-top: 34px; }
+  .viab-painel .viab-curto { margin-top: 12px; padding: 8px 12px; }
+  .viab-painel .viab-grande b { font-size: 56px; }
+  .ficha .aba-estudar .estudo-painel .viab-sec { margin-top: 0; }
+}
 @media (max-width: 760px) {
   .ficha .viab-sec { margin: 12px 14px 20px; animation: aba-surge .3s ease .15s backwards; }   /* a margem da ficha (.fsec) e o fade das abas */
-  .viab-painel .cel-meia { grid-column: span 1; }
-  .viab-painel .celulas > .cel-meia:last-child:nth-child(odd) { grid-column: 1 / -1; }
 }
-@media (max-width: 560px) {
-  .viab-painel .viab-grande b { font-size: 38px; }
-  .viab-painel .viab-andar th, .viab-painel .viab-andar td { padding: 4px 5px; }
+@container est (max-width: 459px) {
+  .viab-painel .viab-corpo { grid-template-columns: minmax(0, 1fr); gap: 22px; }
+  .viab-painel .viab-corte { min-height: 0; }
+  .viab-painel .vp-cena { height: min(200px, calc(var(--t) * 56px)); }
+  .viab-painel [data-vista="estudo"] .viab-andares strong { font-size: 22px; }
+  .viab-painel .viab-grande b { font-size: 64px; }
+  .viab-painel .viab-rodape { flex-direction: column; align-items: flex-start; }
+  .viab-painel .viab-rodape p { max-width: none; text-align: left; }
+  .viab-painel .viab-regua button { width: 44px; height: 44px; }
+  .ficha .aba-estudar .estudo-painel .viab-monte .est-seg button { min-height: 44px; }
 }
-
-/* 28/12: para quem não é da área. "Em palavras simples" na resposta, "Monte o seu prédio" (as mesmas peças dos controles do Sol
-   e do Vento, v2.css: .est-seg, .est-faixa) e "O que quer dizer cada termo" */
-.viab-painel .viab-simples { margin: 10px 0 0; font-size: 14px; line-height: 1.5; color: var(--tinta); }
-.viab-painel .viab-simples span { display: block; margin-bottom: 2px; font: 600 10px/1.4 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--grafite); }
-.viab-painel .viab-monte { margin: 14px 0 0; padding: 12px 0 0; border-top: 1px solid var(--linha); }
-.viab-painel .viab-monte > .viab-fora-tit { margin-bottom: 2px; }
-.viab-painel .viab-q { margin: 12px 0 0; font: 500 13px/1.4 var(--sans); color: var(--tinta-2); }
-.viab-painel .viab-q + .est-seg { margin-top: 6px; }
-.viab-painel .viab-monte .est-seg button small { display: block; margin-top: 2px; font: 500 11px/1.2 var(--sans); opacity: .8; }
-.viab-painel .viab-ajuda { display: block; margin: 6px 0 0; font: 400 12px/1.45 var(--sans); color: var(--grafite); }
-.viab-painel .viab-tam[hidden] { display: none; }
-.viab-painel .viab-res { margin: 14px 0 0; padding: 12px 14px; border: 1.5px solid var(--tinta); border-left-width: 4px; border-left-color: var(--terra); background: var(--papel-vivo); }
-.viab-painel .viab-res p { margin: 6px 0 0; font-size: 13px; line-height: 1.5; color: var(--tinta-2); }
-.viab-painel .viab-res p b { color: var(--tinta); }
-.viab-painel .viab-res .viab-res-tit { margin: 0; font-size: 15px; color: var(--tinta); }
-.viab-painel .viab-res .viab-res-tit b { font-family: var(--serif); font-size: 18px; }
-.viab-painel .viab-monte .viab-pd.est-faixa { margin-top: 14px; }
-.viab-painel .viab-termos ul { margin: 0; padding: 10px 14px 8px 30px; }
-.viab-painel .viab-termos li { font-size: 12.5px; line-height: 1.5; color: var(--tinta-2); margin-bottom: 6px; }
-.viab-painel .viab-termos li b { color: var(--tinta); font-weight: 600; }
-:root[data-tema="escuro"] .viab-painel .viab-res { border-color: var(--borda-suave); border-left-color: var(--terra); }
+@media print { .viab-painel .viab-curto, .viab-painel .viab-rodape button { display: none; } }

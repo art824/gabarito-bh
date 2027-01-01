@@ -1,16 +1,59 @@
-/* v6: o que é do mapa (cartão do lote, realce ligado ao painel, gestos). Carregado por onde-v6.js. */
-/* cartão do lote: abaixo da faixa do topo e nunca por cima do painel */
-.v6-mapa .voo-cartao { top: var(--mapa-topo, 64px); max-height: calc(100% - var(--mapa-topo, 64px) - 110px); max-width: calc(100% - var(--mapa-esq, 0px) - 24px); }
+/* Explorar a cidade: o que é do mapa (controles, etiquetas, avisos, realce ligado ao painel, gestos). Carregado por onde-v6.js, depois dos outros. */
+
 /* realce: a etiqueta da regional e o item do painel acendem juntos */
-.voo-rot.realce { border-color: var(--terra); box-shadow: 0 0 0 1px var(--terra); transform: translateY(-2px); }
-.voo-rot { transition: opacity .6s ease, transform .2s ease, border-color .25s ease, box-shadow .25s ease; }
-.v6-painel [data-reg] { transition: color .25s ease, background-color .25s ease, fill .25s ease, stroke .25s ease; }
+.voo-rot, .voo-rot:hover, .voo-rot:focus-visible { border: 1px solid var(--linha-forte); }
+.voo-rot { transition: opacity .5s ease, border-color .25s ease, box-shadow .25s ease; }   /* sem transform: é a biblioteca que posiciona por ele, e a transição fazia a etiqueta correr atrás do mapa */
+.voo-rot:focus-visible, .voo-rot.realce { border-color: var(--terra); box-shadow: 0 0 0 1px var(--terra); z-index: 2; }
+.v6-painel [data-reg], .v6-painel [data-bairro] { transition: color .25s ease, background-color .25s ease, fill .25s ease, stroke .25s ease; }
 .v6-painel .mapa-realce:not(path) { color: var(--terra); }
 .v6-painel path.mapa-realce { stroke: var(--terra); stroke-width: 2.5; }
+
+/* controles: uma coluna só, encostada na borda direita, sempre no mesmo lugar */
+.onde-frase .v6-mapa .maplibregl-ctrl-top-right, .v6-mapa .maplibregl-ctrl-top-right { top: var(--margem); right: var(--margem); bottom: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; z-index: 3; }
+.v6-mapa .maplibregl-ctrl-top-right .maplibregl-ctrl { margin: 0; float: none; }
+.v6-mapa .maplibregl-ctrl-group, .v6-mapa .voo-seg { box-sizing: border-box; width: 42px; padding: 0; gap: 0; flex-direction: column; background: var(--papel-vivo); border: 1px solid var(--linha-forte); box-shadow: none; }
+.v6-mapa .maplibregl-ctrl-group:not(:empty) { box-shadow: none; }
+.v6-mapa .maplibregl-ctrl-group button, .v6-mapa .voo-seg button { display: flex; align-items: center; justify-content: center; width: 40px; min-width: 0; height: 40px; padding: 0; border: 0; border-radius: 0; }
+.v6-mapa .maplibregl-ctrl-group button + button, .v6-mapa .voo-seg button + button { border-top: 1px solid var(--linha); }
+.v6-mapa .maplibregl-ctrl-group button, .v6-mapa .voo-seg button { transition: background-color .25s ease, color .25s ease, opacity .25s ease; }
+.v6-mapa .maplibregl-ctrl-group button:disabled { opacity: .35; }
+@media (hover: hover) { .v6-mapa .maplibregl-ctrl-group button:not(:disabled):hover, .v6-mapa .voo-seg button:not(.ativa):hover { background: color-mix(in srgb, var(--terra) 13%, transparent); } }
+.v6-mapa .maplibregl-ctrl-group button:focus-visible, .v6-mapa .voo-seg button:focus-visible { outline: 2px solid var(--terra); outline-offset: -2px; box-shadow: none; }
+.v6-mapa .voo-seg button:not(.ativa) { color: var(--tinta); }
+.v6-mapa .voo-seg button svg { display: block; }
+.v6-mapa .voo-seg button.esp svg { transform: scaleX(-1); }
+.v6-mapa .voo-vista { gap: 8px; }
+.v6-mapa .voo-giro { max-height: 83px; overflow: hidden; transition: max-height .35s ease, opacity .3s ease; }
+.v6-mapa .voo-giro.some { max-height: 0; opacity: 0; border-width: 0; }
+
+/* avisos curtos: entram e saem em fade, sem empurrar nada */
+.onde-frase .voo-topo { right: calc(var(--margem) * 2 + 42px); }
+.onde-frase .voo-passo, .onde-frase .voo-passo.aviso { position: absolute; left: 0; top: 0; width: max-content; max-width: min(440px, 100%); height: auto; clip-path: none; overflow: visible; box-sizing: border-box; opacity: 0; pointer-events: none; transition: opacity .35s ease; }
+.onde-frase .voo-passo.aviso { opacity: 1; }
+.onde-frase .voo-voltar:not([hidden]) ~ .voo-passo { top: 46px; }
+.voo-pop { animation: voo-surge .2s ease; pointer-events: none; }
+.voo-pop .maplibregl-popup-content { box-shadow: none; }
+@keyframes voo-surge { from { opacity: 0; } }
+/* o "Desenhando" fica no meio do mapa livre, não atrás do painel */
+@media (min-width: 781px) { .v6-mapa .voo::before { left: calc(50% + (var(--painel-w) + var(--margem)) / 2); } }
+
 /* gestos: o mapa fica com os dedos; a página não rola nem "puxa" por baixo */
 #voo-mapa, #voo-mapa canvas { touch-action: none; }
 .v6-mapa { overscroll-behavior: contain; }
-@media (max-width: 780px) {
-  .v6-mapa .voo-cartao { top: auto; max-width: none; bottom: calc(90px + var(--margem, 10px) * 2); }
-}
+
 @media (min-width: 781px) { .v6-mapa .voo-legenda { max-width: calc(100% - 56px); box-sizing: border-box; } }
+@media (max-width: 780px) {
+  .v6-mapa .voo::before { top: 25%; }
+  .v6-mapa .voo-giro { display: none; }   /* no celular dois dedos já giram; o espaço é do mapa */
+  .v6-mapa .voo-pe { flex-direction: row; align-items: center; justify-content: space-between; gap: 6px; }
+  .v6-mapa .voo-legenda { white-space: nowrap; }
+}
+
+/* nomes dos bairros dentro da regional: a letra do site, sem caixa, com halo do papel */
+.voo-nome { pointer-events: none; }
+.voo-nome i { display: block; font: 700 12.5px/1.15 var(--sans); text-align: center; color: var(--tinta); max-width: 112px; opacity: 0; transition: opacity .35s ease;
+  text-shadow: 0 0 3px var(--papel), 0 0 3px var(--papel), 0 1px 2px var(--papel), 0 -1px 2px var(--papel), 1px 0 2px var(--papel), -1px 0 2px var(--papel); }
+.voo-nome i.ver { opacity: 1; }
+.voo-nome b, .voo-nome span { display: block; }
+.voo-nome span { font: 500 11.5px/1.25 var(--mono); }
+.v6-mapa .voo-seg button.ativa, .v6-mapa .voo-seg button.ativa:not(:disabled):hover { background: var(--tinta); color: var(--papel); }
