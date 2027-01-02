@@ -4,7 +4,7 @@
 const fs = require("fs"), path = require("path");
 const RAIZ = path.resolve(__dirname, "..", ".."), EST = path.join(RAIZ, "webapp", "static");
 const SAIDA = path.join(EST, "home");
-const LOTE = { nome: "Rua Célio de Castro, 777", lat: -19.912494, lon: -43.931667 };
+const LOTE = { nome: "Rua Pouso Alegre, 1500", lat: -19.912598, lon: -43.925304 };
 const ler = (p) => JSON.parse(fs.readFileSync(p, "utf8"));
 const grava = (nome, obj) => { const s = JSON.stringify(obj); fs.writeFileSync(path.join(SAIDA, nome), s); console.log(nome, (Buffer.byteLength(s) / 1024).toFixed(1) + " KB"); };
 const KX = 111320 * Math.cos((LOTE.lat * Math.PI) / 180), KY = 110540;

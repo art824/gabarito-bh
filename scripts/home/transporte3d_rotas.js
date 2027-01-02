@@ -3,7 +3,7 @@
 "use strict";
 const fs = require("fs"), path = require("path");
 const RAIZ = path.resolve(__dirname, "..", ".."), EST = path.join(RAIZ, "webapp", "static");
-const LOTE = { nome: "R. Célio de Castro, 777", lat: -19.912494, lon: -43.931667 };
+const LOTE = { nome: "R. Pouso Alegre, 1500", lat: -19.912598, lon: -43.925304 };
 const KX = 111320 * Math.cos((LOTE.lat * Math.PI) / 180), KY = 110540, h = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const xy = (lon, lat) => [(lon - LOTE.lon) * KX, (lat - LOTE.lat) * KY];
 

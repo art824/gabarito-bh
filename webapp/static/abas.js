@@ -155,6 +155,65 @@ window.gabCaixaLote = function () {
     if (ficha) try { sessionStorage.removeItem(CHAVE); } catch (e) {}
     return;
   }
+  /* celular (pedido do Arthur, 02/01/2027): tocar num item sobe a página e o mapa cobre a tela só com aquilo; ao fechar,
+     volta para o ponto em que a pessoa estava. Devolve false no computador. A tela cheia é a do mapa (window.GabMapa). */
+  var voltarPara = null, vezCheio = 0;
+  window.gabNoMapa = function (titulo) {
+    var el = document.getElementById("mapa-lote");
+    if (!el || !window.matchMedia("screen and (max-width: 899px)").matches) return false;
+    var G = window.GabMapa, n = ++vezCheio, t0 = Date.now(), navAlto = document.querySelector("nav");
+    if (G && G.cheio && el.classList.contains("cheio")) return true;
+    var antes = window.pageYOffset;
+    var topo = Math.max(0, el.getBoundingClientRect().top + antes - (navAlto ? navAlto.offsetHeight : 0));
+    window.scrollTo({ top: Math.min(antes, topo), behavior: "smooth" });
+    if (!G || !G.cheio) return true;   // sem tela cheia: pelo menos o mapa fica à vista
+    voltarPara = antes;
+    (function subir() {
+      if (n !== vezCheio) return;
+      if (window.pageYOffset > topo + 2 && Date.now() - t0 < 600) return void requestAnimationFrame(subir);
+      G.cheio(titulo);
+    })();
+    return true;
+  };
+  function devolver() {
+    if (voltarPara === null) return;
+    var y = voltarPara; voltarPara = null; vezCheio++;
+    setTimeout(function () { window.scrollTo({ top: y, behavior: "instant" }); }, 60);
+  }
+  window.addEventListener("gab:mapa-fechado", devolver);
+  document.addEventListener("gab:mapa-fechado", devolver);
+
+  /* celular: um aviso acima das abas diz o que há mais abaixo; some assim que a pessoa rola */
+  (function () {
+    var nomes = ["lei", "transporte", "entorno", "mercado"], aviso = document.createElement("button"), relogio = 0;
+    aviso.type = "button"; aviso.className = "role-mais"; aviso.innerHTML = '<span></span><i aria-hidden="true">↓</i>';
+    document.body.appendChild(aviso);
+    var alvo = null;
+    function medir() {
+      var aba = ficha.getAttribute("data-aba"), limite = window.innerHeight - barra.offsetHeight - 40;
+      alvo = null;
+      if (nomes.indexOf(aba) >= 0 && window.matchMedia("screen and (max-width: 899px)").matches && window.pageYOffset < 60) {
+        var raiz = aba === "lei" ? ficha : ficha.querySelector(":scope > .aba-" + aba);
+        var hs = raiz ? raiz.querySelectorAll("h3, h4") : [];
+        for (var i = 0; i < hs.length; i++) {
+          var r = hs[i].getBoundingClientRect();
+          if (r.height && r.top > limite && !hs[i].closest("dialog, .aba-sai, .ent-det")) { alvo = hs[i]; break; }
+        }
+      }
+      if (alvo) aviso.firstChild.textContent = "Role: " + [].filter.call(alvo.childNodes, function (n) { return n.nodeName !== "BUTTON"; }).map(function (n) { return n.textContent; }).join("").trim();
+      aviso.classList.toggle("ve", !!alvo);
+    }
+    function logo(ms) { clearTimeout(relogio); relogio = setTimeout(medir, ms); }
+    aviso.addEventListener("click", function () {
+      if (alvo) window.scrollTo({ top: alvo.getBoundingClientRect().top + window.pageYOffset - 150, behavior: "smooth" });
+    });
+    window.addEventListener("scroll", function () { if (window.pageYOffset >= 60) aviso.classList.remove("ve"); else logo(120); }, { passive: true });
+    window.addEventListener("resize", function () { logo(200); });
+    new MutationObserver(function () { aviso.classList.remove("ve"); logo(700); }).observe(ficha, { attributes: true, attributeFilter: ["data-aba"] });
+    if (window.ResizeObserver) new ResizeObserver(function () { logo(300); }).observe(ficha);
+    logo(1200);
+  })();
+
   var nav = document.querySelector("nav");
   function medirNav() { document.documentElement.style.setProperty("--nav-h", nav.offsetHeight + "px"); }
   if (nav) { medirNav(); if (window.ResizeObserver) new ResizeObserver(medirNav).observe(nav); }

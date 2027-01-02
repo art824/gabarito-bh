@@ -1,25 +1,25 @@
 /* Cenas 3D das versões de entrada, sobre a maquete da home (maquete.js): o quarteirão (perto3d.bin) e a cidade (cidade3d.bin).
    HeroCenas(raiz, { livre(W, H), aoMostrar(k) }) -> { vai(k), k() }. Só a cena visível desenha; a da cidade só baixa quando é pedida.
-   Exemplo real: R. Célio de Castro, 777. Os números vêm dos mesmos dados dos quadros da página. */
+   Exemplo real: R. Pouso Alegre, 1500 (sem proteção cultural). Os números vêm dos mesmos dados dos quadros da página. */
 (function () {
   "use strict";
   var TXT = {
     "a-ficha": ["1 busca", "zona, altura e afastamentos do lote"],
-    "baixar-cad": ["35 m", "de desnível no entorno, para baixar em 3D"],
+    "baixar-cad": ["38 m", "de desnível no entorno, para baixar em 3D"],
     "potencial": ["CA", "quantas vezes o terreno dá para construir", "Ilustração: cada folha é uma vez o terreno"],
     "estudos": ["", "de sol hoje em BH. Depois, o vento e o que cabe", "Vento medido na Pampulha · desvio ilustrativo"],
-    "por-perto": ["3 min", "a pé até a escola mais próxima", "Estimado em linha reta"],
-    "transporte": ["12 min", "de ônibus até o Centro", "Horários programados, sem trânsito"],
+    "por-perto": ["5 min", "a pé até a escola mais próxima", "Estimado em linha reta"],
+    "transporte": ["17 min", "de ônibus até o Centro", "Horários programados, sem trânsito"],
     "mercado": ["R$ 4.884", "o m² de apartamento na Floresta", "ITBI, 12/2024 a 11/2026. Não é o preço do lote"],
     "encontrar": ["23%", "dos lotes da Centro-Sul passam de 2× o terreno"]
   };
-  var QUADRA = ["a-ficha", "baixar-cad", "potencial", "estudos", "por-perto"], CIDADE = ["transporte", "mercado", "encontrar"];
+  var QUADRA = ["a-ficha", "baixar-cad", "estudos", "potencial", "por-perto"], CIDADE = ["transporte", "mercado", "encontrar"];
   /* o mesmo endereço (com ?v=) que a seção de baixo usa, para o arquivo não ser baixado duas vezes */
   function bin(a, nome) { var e = document.querySelector("[data-" + a + "]"); return e ? e.getAttribute("data-" + a) : "/static/home/" + nome; }
   var mercado = null, regionais = null, vento = null, pedido = false;
 
   /* ---------- sol: posição de verdade para hoje no lote de exemplo (mesma conta da NOAA usada em sol.js) ---------- */
-  var RAD = Math.PI / 180, LAT = -19.912494, LON = -43.931667, HOJE = new Date();
+  var RAD = Math.PI / 180, LAT = -19.912598, LON = -43.925304, HOJE = new Date();
   function sol(mes, dia, minutos) {   // horário de Brasília; devolve a direção (leste, norte, cima)
     var d = (Date.UTC(HOJE.getFullYear(), mes - 1, dia) + (minutos + 180) * 60000) / 86400000 + 2440587.5 - 2451545;
     var g = (357.529 + .98560028 * d) * RAD, L = (280.459 + .98564736 * d + 1.915 * Math.sin(g) + .02 * Math.sin(2 * g)) * RAD, e = (23.439 - 36e-8 * d) * RAD;
@@ -177,7 +177,7 @@
   }
 
   function passoCidade(k, cab) {
-    var p = { k: k, acende: 0 }, LOTE = [4, 25, 14];
+    var p = { k: k, acende: 0 }, LOTE = [1, 3, 14];
     function denso(P) { var S = [[P[0][0], P[0][1], 14]], i, j; for (i = 1; i < P.length; i++) { var a = P[i - 1], b = P[i], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 60)); for (j = 1; j <= n; j++) S.push([a[0] + (b[0] - a[0]) * j / n, a[1] + (b[1] - a[1]) * j / n, 14]); } return S; }
     function marca(c, f) { var q = c.chao(LOTE); c.forma(c.disco(c.M, q, 10), c.cor.papel, f); c.forma(c.disco(c.M, q, 7), c.cor.terra, f); c.etiqueta("lote", "O lote", true); c.poe(c.M, "lote", q, f); }
     if (k === "transporte") {
@@ -253,7 +253,7 @@
       if (cidade) { cfg.massa = function (d) { return Math.min(1, Math.max(0, (d - 5000) / 7000)); }; cfg.relevo = function (d) { return Math.min(3.4, Math.max(1, .4 + d / 5500)); }; cfg.zs = function (d) { return Math.min(3, Math.max(1, .5 + d / 6000)); };
         if (!mercado) fetch(base + "mercado.json").then(function (r) { return r.json(); }).then(function (j) { mercado = j; }).catch(function () {});
         if (!regionais) fetch("/static/onde-regionais.json").then(function (r) { return r.json(); }).then(function (j) {   // graus para metros a partir do lote de exemplo (mesma origem da maquete)
-          var LAT = -19.912494, LON = -43.931667, KX = 111320 * Math.cos(LAT * Math.PI / 180), KY = 110540;
+          var LAT = -19.912598, LON = -43.925304, KX = 111320 * Math.cos(LAT * Math.PI / 180), KY = 110540;
           regionais = j.regionais.map(function (r) { return { nome: r.nome, aneis: r.aneis.map(function (a) { return a.filter(function (_, i) { return i % 3 === 0; }).map(function (q) { return [(q[0] - LON) * KX, (q[1] - LAT) * KY]; }); }) }; });
         }).catch(function () {}); }
       f.maq = window.Maquete(f, cfg);

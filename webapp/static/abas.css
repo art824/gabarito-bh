@@ -102,3 +102,26 @@
   html.cel3.cel-mapa .ebx, html.cel3.cel-mapa footer, html.cel3.cel-mapa .doacao-cartao { display: none !important; }
 }
 @media screen and (max-width: 899px) and (max-height: 700px) { html.cel1.no-estudo #mapa-lote, html.cel1 .no-estudo #mapa-lote { height: 44vh !important; } }   /* tela baixa: sobra lugar para os controles */
+
+/* celular: "role para ver mais" acima das abas, e o cartão do mapa quando ele está em tela cheia */
+.role-mais { display: none; }
+@media screen and (max-width: 899px) {
+  .role-mais { display: flex; position: fixed; left: 50%; bottom: calc(var(--cel-pe, 56px) + 10px); z-index: 59; align-items: center; gap: 10px; min-height: 40px; max-width: calc(100% - 32px); padding: 8px 14px; white-space: nowrap; background: var(--tinta); color: var(--papel-vivo); border: 0; border-radius: 0; font: 700 13px var(--sans); cursor: pointer; opacity: 0; visibility: hidden; transform: translate(-50%, 8px); transition: opacity .35s ease, transform .35s ease, visibility 0s .35s; }
+  .role-mais.ve { opacity: 1; visibility: visible; transform: translate(-50%, 0); transition: opacity .35s ease, transform .35s ease; }
+  .role-mais span { overflow: hidden; text-overflow: ellipsis; }
+  .role-mais i { font-style: normal; }
+  html.mapa-cheio .role-mais { display: none; }
+  .mapa-lote.cheio .tp-faixa, .mapa-lote.cheio .ent-faixa, .mapa-lote.cheio .mk-cartao { bottom: calc(40px + env(safe-area-inset-bottom, 0px)); left: 12px; right: 12px; max-width: none; }
+  .consulta-topo #mapa-lote.mapa-lote.cheio.com-mercado { height: 100dvh !important; --faixa-b: 96px !important; --faixa-t: 64px !important; }
+  .consulta-topo #mapa-lote.mapa-lote.cheio.com-mercado > :is(.gm-cartao, .gm-ctl, .mk-cartao) { visibility: visible !important; opacity: 1 !important; z-index: 41; }
+  .mapa-lote.cheio .tp-seta, .mapa-lote.cheio .tp-rot .tp-cartela { display: none; }
+}
+.mk-cartao { display: none; }
+@media screen and (max-width: 899px) {
+  .mapa-lote.cheio .mk-cartao { display: flex; position: absolute; z-index: 40; align-items: center; background: var(--papel-vivo); border: 1.5px solid var(--tinta); color: var(--tinta); }
+  .mk-cartao div { flex: 1; padding: 9px 12px 10px; }
+  .mk-cartao b { display: block; font: 600 14px/1.3 var(--sans); }
+  .mk-cartao span { display: block; font: 400 12.5px/1.6 var(--sans); color: var(--tinta-2); }
+  .mk-cartao button { flex: none; width: 44px; align-self: stretch; border: 0; background: transparent; color: inherit; font: 400 22px/1 var(--sans); cursor: pointer; }
+  .mkf-barras li[data-k] { cursor: pointer; }
+}

@@ -135,9 +135,9 @@
     estudar: function (q) {
       var e = G.estudar(), b = G.basico, x = G.maximo, dois = b && x > b, cM = parseFloat(String(G.caM).replace(",", ".")), cB = parseFloat(String(G.caB).replace(",", "."));
       var semMax = b && !x && cM > cB;   // há coeficiente máximo, mas a ficha não fecha o potencial dele neste lote
-      var r = { n: e.n, c: dois ? "Até " + n0(x) + "\u00a0m² em teoria" : e.n, s: dois ? "de construção em teoria" : e.s + (semMax ? "; o máximo não foi verificado" : ""), v: barra(b, x), vm: barra(b, x), sm: dois ? "em teoria; acima de " + n0(b) + " é pago" : "", d: "Quantos m² e andares cabem de fato, onde bate sol e de onde vem o vento." };
+      var r = { n: "Sol e vento", c: "Sol e vento", s: "e viabilidade: " + (dois ? "até " + n0(x) + "\u00a0m² em teoria, acima de " + n0(b) + " é pago" : e.n + " " + e.s + (semMax ? "; o máximo não foi verificado" : "")), v: arcoSol(), vm: "", sm: "e viabilidade", d: "Onde bate sol, de onde vem o vento e quantos m² e andares cabem de fato." };
       if (q === "morar") return { n: "Sol e vento", s: "", v: arcoSol(), d: "A sombra dos vizinhos no lote, hora a hora, e de onde vem o vento." };
-      if (q === "comprar") { r.s = dois ? "de construção em teoria; o que passa do básico é potencial pago" : r.s; r.d = "Potencial não é projeto: recuos, altura e proteções podem reduzir. Os estudos testam."; }
+      if (q === "comprar") { r.d = "Potencial não é projeto: recuos, altura e proteções podem reduzir. Os estudos testam."; }
       if (q === "arquiteto") { r.d = "Volume com os afastamentos na altura que você escolher, planta, sol e vento."; }
       if (q === "estudante" && cB && dois && cM > cB) return { n: G.caM.replace(/,0$/, "") + " × o terreno", s: "É o coeficiente máximo: cada laje vale um terreno. A cheia não se paga, as outras sim.", sm: "no máximo; só a laje cheia não se paga", v: lajes(cM, cB), vm: lajes(cM, cB), d: "Em teoria: recuos, altura e proteções decidem o que cabe. Teste no estudo." };
       return r;

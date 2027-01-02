@@ -1,0 +1,45 @@
+/* botões iguais em todo mapa e vista 3D (gabmapa.js) */
+.gm-ctl { position: absolute; z-index: 5; top: var(--gm-topo, 10px); right: 10px; display: flex; flex-direction: column; background: var(--papel); border: 1.5px solid var(--tinta); transition: opacity .35s ease; }
+.gm-ctl button { width: 42px; height: 42px; margin: 0; padding: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 0; background: transparent; color: var(--tinta); font: 400 22px/1 var(--sans); cursor: pointer; transition: background-color .25s ease; }
+.gm-ctl button + button { border-top: 1px solid var(--tinta); }
+.gm-ctl.gm-ctl button[data-gm="3d"] { background: var(--tinta); color: var(--papel); font: 700 14px/1 var(--sans); }
+@media (hover: hover) { .gm-ctl button:hover { background: color-mix(in srgb, var(--terra) 14%, var(--papel)); } .gm-ctl.gm-ctl button[data-gm="3d"]:hover { background: color-mix(in srgb, var(--tinta) 86%, var(--papel)); } }
+.gm-ctl button:focus-visible { outline: 2px solid var(--terra); outline-offset: -3px; }
+.gm-dica { position: absolute; z-index: 6; left: 50%; top: 50%; transform: translate(-50%, -50%); width: max-content; max-width: calc(100% - 32px); box-sizing: border-box; padding: 12px 18px; text-align: center; pointer-events: none; font: 400 14px/1.45 var(--sans); color: #FBF6EC; background: rgba(20, 32, 44, .88); opacity: 0; transition: opacity .45s ease; }
+.gm-dica.visivel { opacity: 1; }
+@keyframes gm-surge { from { opacity: 0; } to { opacity: 1; } }
+.gm-cheio { position: fixed !important; inset: 0 !important; z-index: 3000 !important; width: 100vw !important; height: 100vh !important; height: 100dvh !important; max-width: none !important; max-height: none !important; margin: 0 !important; aspect-ratio: auto !important; animation: gm-surge .35s ease; }
+.gm-cheio > .gm-ctl { top: calc(12px + env(safe-area-inset-top, 0px)); }
+html.gm-travado, html.gm-travado body { overflow: hidden; }
+
+/* mapa da ficha */
+#mapa-lote .gm-ctl { top: calc(var(--faixa-t, 0px) + 8px); right: max(10px, calc(var(--borda-d, var(--borda, 20px)) - 10px)); }
+#mapa-lote.cheio .gm-ctl { top: calc(12px + env(safe-area-inset-top, 0px)); right: 10px; }
+html.no-estudo #mapa-lote:not(.cheio):not(.com-viab) > .gm-ctl, html.chegando #mapa-lote.chegada > .gm-ctl { opacity: 0; visibility: hidden; }
+#mapa-lote.com-viab .viab-sobre .est-bts { display: none; }
+/* o bloco do mapa cria a própria pilha: com uma vista em tela cheia, ele vem para a frente da ficha e da barra de abas */
+.gm-acima { z-index: 3000 !important; opacity: 1 !important; }
+.mapa-lote .gm-cartao { display: none; }
+.mapa-lote.cheio .gm-cartao { display: flex; position: absolute; z-index: 6; left: 10px; top: calc(12px + env(safe-area-inset-top, 0px)); max-width: min(520px, calc(100% - 78px)); align-items: stretch; background: var(--papel); border: 1.5px solid var(--tinta); animation: gm-surge .35s ease; }
+.gm-cartao span { align-self: center; padding: 8px 12px; font: 600 14px/1.35 var(--sans); color: var(--tinta); }
+.gm-cartao button { flex: none; width: 42px; min-height: 42px; margin: 0; padding: 0; border: 0; border-left: 1px solid var(--tinta); border-radius: 0; background: transparent; color: var(--tinta); display: flex; align-items: center; justify-content: center; cursor: pointer; transition: background-color .25s ease; }
+@media (hover: hover) { .gm-cartao button:hover { background: color-mix(in srgb, var(--terra) 14%, var(--papel)); } }
+.mapa-lote.cheio .maplibregl-ctrl-bottom-right { bottom: 0; right: 0; }
+
+/* vistas 3D dos estudos: os botões antigos saem, ficam os comuns */
+.gm-vista > .sol-mapa-bts { display: none !important; }
+.gm-vista:not(.gm-cheio) { --gm-topo: 10px; }
+
+/* Explorar: o controle mora na caixa do mapa */
+.voo > .gm-ctl { top: 70px; right: 10px; }
+.voo.gm-cheio > .gm-ctl { top: 70px; }
+@media print { .gm-ctl, .gm-cartao, .gm-dica { display: none !important; } }
+.voo.gm-cheio { background: var(--papel); }
+/* computador, ficha ao lado: em tela cheia o mapa cobre tudo de verdade */
+html.lado.mapa-cheio #mapa-lote.cheio, html.mapa-cheio #mapa-lote.cheio { position: fixed !important; inset: 0 !important; z-index: 3000 !important; width: 100vw !important; height: 100vh !important; height: 100dvh !important; left: 0 !important; top: 0 !important; }
+html.lado #mapa-lote.cheio::after { display: none; }
+html.lado #mapa-lote.cheio > .gm-cartao button { display: flex !important; }
+#mapa-lote.cheio { --faixa-t: 0px; }
+/* Mercado e Baixar: o palco (palco.css) esconde o que está sobre o mapa; os botões comuns ficam */
+#mapa-lote.palco-vai.com-mercado > .gm-ctl, #mapa-lote.palco-vai:not(:has(.palco-previa:not(.fora))) > .gm-ctl { opacity: 1 !important; visibility: visible !important; z-index: 31; }
+html.no-estudo #mapa-lote.palco-vai:not(.cheio):not(.com-viab) > .gm-ctl { opacity: 0 !important; visibility: hidden !important; }

@@ -27,14 +27,27 @@
         <button class="botao" type="submit">Consultar</button>
       </form>
     </div>
-    {% if erro %}
-    <div class="erro" data-tipo="{{ tipo_erro or 'outro' }}">{{ erro }}
-      {% if sugestao %}<br><b>{{ sugestao.nome }}</b><br><a class="botao botao-mini" href="{{ sugestao.url }}">Sim, abrir a ficha deste endereço</a>{% endif %}
-    </div>
+    {% if erro and sugestao %}
+    {# endereço escrito um pouco diferente: abre o mais provável e só depois pede para conferir (aviso em script.js) #}
+    <div class="erro" data-tipo="{{ tipo_erro or 'outro' }}">Abrindo o endereço mais provável…<br><a class="botao botao-mini" href="{{ sugestao.url }}">{{ sugestao.nome }}</a></div>
+    <form id="auto-sug" method="post" action="/consulta" hidden><input type="hidden" name="modo" value="endereco"><input type="hidden" name="endereco" value="{{ sugestao.nome }}">{% if ver %}<input type="hidden" name="ver" value="{{ ver }}">{% endif %}</form>
+    <script>
+    (function () {
+      var n = {{ sugestao.nome|tojson }}, nav = performance.getEntriesByType("navigation")[0];
+      if (nav && nav.type === "back_forward") return;   // "voltar" não é mandado de novo para a frente
+      try {
+        var g = JSON.parse(sessionStorage.getItem("gab-conferir") || "null"), repetiu = g && g.n === n && Date.now() - g.t < 30000;
+        sessionStorage.setItem("gab-conferir", JSON.stringify({ n: n, d: {{ endereco|tojson }}, t: Date.now() }));
+        if (repetiu) location.replace({{ sugestao.url|tojson }}); else document.getElementById("auto-sug").submit();
+      } catch (e) { /* sem sessionStorage: fica o link acima */ }
+    })();
+    </script>
+    {% elif erro %}
+    <div class="erro" data-tipo="{{ tipo_erro or 'outro' }}">{{ erro }}</div>
     {% endif %}
   </div>
   <div class="csx-pe">
-    <div class="csx-exemplo"><div class="hnum"></div><p>Exemplo: R. Célio de Castro, 777</p></div>
+    <div class="csx-exemplo"><div class="hnum"></div><p>Exemplo: R. Pouso Alegre, 1500</p></div>
     <p class="csx-aviso">Estudo preliminar: não substitui responsável técnico nem a consulta oficial à Prefeitura. Plano Diretor em revisão. <a href="/privacidade">Privacidade</a></p>
   </div>
 </div>

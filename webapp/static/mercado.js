@@ -366,16 +366,18 @@
        tamanho FINAL da caixa: a altura que o palco pediu e, se ela está voando entre a ficha de baixo e a do lado, a largura de destino */
     clearTimeout(enquadrar.t);
     var baixa = (window.innerWidth >= 700 && (altoMapa || mapaEl.clientHeight) < 450);   // mapa baixo: enquadra o bairro, os vizinhos aparecem em volta
-    var ks = modoCamera === "cidade" ? geo.map(function (o) { return o.k; }) : baixa ? [meu, sel] : [meu].concat(viz, [sel]);
+    var cheioCel = window.innerWidth < 900 && mapaEl.classList.contains("cheio");
+    var ks = cheioCel ? [sel] : modoCamera === "cidade" ? geo.map(function (o) { return o.k; }) : baixa ? [meu, sel] : [meu].concat(viz, [sel]);
     var cx = [Infinity, Infinity, -Infinity, -Infinity];
     ks.forEach(function (k) { var o = porChave[k]; if (!o) return; cx = [Math.min(cx[0], o.caixa[0]), Math.min(cx[1], o.caixa[1]), Math.max(cx[2], o.caixa[2]), Math.max(cx[3], o.caixa[3])]; });
     if (!isFinite(cx[0])) return;
-    var W = (window.gabVoo && window.gabVoo.width) || mapaEl.clientWidth, H = altoMapa || mapaEl.clientHeight, pe = parseFloat(mapaEl.style.getPropertyValue("--faixa-b")) || 0;
+    var W = (window.gabVoo && window.gabVoo.width) || mapaEl.clientWidth, H = cheioCel ? mapaEl.clientHeight : altoMapa || mapaEl.clientHeight, pe = parseFloat(mapaEl.style.getPropertyValue("--faixa-b")) || 0;
     var cima = W < 700 ? (legenda ? legenda.offsetHeight + 14 : 70) : 26, baixo = pe + (W < 700 ? 22 : 16);
     if (W >= 700) cima = Math.max(cima, (parseFloat(mapaEl.style.getPropertyValue("--faixa-t")) || 0) + 8);
     /* 01/01/2027: na tela de computador a ficha flutuante deixava --faixa-b (870 px) num mapa de 380 px, e a conta jogava a
        câmera para fora da cidade. Essa folga só vale se couber; senão, mede o que a busca e as abas cobrem de verdade */
-    if (pe > H * 0.5) {
+    if (cheioCel) { cima = 96; baixo = 160; }
+    else if (pe > H * 0.5) {
       var r = mapaEl.getBoundingClientRect(), ab = ficha.querySelector(".abas"), bu = document.querySelector(".consulta-topo .caixa-busca");
       if (bu && getComputedStyle(bu).visibility === "hidden") bu = null;
       var ta = ab ? ab.getBoundingClientRect().top - r.top : H, tb = bu && !ficha.matches('[data-aba="mercado"]') ? bu.getBoundingClientRect().bottom - r.top : 0;
@@ -386,6 +388,7 @@
     var z = Math.min(Math.log2((W - 30) / (512 * dx)), Math.log2(Math.max(80, H - cima - baixo) / (512 * dy)));
     if (modoCamera === "cidade") z += 0.35;   // BH é alta e estreita: deixa as pontas passarem um pouco para não virar um selo
     if (baixa && modoCamera !== "cidade") z -= 0.25;
+    if (cheioCel) z -= 0.3;
     z = Math.max(9, Math.min(14.2, z));
     var ym = (mercY(cx[1]) + mercY(cx[3])) / 2 - (cima - baixo) / 2 / (512 * Math.pow(2, z));
     var p = m.getPadding(), alvoCam = { center: [(cx[0] + cx[2]) / 2, latDe(ym)], zoom: z, pitch: 0, bearing: 0, duration: ms, easing: suave, essential: true };
@@ -515,6 +518,30 @@
     });
   });
   numero.addEventListener("click", function (e) { if (e.target.closest("[data-mk-voltar]")) selecionar(meu); });
+  /* celular: tocar num bairro da lista abre o mapa em tela cheia, só nele, com o cartão que se fecha */
+  var cartao = null;
+  function noMapa(e) {
+    var li = e.target.closest(".mkf-barras li[data-k]");
+    if (!li || window.innerWidth >= 900 || !dados) return;
+    tipo = li.getAttribute("data-t"); sel = li.getAttribute("data-k"); pintar(false); atualizarMapa();
+    var nome = nomeDe(sel);
+    if (!cartao) {
+      cartao = document.createElement("div"); cartao.className = "mk-cartao"; cartao.innerHTML = '<div></div><button type="button" aria-label="Fechar">\u00d7</button>';
+      cartao.querySelector("button").addEventListener("click", function () { if (window.GabMapa && window.GabMapa.fechar) window.GabMapa.fechar(); });
+      mapaEl.appendChild(cartao);
+    }
+    cartao.firstChild.innerHTML = "<b>" + esc(nome) + "</b><span>" + esc(li.querySelector("b").textContent + " por m² · " + (NOMES[tipo] || "")) + "</span>";
+    if (window.gabNoMapa) window.gabNoMapa("Mercado do bairro");
+  }
+  painel.addEventListener("click", noMapa);
+  painel.addEventListener("keydown", function (e) { if (e.key === "Enter") noMapa(e); });
+  var eraCheio = false;
+  new MutationObserver(function () {
+    var cheio = mapaEl.classList.contains("cheio");
+    if (cheio === eraCheio) return;
+    eraCheio = cheio;
+    setTimeout(function () { var m = gl(); if (!aberto || !m) return; m.resize(); enquadrar(700); }, 350);
+  }).observe(mapaEl, { attributes: true, attributeFilter: ["class"] });
   function daLinha(e) { var g = e.target.closest("[data-k]"); if (g) { e.preventDefault(); selecionar(g.getAttribute("data-k")); } }
   gViz.addEventListener("click", daLinha);
   gViz.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") daLinha(e); });

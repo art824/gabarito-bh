@@ -277,3 +277,20 @@ html[data-entrada="9"].e9-on #mapa-lote { bottom: 30px !important; }
   .e9[data-cel="3"] .e9-balao.e9-mercado .e9-tit b::after { content: " no bairro"; font-weight: 400; text-transform: none; letter-spacing: 0; }
   .e9[data-cel="3"] .e9-balao.esperando .e9-num { width: 70px; height: 18px; }
 }
+
+/* 02/01: o título de cada assunto manda no cartão (maior que o valor), com o ícone à esquerda */
+.e9 .e9-balao .e9-tit b, .e9 .e9-folha .e9-tit b { font: 600 21px/1.2 var(--serif); letter-spacing: 0; text-transform: none; }
+.e9 .e9-balao .e9-tit .e9-ico { display: block; width: 22px; height: 22px; }
+.e9 .e9-balao .e9-num, .e9 .tg .e9-num, .e9 .e9-balao.tp .e9-num { font-size: 18px; line-height: 1.2; }
+
+@media (max-width: 759px) {
+  /* névoa mais baixa e mais leve: o 3D aparece mais cedo */
+  html.e9-on #mapa-lote::after { background: linear-gradient(to bottom, var(--papel) 0, color-mix(in srgb, var(--papel) 85%, transparent) 80px, color-mix(in srgb, var(--papel) 35%, transparent) 140px, transparent 210px); }
+  .e9 .e9-balao .e9-tit { gap: 5px; }
+  .e9 .e9-balao .e9-tit b { font-size: 15px; white-space: nowrap; }
+  .e9 .e9-balao .e9-tit .e9-ico { width: 16px; height: 16px; }
+  .e9 .e9-balao .e9-num, .e9 .tg .e9-num, .e9 .e9-balao.tp .e9-num { font-size: 14px; line-height: 1.2; font-family: var(--sans); font-weight: 600; }
+  .e9[data-cel="1"] .e9-balao .e9-corpo { padding-left: 6px; padding-right: 4px; }
+  .e9[data-cel="1"] .e9-balao.para .e9-tit { padding-left: 6px; padding-right: 4px; margin-left: -6px; margin-right: -4px; }
+  .e9[data-cel="1"] .e9-balao.e9-estudar .e9-sub { display: block; font-size: 12px; margin-top: 1px; }
+}

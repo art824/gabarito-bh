@@ -310,7 +310,7 @@
         if (parado) return;
         quadro = requestAnimationFrame(passo);
         // fora da tela, ou durante um zoom: espera (e não conta para a medida de fluidez)
-        if (!visivel || el.classList.contains("palco-vai") || document.documentElement.classList.contains("no-estudo") || /entorno|transporte/.test((document.querySelector(".ficha") || el).getAttribute("data-aba")) || el.classList.contains("voando") || map.isMoving() || arrastando || !antes) { antes = agora; if (antes) vel = Math.min(vel, 0.2); return; }   // coberto pelo palco das abas
+        if (!visivel || el.classList.contains("palco-vai") || document.documentElement.classList.contains("no-estudo") || /entorno|transporte/.test((document.querySelector(".ficha") || el).getAttribute("data-aba")) || el.classList.contains("voando") || el.classList.contains("cheio") || document.documentElement.classList.contains("mapa-plano") || map.isMoving() || arrastando || !antes) { antes = agora; if (antes) vel = Math.min(vel, 0.2); return; }   // coberto pelo palco das abas
         if (agora - antes < 10) return;   // telas de 120/144 Hz: redesenhar a ~60 por segundo basta para este giro lento (metade do trabalho da placa)
         var gap = agora - antes, dt = Math.min(gap, 50) / 1000;      // depois de um engasgo a câmera segue de onde estava, sem pulo
         antes = agora;
@@ -504,19 +504,13 @@
     /* girar com o dedo (ou o mouse): arrastar na horizontal gira o mapa, como na animação da home. O arrasto na
        vertical continua rolando a página (touch-action: pan-y no CSS). Enquanto a pessoa gira, o giro automático espera. */
     (function () {
-      var ini = null, GRAUS_POR_PX = 0.4, dedos = {};
-      var solta = function (e) { delete dedos[e.pointerId]; };
-      window.addEventListener("pointerup", solta); window.addEventListener("pointercancel", solta);
+      var ini = null, GRAUS_POR_PX = 0.4;
       el.addEventListener("pointerdown", function (e) {
         if (!podeGirar || morto || (e.pointerType === "mouse" && e.button !== 0)) return;
         var cheio = el.classList.contains("cheio");
         if (cheio && e.pointerType !== "touch") return;   // (nas abas Estudar/Levar o arrasto com o mouse também inclina)
         var noPalco = el.classList.contains("com-palco") && e.pointerType === "mouse";   // tela cheia no computador: os gestos do próprio mapa mandam
-        if (e.pointerType === "touch") {
-          if (e.isPrimary) dedos = {};
-          dedos[e.pointerId] = 1;
-          if (Object.keys(dedos).length > 1) { ini = null; arrastando = false; return; }   // dois dedos: é com o mapa
-        }
+        if (e.pointerType === "touch") return;   // no toque quem manda é o mapa: um dedo move (ou rola a página), dois giram e inclinam
 
         if (e.target.closest && e.target.closest("button, a, .maplibregl-ctrl, .exportar-fundo")) return;
         ini = { x: e.clientX, y: e.clientY, b: map.getBearing(), p: map.getPitch(), cheio: cheio || noPalco, id: e.pointerId, ativo: false };

@@ -245,6 +245,7 @@
   function escolheTipo(k) {
     solo = solo === k ? null : k; sel = null; hov = hi = null; voltaHover = null;
     estado(); pintar(); if (solo) enquadraTipo(solo, 900); else enquadrar(900);
+    if (solo && window.gabNoMapa) window.gabNoMapa(cat(solo).t);
   }
   function escolheLugar(k, id, doMapa) {
     var era = sel && sel.k === k && sel.id === id;
@@ -261,7 +262,7 @@
       if (window.innerWidth >= 900) setTimeout(function () { if (ativo) b.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, 420);   // depois que a lista abriu
     } else if (x) {
       enquadraPontos([x], 1000, 16.4);
-      if (window.innerWidth < 900) mostraMapa();
+      if (window.innerWidth < 900 && !(window.gabNoMapa && window.gabNoMapa(cat(k).t))) mostraMapa();
     } else if (solo) enquadraTipo(solo, 900); else enquadrar(900);
   }
   function mostraTudo() { solo = sel = hov = hi = null; voltaHover = null; estado(); pintar(); enquadrar(900); }
@@ -497,6 +498,7 @@
   /* parte do mapa que a ficha e a busca não cobrem */
   function folga() {
     var m = mapaEl.getBoundingClientRect(), f = ficha.getBoundingClientRect(), p = { top: 24, bottom: 24, left: 16, right: 16 };
+    if (mapaEl.classList.contains("cheio")) return { top: 96, bottom: 120, left: 40, right: 72 };
     if (window.innerWidth < 900) p.left = p.right = 52;   // os botões de zoom ficam na direita
     /* painel ao lado (qualquer lado e largura): a folga é a parte do mapa que ele cobre, lida na tela */
     if (window.innerWidth >= 900 && f.left < m.right && f.right > m.left && f.top - m.top < m.height * 0.3) {
@@ -600,7 +602,7 @@
     if (faixa) return;
     faixa = document.createElement("button"); faixa.type = "button"; faixa.className = "ent-faixa"; faixa.innerHTML = '<span></span><i aria-hidden="true">\u00d7</i>';
     faixa.style.setProperty("--pe", Math.max(12, mapaEl.getBoundingClientRect().bottom - ficha.getBoundingClientRect().top + 14) + "px");
-    faixa.addEventListener("click", function (e) { e.stopPropagation(); mostraTudo(); });
+    faixa.addEventListener("click", function (e) { e.stopPropagation(); if (mapaEl.classList.contains("cheio") && window.GabMapa) window.GabMapa.fechar(); mostraTudo(); });
     mapaEl.appendChild(faixa);
   }
   function depoisDoTema() { setTimeout(pintarTema, 0); }
@@ -636,6 +638,19 @@
   document.querySelectorAll('[data-aba="entorno"], [data-ir-aba="entorno"]').forEach(function (b) {
     ["pointerenter", "pointerdown", "focus"].forEach(function (ev) { b.addEventListener(ev, function () { carregar().catch(function () {}); }); });
   });
+  /* entrou ou saiu da tela cheia: reenquadra o que está escolhido */
+  var eraCheio = false;
+  new MutationObserver(function () {
+    var cheio = mapaEl.classList.contains("cheio");
+    if (cheio === eraCheio) return;
+    eraCheio = cheio;
+    clearTimeout(relogio); relogio = setTimeout(function () {
+      if (!ativo || !mapa) return;
+      mapa.resize();
+      var x = sel && acha(sel.k, sel.id);
+      if (x) enquadraPontos([x], 700, 16.4); else if (solo) enquadraTipo(solo, 700); else enquadrar(700);
+    }, 350);
+  }).observe(mapaEl, { attributes: true, attributeFilter: ["class"] });
   var atual = ficha.getAttribute("data-aba") || "lei";
   new MutationObserver(function () {
     var nova = ficha.getAttribute("data-aba") || "lei";

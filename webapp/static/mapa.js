@@ -629,8 +629,37 @@
     return largaPedida;
   }
 
+  /* os lotes vizinhos só aparecem de perto (afastado viravam uma mancha preta num raio pequeno), e acompanham a câmera: onde ela
+     for, busca a caixa de lotes daquele lugar, para cobrirem a tela toda */
+  var LOTES_DE = 16.3, cobertas = [], vistos = null, relogioLotes = 0;
   function mostrarVizinhos(map) {
-    try { map.setPaintProperty("vizinhos-linha", "line-opacity", 0.75); } catch (e) {}
+    try { map.setPaintProperty("vizinhos-linha", "line-opacity", ["interpolate", ["linear"], ["zoom"], LOTES_DE, 0, LOTES_DE + 0.5, 0.6]); } catch (e) {}
+    if (vistos) return;
+    vistos = {};
+    var cobrir = function () {
+      clearTimeout(relogioLotes);
+      relogioLotes = setTimeout(function () {
+        var fonte = map.getSource("ctm");
+        if (!fonte || map.getZoom() < LOTES_DE) return;
+        var c = map.unproject([el.clientWidth / 2, el.clientHeight / 2]), mx = 111320 * Math.cos(lat * Math.PI / 180);
+        var mpp = 78271.517 * Math.cos(lat * Math.PI / 180) / Math.pow(2, map.getZoom()), folga = map.getPitch() > 20 ? 2 : 1.2;
+        var rx = Math.min(1000, Math.ceil(el.clientWidth / 2 * mpp * folga)), ry = Math.min(450, Math.ceil(el.clientHeight / 2 * mpp * folga));
+        var dentro = cobertas.some(function (k) { return Math.abs(c.lng - k.lon) * mx + rx * 0.7 <= k.rx && Math.abs(c.lat - k.lat) * 110540 + ry * 0.7 <= k.ry; });
+        if (dentro) return;
+        var caixa = { lon: c.lng, lat: c.lat, rx: Math.min(1000, Math.ceil(rx * 1.4)), ry: Math.min(450, Math.ceil(ry * 1.4)) };
+        cobertas.push(caixa);
+        fetch("/consulta/mapa?lat=" + caixa.lat.toFixed(6) + "&lon=" + caixa.lon.toFixed(6) + "&rx=" + caixa.rx + "&ry=" + caixa.ry)
+          .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+          .then(function (d) {
+            var base = fonte._data && fonte._data.features ? fonte._data.features : [], tem = {};
+            var chave = function (f) { return JSON.stringify((f.geometry.coordinates[0] || [])[0]); };
+            base.forEach(function (f) { tem[chave(f)] = 1; });
+            var novos = (d.features || []).filter(function (f) { return f.properties.papel === "vizinho" && !tem[chave(f)]; });
+            if (novos.length) fonte.setData({ type: "FeatureCollection", features: base.concat(novos).slice(-9000) });
+          }).catch(function () { cobertas.splice(cobertas.indexOf(caixa), 1); });
+      }, 500);
+    };
+    map.on("moveend", cobrir); cobrir();
   }
 
   /* O MapLibre usa UM processo auxiliar no Chrome, e ele fazia fila: enquanto montava os ~37 mil prédios, nenhuma rua carregava e a descida
@@ -658,8 +687,9 @@
         // mapa QUASE PARADO (pedido do Arthur): nada de arrastar, girar ou pinçar;
         // só os botões + e − (zoom). A página rola normalmente por cima dele.
         interactive: true, scrollZoom: false, dragPan: false, dragRotate: false,
-        touchZoomRotate: false, doubleClickZoom: false, boxZoom: false, keyboard: false,
-        touchPitch: false, pitchWithRotate: false,
+        // no toque, dois dedos já giram, inclinam e aproximam; um dedo segue rolando a página (fora da tela cheia)
+        touchZoomRotate: toque, doubleClickZoom: false, boxZoom: false, keyboard: false,
+        touchPitch: toque, pitchWithRotate: false,
         maxZoom: 19.5, minZoom: chegando ? 9 : 13,
         pixelRatio: leve ? 1 : Math.min(window.devicePixelRatio || 1, toque ? 1.5 : 2)   // celular 2-3x: bem menos pixels com os prédios 3D (no toque 1,5), sem perda visível; PC segue até 2
       });
@@ -722,7 +752,6 @@
       };
       acender();
 
-      map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
 
       // enquadra o lote no meio da faixa visível (a máscara apaga as bordas)
       var lote = (dados.features || []).filter(function (f) { return f.properties.papel === "lote"; })[0];
@@ -835,83 +864,76 @@
   /* modo "tela cheia" (vizu): o mapa ocupa a janela inteira, a página não rola e só o endereço fica no canto
      de cima à esquerda. Não é a tela cheia nativa do navegador (o iPhone não tem): é o próprio bloco fixo. */
   function telaCheia(map) {
-    var end = el.getAttribute("data-endereco") || "";
-    var bt = document.createElement("button");
-    bt.type = "button"; bt.className = "mapa-tela-cheia";
-    var ICONE_ENTRAR = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-    var ICONE_SAIR = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>';
-    function rotulo(cheio) { bt.innerHTML = (cheio ? ICONE_SAIR : ICONE_ENTRAR) + "<span>" + (cheio ? "Sair" : "Tela cheia") + "</span>";
-      bt.setAttribute("aria-label", cheio ? "Sair da tela cheia" : "Tela cheia"); }
-    rotulo(false);
-    el.appendChild(bt);
-    var rotulado = null;
-    if (end) {
-      rotulado = document.createElement("div");
-      rotulado.className = "mapa-endereco"; rotulado.textContent = end;
-      el.appendChild(rotulado);
-    }
-    var cheio = false, ocupado = false, rolou = 0, camera = null, janela = null, dicaMostrada = false;
-    /* em tela cheia o mapa vira mapa de verdade: arrastar, pinçar, girar e inclinar. Fora dela volta a ficar parado
-       (a página rola por cima, decisão do dono). */
-    var GESTOS = ["dragPan", "touchZoomRotate", "touchPitch", "dragRotate", "scrollZoom", "doubleClickZoom"];
-    // no toque, com o 3D, um dedo GIRA (como fora da tela cheia; mapa-3d.js) e os dois dedos aproximam, torcem e inclinam
-    function gestos(on) { GESTOS.forEach(function (g) {
-      var liga = on && !(g === "dragPan" && window.matchMedia && window.matchMedia("(pointer: coarse)").matches && el.classList.contains("mapa-3d"));
-      try { map[g][liga ? "enable" : "disable"](); } catch (e) {} }); }
+    var end = el.getAttribute("data-endereco") || "Mapa do lote";
+    var cartao = document.createElement("div"); cartao.className = "gm-cartao";
+    cartao.innerHTML = '<span></span><button type="button" aria-label="Fechar"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.2"/></svg></button>';
+    el.appendChild(cartao);
+    var titulo = cartao.firstChild;
+    var cheio = false, ocupado = false, rolou = 0, camera = null, janela = null, resolver = [];
     var toque = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
-    function dica() {
-      if (dicaMostrada) return;
-      dicaMostrada = true;
-      try { if (sessionStorage.getItem("gab-dica-gestos")) return; sessionStorage.setItem("gab-dica-gestos", "1"); } catch (e) {}
-      var d = document.createElement("div");
-      d.className = "mapa-dica"; d.setAttribute("role", "status");
-      d.textContent = toque ? (el.classList.contains("mapa-3d") ? "Um dedo gira e inclina · dois dedos aproximam" : "Arraste para mover · pince para aproximar")
-        : "Arraste para mover · roda do mouse para aproximar · botão direito para girar e inclinar";
-      el.appendChild(d);
-      var tirar = function () {
-        if (!d.parentNode) return;
-        d.classList.remove("visivel");
-        setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, 500);
-        el.removeEventListener("pointerdown", tirar);
-      };
-      requestAnimationFrame(function () { requestAnimationFrame(function () { d.classList.add("visivel"); }); });
-      setTimeout(tirar, 5000);
-      el.addEventListener("pointerdown", tirar);
-    }
-    function alternar(peloHistorico) {
+    var html_ = document.documentElement;
+    var ctl = window.GabMapa.controles(el, {
+      zoom: function (f) { map.easeTo({ zoom: map.getZoom() + Math.log2(f) * 2, duration: 300, essential: true }); },
+      tres: function () { return map.getPitch() > 20; },
+      alternar3D: function () {
+        var tres = map.getPitch() <= 20;
+        html_.classList.toggle("mapa-plano", !tres);       // mapa-3d.js não volta a inclinar nem gira sozinho
+        map.easeTo({ pitch: tres ? 55 : 0, bearing: tres ? map.getBearing() : 0, duration: 800, essential: true });
+      },
+      cheio: function () { alternar(!cheio); }
+    });
+    map.on("pitchend", ctl.pintar); map.on("moveend", function () { ctl.pintar(); });
+    /* em tela cheia o mapa vira mapa de verdade: um dedo move; dois giram, inclinam e aproximam. Fora dela a página rola por cima. */
+    var GESTOS = ["dragPan", "touchZoomRotate", "touchPitch", "dragRotate", "scrollZoom", "doubleClickZoom"];
+    function gestos(on) { GESTOS.forEach(function (g) {
+      var liga = on || (toque && (g === "touchZoomRotate" || g === "touchPitch"));
+      try { map[g][liga ? "enable" : "disable"](); } catch (e) {} }); }
+    function alternar(quer, peloHistorico, jaJa) {
+      if (quer === cheio) return;
       if (ocupado) return;
       ocupado = true;
-      // saiu pelo botão, Esc ou "voltar": tira a entrada que pusemos no histórico (o "voltar" do Android fecha a tela cheia)
-      if (cheio && janela && window.GabaritoJanela && peloHistorico !== true) window.GabaritoJanela.fechou(janela);
-      if (cheio) janela = null;
+      // saiu pelo X, botão, Esc ou "voltar": tira a entrada que pusemos no histórico (o "voltar" do Android fecha a tela cheia)
+      if (!quer && janela && window.GabaritoJanela && !peloHistorico) window.GabaritoJanela.fechou(janela);
+      if (!quer) janela = null;
       el.classList.add("trocando");                 // esmaece, troca e volta: nada de salto
       setTimeout(function () {
-        cheio = !cheio;
+        cheio = quer;
         if (cheio) {
           rolou = window.pageYOffset;
           var c = map.getCenter();
-          camera = { center: [c.lng, c.lat], zoom: map.getZoom(), pitch: map.getPitch(), padding: map.getPadding(), largura: el.clientWidth };
-          if (window.GabaritoJanela) janela = window.GabaritoJanela.abrir(function () { if (cheio) { ocupado = false; alternar(true); } }, { semTrava: true });
+          camera = { center: [c.lng, c.lat], zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing(), padding: map.getPadding(), largura: el.clientWidth, plano: html_.classList.contains("mapa-plano"), minZoom: map.getMinZoom() };
+          if (window.GabaritoJanela) janela = window.GabaritoJanela.abrir(function () { if (cheio) { ocupado = false; alternar(false, true); } }, { semTrava: true });
+          map.setMinZoom(Math.min(13, map.getZoom()));
         }
-        document.documentElement.classList.toggle("mapa-cheio", cheio);
+        html_.classList.toggle("mapa-cheio", cheio);
         el.classList.toggle("cheio", cheio);
-        rotulo(cheio);
+        ctl.cheio(cheio);
         gestos(cheio);
         if (!cheio) window.scrollTo(0, rolou);
         map.resize();
         var f = faixa();
-        var pad = cheio ? { top: 0, bottom: 0, left: 0, right: 0 } : camera && camera.largura === el.clientWidth ? camera.padding : { top: f.t, bottom: f.b, left: 0, right: 0 };   // a mesma margem de antes de entrar
-        // de volta ao lugar: enquadramento de antes, DE UMA VEZ e ainda esmaecido. Animado, o giro do 3D cortava o movimento no meio e o
-        // lote ficava mais fora do centro a cada ida e volta
-        if (!cheio && camera) map.jumpTo({ center: camera.center, zoom: camera.zoom, pitch: camera.pitch, padding: pad });
-        else map.setPadding(pad);
+        var pad = cheio ? { top: 70, bottom: 30, left: 20, right: 60 } : camera && camera.largura === el.clientWidth ? camera.padding : { top: f.t, bottom: f.b, left: 0, right: 0 };
+        if (!cheio && camera) {
+          html_.classList.toggle("mapa-plano", camera.plano);
+          map.jumpTo({ center: camera.center, zoom: camera.zoom, pitch: camera.pitch, bearing: camera.bearing, padding: pad });
+          map.setMinZoom(camera.minZoom);
+        } else map.setPadding(pad);
         el.classList.remove("trocando");
-        if (cheio) dica();
-        setTimeout(function () { ocupado = false; }, 350);
-      }, 260);
+        ocupado = false;
+        if (cheio) { window.GabMapa.dica(el); document.dispatchEvent(new CustomEvent("gab:mapa-aberto")); resolver.splice(0).forEach(function (ok) { ok(true); }); }
+        else document.dispatchEvent(new CustomEvent("gab:mapa-fechado"));
+      }, jaJa ? 0 : 260);
     }
-    bt.addEventListener("click", function () { alternar(); });
-    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && cheio) alternar(); });
+    cartao.lastChild.addEventListener("click", function () { alternar(false); });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && cheio) alternar(false); });
+    /* devolve uma promessa: resolve quando o mapa já está no tamanho cheio (aí pode mandar a câmera) */
+    window.GabMapa.cheio = function (t) {
+      titulo.textContent = t || end;
+      if (cheio) return Promise.resolve(true);
+      return new Promise(function (ok) { resolver.push(ok); alternar(true); });
+    };
+    window.GabMapa.fechar = function () { alternar(false); };
+    titulo.textContent = end;
   }
 
   carregarCss(LIB_CSS);

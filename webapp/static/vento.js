@@ -359,7 +359,7 @@
     /* a câmera dos três estudos (v2.js): mesma altura e o lote do mesmo tamanho na tela; o rumo continua o de onde chega o vento */
     var CAM = window.GabaritoEstudoCamera;
     var zoom0 = CAM ? Math.max(0.5, Math.min(6, R * 0.68 / CAM.meia(raioLote))) : 1.12;
-    var cam = { az: 305, el: CAM ? CAM.el : 47, zoom: zoom0 }, camAlvo = null;
+    var cam = { az: 305, el: CAM ? CAM.el : 47, zoom: zoom0 }, camAlvo = null, pan = [0, 0];
     var obra, fach, H, ver = 0, rumos = [], feitos = 0, vista = null, vistaPedida = "", vistas_ = {}, pedidas = {}, mistura = [], rosa, res, culpado = -1;
 
     P.classList.add("vt-painel"); M.classList.add("vt-mapa");
@@ -711,7 +711,7 @@
       var asp = W / Ht || 1, meia = R * 0.68 / cam.zoom, mL = asp < 1 ? meia : meia * asp, mA = asp < 1 ? meia / asp : meia;
       var az = cam.az * RAD, el = cam.el * RAD, dir = [-Math.sin(az) * Math.cos(el), -Math.cos(az) * Math.cos(el), Math.sin(el)];
       var alvoZ = Math.min(H, 30) * 0.3;
-      var m = paralela([cx, cy, alvoZ], dir, mL, mA, R * 12);
+      var m = paralela([cx + pan[0], cy + pan[1], alvoZ], dir, mL, mA, R * 12);
       if (CAM) m[12] += 2 * CAM.desloc(M) / Math.max(1, W);   // ao lado, o lote no meio da parte que a ficha não cobre
       gl.viewport(0, 0, tela.width, tela.height); gl.clearColor(COR.fundo[0], COR.fundo[1], COR.fundo[2], 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND);
@@ -734,7 +734,7 @@
       }
       gl.depthMask(true); gl.bindVertexArray(null);
       // rótulos e agulha só mudam com a câmera ou o tamanho: com a câmera parada (o vento segue correndo) não se mexe no DOM
-      var chave = cam.az + "," + cam.el + "," + cam.zoom + "," + W + "," + Ht + "," + rotulos.length;
+      var chave = pan + "," + cam.az + "," + cam.el + "," + cam.zoom + "," + W + "," + Ht + "," + rotulos.length;
       if (chave !== ultChave) { ultChave = chave; posicionar(m, dir, W, Ht); }
       if (movendo || (G.f && !parado.matches)) pedirQuadro(); else antes = 0;
     }
@@ -786,20 +786,6 @@
         [].forEach.call(M.querySelectorAll("[data-vista]"), function (x) { x.setAttribute("aria-pressed", x === b); });
       }
     }
-    var dedos = {}, pinca = 0;
-    function baixa(ev) { tela.setPointerCapture(ev.pointerId); dedos[ev.pointerId] = [ev.clientX, ev.clientY]; camAlvo = null; pinca = 0; }
-    function sobe(ev) { delete dedos[ev.pointerId]; pinca = 0; }
-    function move(ev) {
-      var p = dedos[ev.pointerId]; if (!p) return;
-      var dx = ev.clientX - p[0], dy = ev.clientY - p[1]; p[0] = ev.clientX; p[1] = ev.clientY;
-      var ids = Object.keys(dedos);
-      if (ids.length > 1) {
-        var a = dedos[ids[0]], b = dedos[ids[1]], dist = Math.hypot(a[0] - b[0], a[1] - b[1]);
-        if (pinca) cam.zoom = Math.max(0.5, Math.min(6, cam.zoom * dist / pinca));
-        pinca = dist;
-      } else { cam.az = (cam.az + dx * 0.4 + 360) % 360; cam.el = Math.max(10, Math.min(89.9, cam.el + dy * 0.3)); }
-      pedirQuadro();
-    }
     function roda(ev) { ev.preventDefault(); camAlvo = null; cam.zoom = Math.max(0.5, Math.min(6, cam.zoom * Math.exp(-ev.deltaY * 0.0012))); pedirQuadro(); }
     function tecla(ev) {
       var k = ev.key, c = camAlvo || cam;
@@ -808,7 +794,24 @@
       ev.preventDefault();
     }
     P.addEventListener("click", clique); P.addEventListener("input", faixa); M.addEventListener("click", botoes);
-    tela.addEventListener("pointerdown", baixa); tela.addEventListener("pointerup", sobe); tela.addEventListener("pointercancel", sobe); tela.addEventListener("pointermove", move);
+    /* toque: um dedo move, dois giram, inclinam e aproximam (gabmapa.js) */
+    function zoomar(f) { camAlvo = null; cam.zoom = Math.max(0.5, Math.min(6, cam.zoom * f)); pedirQuadro(); }
+    window.GabMapa.gestos(tela, {
+      mover: function (dx, dy) {
+        var k = 2 * R * 0.68 / cam.zoom / Math.max(1, Math.min(M.clientWidth, M.clientHeight)), a = cam.az * RAD, se = Math.max(0.35, Math.sin(cam.el * RAD));
+        pan[0] += (-Math.cos(a) * dx + Math.sin(a) * dy / se) * k; pan[1] += (Math.sin(a) * dx + Math.cos(a) * dy / se) * k; camAlvo = null; pedirQuadro();
+      },
+      girar: function (a, e) { camAlvo = null; cam.az = (cam.az + a + 360) % 360; cam.el = Math.max(10, Math.min(89.9, cam.el + e)); pedirQuadro(); },
+      zoom: zoomar
+    });
+    M.classList.add("gm-vista");
+    [].forEach.call(M.querySelectorAll(":scope > .gm-ctl"), function (x) { x.remove(); });
+    var ctlVento = window.GabMapa.controles(M, {
+      zoom: function (f) { olhar(cam.az, cam.el, Math.max(0.5, Math.min(6, (camAlvo || cam).zoom * f))); },
+      tres: function () { return (camAlvo || cam).el < 80; },
+      alternar3D: function () { var b = M.querySelector('[data-vista="' + ((camAlvo || cam).el < 80 ? "topo" : "iso") + '"]'); if (b) b.click(); },
+      cheio: function () { window.GabMapa.telaCheia(M, function (on) { ctlVento.cheio(on); setTimeout(pedirQuadro, 60); }); }
+    });
     tela.addEventListener("wheel", roda, { passive: false }); tela.addEventListener("keydown", tecla);
     function volta() { antes = 0; pedirQuadro(); }
     document.addEventListener("visibilitychange", volta);

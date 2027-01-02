@@ -32,7 +32,7 @@
      mais; o que sai é o movimento de enfeite (o giro sozinho em volta do lote e os deslizes do CSS). */
   var calmo = !!(window.matchMedia && ({ matches: false }).matches);
   var FADE_MS = 900;       // o que entra e sai do mapa (máscara, contorno, bairros, lote) faz isto devagar, nunca de uma vez
-  var map = null, carregou = false, estado = "cidade", voando = false;
+  var map = null, ctl = null, carregou = false, estado = "cidade", voando = false;
   var ultimaM = null, ultimaRc = null, regGeo = null, rotulos = {}, nomesReg = O.regNomes.filter(function (n) { return n !== "Hipercentro"; });
   var V = ["coalesce", ["feature-state", "v"], 0];
   var ID = ["to-number", ["id"], 0], codsQ = {}, regSel = null;
@@ -311,26 +311,24 @@
     }
     try {
       
-      var seta = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4.500 12a7.500 7.500 0 1 0 2.600-5.700"/><path d="M7.600 2.800v4h4"/></svg>';
-      var seg = document.createElement("div"); seg.className = "maplibregl-ctrl voo-vista";
-      seg.innerHTML = '<div class="voo-seg" role="group" aria-label="Plano ou 3D"><button type="button" data-m="2" title="Mapa plano, visto de cima">2D</button><button type="button" data-m="3" title="Prédios em 3D">3D</button></div>' +
-        '<div class="voo-seg voo-giro" role="group" aria-label="Girar o mapa"><button type="button" data-g="-45" title="Girar para a esquerda" aria-label="Girar para a esquerda">' + seta + '</button><button type="button" class="esp" data-g="45" title="Girar para a direita" aria-label="Girar para a direita">' + seta + '</button></div>';
-      var marca = function () { seg.querySelectorAll("[data-m]").forEach(function (x) { var on = (x.dataset.m === "3") === tres; x.classList.toggle("ativa", on); x.setAttribute("aria-pressed", on); }); var gi = seg.querySelector(".voo-giro"); gi.classList.toggle("some", !tres); gi.inert = !tres; };
-      seg.addEventListener("click", function (e) {
-        var x = e.target.closest("button"); if (!x) return; pararGiro();
-        
-        if (x.dataset.g) { if (voando) return; giroAlvo = (map.isMoving() && giroAlvo != null ? giroAlvo : map.getBearing()) + +x.dataset.g; return void map.easeTo({ bearing: giroAlvo, duration: 600, easing: suave }); }
-        if ((x.dataset.m === "3") === tres) return;
-        tres = x.dataset.m === "3"; try { sessionStorage.setItem("onde3d", tres ? "1" : "0"); } catch (er) {}
-        marca(); map.dragRotate[tres ? "enable" : "disable"]();
+      var pintarCtl = function () { if (ctl) ctl.pintar(); };
+      var trocar3D = function () {
+        pararGiro();
+        tres = !tres; try { sessionStorage.setItem("onde3d", tres ? "1" : "0"); } catch (er) {}
+        map.dragRotate[tres ? "enable" : "disable"]();
         // no meio de um voo a troca vale também: a câmera vai para o mesmo destino, já no novo modo
         if (estado === "lote" || (estado === "bairro" && !recorte)) { interromper(); if (estado === "lote" && loteCentro) voar(cameraLote(900)); else voar({ pitch: P(55), bearing: tres ? map.getBearing() : 0, duration: 900 }); }
         else { interromper(); OndeVoo.painel(900); }
-        if (tres && !dicaGiro()) passo("Use as setas ou arraste com o botão direito para girar");
+        if (tres && !dicaGiro()) passo(O.toque ? "Gire e incline com dois dedos" : "Arraste com o botão direito para girar");
+      };
+      // os mesmos botões de todos os mapas do site (gabmapa.js)
+      ctl = window.GabMapa.controles(cel, {
+        zoom: function (f) { pararGiro(); gesto = performance.now(); map.easeTo({ zoom: map.getZoom() + Math.log2(f) * 2, duration: 400, easing: suave }); },
+        tres: function () { return tres; },
+        alternar3D: function () { trocar3D(); pintarCtl(); },
+        cheio: function () { window.GabMapa.telaCheia(cel, function (on) { ctl.cheio(on); setTimeout(function () { map.resize(); }, 60); }); }
       });
-      marca();
-      map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
-      map.addControl({ onAdd: function () { return seg; }, onRemove: function () { seg.remove(); } }, "top-right");
+      if (O.toque) window.GabMapa.dica(cel);
       if (!tres) map.dragRotate.disable();
     } catch (e) {}
     map.on("click", clique);

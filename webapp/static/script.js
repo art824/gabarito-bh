@@ -603,6 +603,29 @@
     document.documentElement.classList.remove("chegando");
     try { sessionStorage.removeItem("gab-chegada"); } catch (e) {}
   }
+  /* endereço escrito um pouco diferente (_consulta_hero.html): a ficha do mais provável já abriu; agora pede para conferir, com X */
+  (function () {
+    if (!document.getElementById("mapa-lote")) return;
+    var g = null;
+    try { g = JSON.parse(sessionStorage.getItem("gab-conferir") || "null"); sessionStorage.removeItem("gab-conferir"); } catch (e) {}
+    if (!g || Date.now() - g.t > 120000) return;
+    (function espera() {
+      if (document.documentElement.classList.contains("chegando")) { setTimeout(espera, 300); return; }
+      var a = document.createElement("div"), p = document.createElement("p"), b = document.createElement("b"), x = document.createElement("button");
+      a.setAttribute("role", "status");
+      a.style.cssText = "position:fixed;z-index:3200;left:50%;transform:translateX(-50%);top:calc(var(--nav-h, 74px) + 8px);box-sizing:border-box;width:min(520px,calc(100% - 20px));display:flex;align-items:flex-start;gap:8px;padding:10px 6px 10px 14px;background:var(--papel-vivo);color:var(--tinta);border:2px solid var(--terra);box-shadow:0 10px 28px rgba(0,0,0,.28);font:500 14px/1.4 var(--sans);opacity:0;transition:opacity .35s ease";
+      p.style.cssText = "margin:0;flex:1";
+      b.textContent = "Confira se é o seu lote. ";
+      p.appendChild(b);
+      p.appendChild(document.createTextNode("Você escreveu “" + g.d + "” e abrimos " + g.n.replace(/, Brasil$/, "") + "."));
+      x.type = "button"; x.textContent = "×"; x.setAttribute("aria-label", "Fechar aviso");
+      x.style.cssText = "flex:none;width:40px;height:40px;margin:-6px 0 0;padding:0;border:0;background:none;color:var(--tinta);font:400 26px/1 var(--sans);cursor:pointer";
+      x.addEventListener("click", function () { a.style.opacity = 0; setTimeout(function () { a.remove(); }, 350); });
+      a.appendChild(p); a.appendChild(x); document.body.appendChild(a);
+      void a.offsetWidth; a.style.opacity = 1;
+    })();
+  })();
+
   var buscaHero = document.querySelector(".busca-hero");
   var overlayCarregando = document.getElementById("carregando-overlay");
   if (buscaHero && overlayCarregando) {

@@ -389,6 +389,8 @@
       return `<b>${minDe(d)} min até ${esc(nomeDestino(d))}</b><span>${anda ? "a pé" : d.viagem.etapas.filter((e) => e.min > 0 || e.t === "via").map((e) => (e.t === "via" ? `<i style="background:${corPerna(e.r, ++n)}">${esc(nomeLinha(e.r))}</i> ${e.min}` : `${e.min} ${e.t === "pe" ? "a pé" : "espera"}`)).join(" <em>·</em> ")}</span>`; }
     if (E.alc) return `<b>Alcance ${horario()}</b><span class="tp-legenda">${legenda().replace(/até /g, "")}</span>`;
     if (E.metro) { const m = metroPerto(rede); return `<b>Metrô ${esc(m.n)}</b><span>${aPe(m.d)} min a pé</span>`; }
+    const q = window.innerWidth < 900 && E.ponto != null && pontoDe(E.ponto);
+    if (q && E.sel == null) return `<b>${esc(q.nome)}</b><span>${aPe(q.d)} min a pé · ${q.linhas.length} ${q.linhas.length === 1 ? "linha" : "linhas"}</span>`;
     if (E.sel != null) { const l = escolhidas().find((x) => x.r === E.sel) || res.linhas.find((x) => x.r === E.sel); if (l) return `<b><i>${esc(nomeLinha(l.r))}</i> ${esc(nomeLongo(l.l))}</b><span>${curto(l.f)}</span>`; }
     return "";
   }
@@ -633,6 +635,9 @@
   function folga() {
     const m = elMapa.getBoundingClientRect(), f = ficha.getBoundingClientRect(), nav = document.querySelector("nav");
     const p = { top: 40, bottom: 40, left: 32, right: 64 };
+    if (elMapa.classList.contains("cheio")) {   // tela cheia: título e botões em cima, cartão e botões embaixo
+      return { p: { top: 96, bottom: 70 + (faixa && faixa.classList.contains("ve") ? faixa.offsetHeight : 0), left: 40, right: 72 }, w: m.width, h: m.height };
+    }
     p.top = Math.max(p.top, (nav ? nav.getBoundingClientRect().bottom : 0) - m.top + 16, (parseFloat(elMapa.style.getPropertyValue("--faixa-t")) || 0) + 16);
     /* painel ao lado (em qualquer dos dois lados, com qualquer largura): a folga é a parte do mapa que ele cobre, lida na tela */
     if (window.innerWidth >= 900 && f.left < m.right && f.right > m.left && f.top - m.top < m.height * 0.3) {
@@ -673,7 +678,9 @@
     const c = [LON, LAT, LON, LAT];
     if (mostra.alc) { for (const q of M.alcance(res.tempo, [atual().alc])) { c[0] = Math.min(c[0], q.x); c[1] = Math.min(c[1], q.y); c[2] = Math.max(c[2], q.x); c[3] = Math.max(c[3], q.y); } return enquadra(c, 15, ms); }
     /* abertura: 5 a 8 min a pé em volta do lote, e sempre o ponto mais perto dentro do quadro */
-    const pt = pontoDe(atual().ponto), raio = Math.max(raioAberto(), pontos.length ? pontos[0].d * 1.15 : 0, pt ? pt.d * 1.1 : 0);
+    const pt = pontoDe(atual().ponto);
+    if (pt && elMapa.classList.contains("cheio")) return enquadra([Math.min(LON, pt.lon), Math.min(LAT, pt.lat), Math.max(LON, pt.lon), Math.max(LAT, pt.lat)], 16.8, ms);   // só o lote e o ponto tocado
+    const raio = Math.max(raioAberto(), pontos.length ? pontos[0].d * 1.15 : 0, pt ? pt.d * 1.1 : 0);
     const dLat = raio / 110540, dLon = raio / (111320 * Math.cos((LAT * Math.PI) / 180));
     const q = [LON - dLon, LAT - dLat, LON + dLon, LAT + dLat], L = window.gabCaixaLote && window.gabCaixaLote();
     enquadra(L ? [Math.min(q[0], L[0]), Math.min(q[1], L[1]), Math.max(q[2], L[2]), Math.max(q[3], L[3])] : q, 16.5, ms);
@@ -714,9 +721,21 @@
       faixa = document.createElement("div"); faixa.className = "tp-faixa"; faixa.innerHTML = `<button type="button" data-faixa="volta" aria-label="Voltar aos detalhes na ficha"></button><button type="button" data-faixa="fecha" aria-label="Fechar e mostrar os pontos"><span aria-hidden="true"></span></button>`;
       faixa.style.setProperty("--pe", Math.max(8, elMapa.getBoundingClientRect().bottom - ficha.getBoundingClientRect().top + 26) + "px"); elMapa.appendChild(faixa);
       faixa.addEventListener("click", (ev) => { const b = ev.target.closest("[data-faixa]"); if (!b) return;
+        if (elMapa.classList.contains("cheio") && window.GabMapa) { window.GabMapa.fechar(); if (b.dataset.faixa === "fecha") solta(); return; }
         if (b.dataset.faixa === "fecha") return solta();
         const x = painel.querySelector('[data-tp="dest"][aria-pressed="true"], [data-tp="linha"][aria-pressed="true"], [data-tp="metro"][aria-pressed="true"], [data-tp="alc"][aria-pressed="true"]'); if (x) x.scrollIntoView({ block: "center", behavior: "smooth" }); });
       marca();
+      /* entrou ou saiu da tela cheia: reenquadra o que está escolhido e, lá, deixa só o ponto tocado */
+      let eraCheio = elMapa.classList.contains("cheio"), relogioCheio = 0;
+      const deCheio = new MutationObserver(() => {
+        const cheio = elMapa.classList.contains("cheio"); if (cheio === eraCheio) return; eraCheio = cheio;
+        const so = cheio && window.innerWidth < 900 && E.ponto != null && vista().tipo === "pontos" ? ["==", ["get", "s"], E.ponto] : null;
+        for (const id of ["tp-pontos", "tp-pontos-nome"]) if (m.getLayer(id)) m.setFilter(id, so);
+        if (perto1) perto1.getElement().style.display = so ? "none" : "";
+        clearTimeout(relogioCheio); relogioCheio = setTimeout(() => { if (ativa && mapa) { m.resize(); enquadraAtual(700); } }, 350);
+      });
+      deCheio.observe(elMapa, { attributes: true, attributeFilter: ["class"] });
+      ligado.push(() => { deCheio.disconnect(); clearTimeout(relogioCheio); for (const id of ["tp-pontos", "tp-pontos-nome"]) if (m.getLayer(id)) m.setFilter(id, null); });
       let sobre = null;
       ouve(m, "mousemove", "tp-pontos-alvo", (ev) => { if (!mostra.pontos) return; let b = null, dm = 1e9;
         for (const f of ev.features || []) { const p = m.project(f.geometry.coordinates), d = Math.hypot(p.x - ev.point.x, p.y - ev.point.y); if (d < dm) { dm = d; b = f.properties.s; } }
@@ -775,7 +794,7 @@
     else if (a === "alc") { E.alc = +v; if (!E.alc) calado = b; }
     else if (a === "ponto") { E.ponto = era.ponto === +v ? null : +v; if (E.ponto == null) calado = b; pontoMudou(era.ponto); }
     marca(); aplica(900); rotula(E.ponto);
-    if (window.innerWidth < 900 && vista().tipo !== "pontos" && (a === "dest" || a === "linha" || a === "metro" || a === "alc")) mostraMapa();
+    if (window.innerWidth < 900 && (vista().tipo !== "pontos" || E.ponto != null) && (a === "dest" || a === "linha" || a === "metro" || a === "alc" || a === "ponto")) mostraMapa();
     else if (a === "dest" && E.dest != null) setTimeout(() => { const p = painel.querySelector('[data-dobra="r"].aberta'); if (p && ativa) p.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, 600);
   });
   /* ---------- "ir até": o endereço vai para a mesma busca do site (/consulta/local); nome de lugar, para as listas do "Por perto" ---------- */
@@ -823,9 +842,12 @@
     if (d && temCaminho(d)) E.dest = iMeu(); else E.dest = antes;
     aviso.textContent = lugar ? (semAcento(lugar.n) === semAcento(texto) ? (/\d/.test(texto) ? "" : "Sem o número, o ponto na rua é aproximado.") : "Achei: " + lugar.n + ".") : NV + ": " + falha;
     refaz("m"); marca(); aplica(900); campo.blur();
+    if (window.innerWidth < 900 && d && E.dest === iMeu()) mostraMapa();
   });
   /* celular: o mapa fica acima da ficha; se ele saiu da tela, volta para a vista */
   function mostraMapa() {
+    const titulo = E.dest != null ? "Quanto tempo leva" : E.alc ? "Até onde dá para chegar" : E.metro ? "Metrô mais perto" : E.sel != null ? "Linha perto do lote" : "Ponto perto do lote";
+    if (window.gabNoMapa && window.gabNoMapa(titulo)) return;
     const r = elMapa.getBoundingClientRect(), nav = document.querySelector("nav"), topo = nav ? Math.max(0, nav.getBoundingClientRect().bottom) : 0;
     if (r.bottom - topo < r.height * 0.55) window.scrollTo({ top: window.scrollY + r.top - topo, behavior: "smooth" });
   }

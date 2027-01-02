@@ -62,7 +62,7 @@
   function folga() {
     var m = mapaEl ? mapaEl.getBoundingClientRect() : { top: 0, left: 0, right: innerWidth, bottom: innerHeight, width: innerWidth };
     var f = { top: 16, bottom: 40, left: 16, right: 16 };
-    var pe = document.querySelector("#voo .voo-pe"), ctrl = document.querySelector("#voo .maplibregl-ctrl-top-right");
+    var pe = document.querySelector("#voo .voo-pe"), ctrl = document.querySelector("#voo .gm-ctl");
     f.top = cel() ? 14 : 28;
     if (ctrl && ctrl.offsetWidth) f.right = Math.max(f.right, m.right - ctrl.getBoundingClientRect().left + (cel() ? 8 : 20));   // a coluna de botões na borda direita
     if (pe && !cel()) f.bottom = Math.max(f.bottom, m.bottom - pe.getBoundingClientRect().top + 14);

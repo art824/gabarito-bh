@@ -199,7 +199,7 @@
   function ret(w, h, x, y) { x = x || 0; y = y || 0; return [[x - w / 2, y - h / 2], [x + w / 2, y - h / 2], [x + w / 2, y + h / 2], [x - w / 2, y + h / 2]]; }
   function anel(P) { return P.concat([P[0]]); }
   function pares(a) { var P = [], i; for (i = 0; i < a.length; i += 2) P.push([a[i], a[i + 1]]); return P; }
-  /* o quarteirão real do lote de exemplo (R. Célio de Castro, 777): metros, eixo do lote na vertical; de perto3d.bin */
+  /* o quarteirão real do lote de exemplo (R. Pouso Alegre, 1500): metros, eixo do lote na vertical; de perto3d.bin */
   var LOTE = pares([6.1, 31.3, -6.5, 30.9, -6.2, 10.4, -6.5, -29.5, 6.1, -28.9]);
   var MEU = pares([-5.1, 24, 4.8, 23.5, 5.4, -.6, 2.8, -.3, 3.5, -24.9, -4.6, -25.5]);
   var VIZINHOS = [[12, 19.8, -27.9, 20.2, 25.9, 28.4, 26, 28, -27.8], [12, 8.7, 24.5, 16.3, 24.9, 17.2, -28.1, 9, -28.1], [6, -18.1, -31.1, -18.4, -8.4, -10.1, -8.3, -9.4, -30.9],

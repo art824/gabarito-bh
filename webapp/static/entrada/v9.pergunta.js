@@ -15,7 +15,7 @@
   var OPCOES = [
     { k: "arq", c: "Arquiteto(a)" },
     { k: "terreno", c: "Entender o terreno" },
-    { k: "tudo", c: "Tudo" }
+    { k: "tudo", c: "Neutro" }
   ];
   function modo() { var m = ler("gab-modo"); return m === "arq" || m === "terreno" || m === "tudo" ? m : ""; }
 

@@ -1,0 +1,48 @@
+/* Estudos no celular (pedido do Arthur, 02/01/2027): o mesmo padrão da aba Transporte. Computador não muda. */
+@media screen and (max-width: 899px) {
+  /* mapa em cima com a mesma passagem: a ficha sobe 90px sobre o mapa e o desenho se desfaz no papel */
+  html.no-estudo .consulta-topo #mapa-lote:not(.cheio) { height: 380px !important; margin-bottom: -90px !important; isolation: isolate; }
+  #mapa-lote:not(.cheio) .sol-palco:not(.gm-cheio) .sol-tela,
+  #mapa-lote:not(.cheio) .vento-lado .vt-mapa:not(.gm-cheio) > canvas,
+  #mapa-lote:not(.cheio) .vento-lado:not(.vt-mapa):not(.gm-cheio) > canvas,
+  html.no-estudo #mapa-lote.com-viab:not(.cheio) .maplibregl-canvas {
+    -webkit-mask-image: linear-gradient(to top, transparent 24px, #000 124px); mask-image: linear-gradient(to top, transparent 24px, #000 124px); }
+  /* o que fica no pé do desenho sobe para fora da ficha */
+  #mapa-lote:not(.cheio) .sol-palco:not(.gm-cheio) .sol-vistas,
+  #mapa-lote:not(.cheio) .sol-palco:not(.gm-cheio) .sol-legenda,
+  #mapa-lote:not(.cheio) .vento-lado .est-pe,
+  html.no-estudo #mapa-lote.com-viab:not(.cheio) :is(.est-pe, .viab-vistas, .viab-leg-mapa) { bottom: 58px !important; }
+
+  html.no-estudo .consulta-topo #mapa-lote.cheio { height: 100vh !important; height: 100dvh !important; margin: 0 !important; }
+  html.no-estudo #mapa-lote.cheio .gm-cartao { z-index: 40; }
+
+  /* em tela cheia: o desenho ocupa tudo, sem os botões do mapa da lei por cima do sol e do vento */
+  html.no-estudo #mapa-lote.cheio:not(.com-viab) > .gm-ctl { display: none; }
+  html.no-estudo #mapa-lote.cheio .sol-sobre,
+  html.no-estudo #mapa-lote.cheio .est-selo { top: calc(66px + env(safe-area-inset-top, 0px)); }
+  html.no-estudo #mapa-lote.cheio .sol-vistas,
+  html.no-estudo #mapa-lote.cheio .sol-legenda,
+  html.no-estudo #mapa-lote.cheio .est-pe { bottom: calc(20px + env(safe-area-inset-bottom, 0px)); }
+
+  /* títulos de seção como os de Transporte */
+  html body .ficha .aba-estudar .estudo-painel fieldset { border-bottom: 0; padding: 28px 0 0; }
+  html body .ficha .aba-estudar .estudo-painel fieldset > legend,
+  html body .ficha .aba-estudar .estudo-painel .viab-q { float: left; width: 100%; margin: 0 0 12px; padding: 0; font: 600 22px/1.2 var(--serif); letter-spacing: 0; text-transform: none; color: var(--tinta); opacity: 1; }
+  html body .ficha .aba-estudar .estudo-painel .viab-q { float: none; display: block; }
+  html body .ficha .aba-estudar .estudo-painel .fsec-cab h3 { font-size: 22px; }
+
+  /* botões do tamanho dos de Transporte */
+  html body .ficha .aba-estudar .estudo-painel .sol-btn { min-height: 44px; border: 1.5px solid var(--tinta); font: 600 13.5px/1.25 var(--sans); }
+  html body .ficha .aba-estudar .estudo-painel .sol-btn.sol-forte { border-color: var(--terra); }
+  html body .ficha .aba-estudar .estudo-painel .est-seg button { min-height: 44px; border: 1.5px solid var(--tinta); font: 600 13px/1.25 var(--sans); box-shadow: none; }
+  html body .ficha .aba-estudar .estudo-painel .est-seg button:is([aria-pressed="true"], .on) { background: var(--tinta); color: var(--papel-vivo); box-shadow: none; }
+  html body .ficha .aba-estudar .estudo-painel :is(select, input[type="date"]) { min-height: 44px; border: 1.5px solid var(--linha); font-size: 16px; }
+
+  /* "Baixar este estudo": um botão no fim. Só fica preso na tela para quem veio da aba Baixar (.fixo, estudos-cel.js) */
+  html body .ficha .aba-estudar .ebx:not(.fixo) { position: static; border-top: 0; padding: 4px 14px 22px; background: transparent; }
+  html body .ficha .aba-estudar:has(> .ebx:not(.fixo)) { padding-bottom: 0; }
+
+  /* no vento, os botões comuns do mapa ficam iguais aos dos outros (vento.css encolhia a letra) */
+  html body .vt-mapa .gm-ctl button:not([data-gm="3d"]) { border: 0; background: transparent; font: 400 22px/1 var(--sans); color: var(--tinta); }
+  html body .vt-mapa .gm-ctl button + button { border-top: 1px solid var(--tinta); }
+}

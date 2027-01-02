@@ -472,7 +472,7 @@ document.addEventListener("gabarito-cena", function () {
   function barras(linhas, fmt) {
     var max = Math.max.apply(null, linhas.map(function (l) { return l.v || 0; })) || 1;
     return '<ul class="mkf-barras">' + linhas.map(function (l) {
-      return "<li" + (l.forte ? ' class="forte"' : "") + "><span>" + esc(l.nome) + '</span><i style="width:' + (l.v ? Math.max(1, 100 * l.v / max) : 0) + '%"></i><b>' + (l.v ? fmt(l.v) + (l.obs || "") : "sem número") + "</b></li>";
+      return "<li" + (l.forte ? ' class="forte"' : "") + (l.k ? ' data-k="' + esc(l.k) + '" data-t="' + l.t + '" tabindex="0" role="button"' : "") + "><span>" + esc(l.nome) + '</span><i style="width:' + (l.v ? Math.max(1, 100 * l.v / max) : 0) + '%"></i><b>' + (l.v ? fmt(l.v) + (l.obs || "") : "sem número") + "</b></li>";
     }).join("") + "</ul>";
   }
   function secao(n, titulo, fonte, corpo) { return '<section class="fsec"><header class="fsec-cab"><span class="num">0' + n + "</span><h3>" + titulo + '</h3><span class="fonte mono">' + fonte + "</span></header>" + corpo + "</section>"; }
@@ -492,7 +492,7 @@ document.addEventListener("gabarito-cena", function () {
       h += cel("Belo Horizonte", reais(c.mediana) + " <i>/m²</i>", "Não vale como número deste bairro.", "cel-3");
     }
     h += "</div>";
-    var viz = [M.meu].concat(M.viz).map(function (k) { var m = M.dados.mapa[t][k]; return { nome: M.nomeDe(k), v: m && !m[2] ? m[0] : null, forte: k === M.meu }; })
+    var viz = [M.meu].concat(M.viz).map(function (k) { var m = M.dados.mapa[t][k]; return { nome: M.nomeDe(k), v: m && !m[2] ? m[0] : null, forte: k === M.meu, k: k, t: t }; })
       .sort(function (a, b) { return (b.v || 0) - (a.v || 0); });
     var comNumero = viz.filter(function (l) { return l.v; });
     h += sub("Bairro e vizinhos", comNumero.length ? barras(comNumero, reais) + (comNumero.length < viz.length ? '<p class="mkf-nota">' + (viz.length - comNumero.length) + " sem compras suficientes.</p>" : "") : '<p class="mkf-nota">Nenhum deles tem compras suficientes.</p>', "R$ por m²");

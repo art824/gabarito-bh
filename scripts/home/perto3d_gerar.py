@@ -29,7 +29,7 @@ import shapely
 from pyproj import Transformer
 
 RAIZ = Path(__file__).resolve().parents[2]
-LAT, LON = -19.912494, -43.931667
+LAT, LON = -19.912598, -43.925304
 KX, KY = 111320 * math.cos(math.radians(LAT)), 110540
 CONT = np.dtype("<i2")
 RAIO, Z = 2300, 14
