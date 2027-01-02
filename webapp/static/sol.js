@@ -758,30 +758,26 @@
       est.tocando = true; antes = 0; this.textContent = "❚❚ Parar"; requestAnimationFrame(andar);
     });
 
-    /* arrastar gira; botão direito, Shift ou dois dedos movem; rolagem ou pinça aproximam */
-    var dedos = {}, ultimo = null;
+    /* toque: um dedo move, dois giram, inclinam e aproximam. Mouse: arrastar gira; botão direito ou Shift movem (gabmapa.js) */
     function mover(dx, dy) {
       var m = 2 * est.raio * 0.62 / est.zoom / Math.min(tela.clientWidth, tela.clientHeight), az = est.az * RAD, se = Math.max(0.35, Math.sin(est.el * RAD));
       est.alvo[0] += (-Math.cos(az) * dx + Math.sin(az) * dy / se) * m;
       est.alvo[1] += (Math.sin(az) * dx + Math.cos(az) * dy / se) * m;
-      cena.jaCentrou = true;
+      cena.jaCentrou = true; pedir();
     }
-    tela.addEventListener("pointerdown", function (e) { tela.setPointerCapture(e.pointerId); dedos[e.pointerId] = [e.clientX, e.clientY]; ultimo = null; });
-    function solta_(e) { delete dedos[e.pointerId]; ultimo = null; }
-    tela.addEventListener("pointerup", solta_); tela.addEventListener("pointercancel", solta_);
-    tela.addEventListener("pointermove", function (e) {
-      var d = dedos[e.pointerId]; if (!d || !cena) return;
-      var dx = e.clientX - d[0], dy = e.clientY - d[1]; d[0] = e.clientX; d[1] = e.clientY;
-      var ids = Object.keys(dedos);
-      if (ids.length >= 2) {
-        var a = dedos[ids[0]], b = dedos[ids[1]], dist = Math.hypot(a[0] - b[0], a[1] - b[1]), meio = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-        if (ultimo) { zoom(dist / (ultimo.dist || dist)); mover(meio[0] - ultimo.meio[0], meio[1] - ultimo.meio[1]); }
-        ultimo = { dist: dist, meio: meio };
-      } else if (e.buttons === 2 || e.shiftKey) mover(dx, dy);
-      else { est.az = (est.az + dx * 0.4 + 360) % 360; est.el = Math.max(8, Math.min(89.9, est.el + dy * 0.3)); }
-      pedir();
+    window.GabMapa.gestos(tela, {
+      mover: function (dx, dy) { if (cena) mover(dx, dy); },
+      girar: function (a, e) { est.az = (est.az + a + 360) % 360; est.el = Math.max(8, Math.min(89.9, est.el + e)); pedir(); },
+      zoom: function (f) { zoom(f); }
     });
-    tela.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+    var palcoSol = tela.parentNode; palcoSol.classList.add("gm-vista");
+    [].forEach.call(palcoSol.querySelectorAll(":scope > .gm-ctl"), function (x) { x.remove(); });
+    var ctlSol = window.GabMapa.controles(palcoSol, {
+      zoom: function (f) { zoom(f); },
+      tres: function () { return est.el < 80; },
+      alternar3D: function () { var b = palcoSol.querySelector('[data-vista="' + (est.el < 80 ? "topo" : "iso") + '"]'); if (b) b.click(); setTimeout(ctlSol.pintar, 900); },
+      cheio: function () { window.GabMapa.telaCheia(palcoSol, function (on) { ctlSol.cheio(on); setTimeout(pedir, 60); }); }
+    });
     tela.addEventListener("wheel", function (e) { e.preventDefault(); zoom(Math.exp(-e.deltaY * 0.0012)); }, { passive: false });
     tela.addEventListener("keydown", function (e) {
       var k = e.key;
