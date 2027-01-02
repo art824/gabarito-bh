@@ -138,3 +138,6 @@ section#antes-depois { padding-top: 80px; padding-bottom: 80px; }
   #perguntas .titulo-secao { grid-column: 1; grid-row: 2; }
   #perguntas .faq { grid-column: 2; grid-row: 1 / span 2; max-width: none; margin: 0; }
 }
+
+/* o fundo quadriculado preso à janela (style.css) repinta a tela inteira a cada quadro de rolagem: na página inicial ele rola junto */
+@media (min-width: 900px) { body { background-attachment: scroll; } }

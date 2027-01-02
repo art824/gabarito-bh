@@ -148,52 +148,89 @@ if (modo === "estudos") {
   const vol = bloco([forma([off], R.e)], AND * pd, [M.terra, M.terraLado], L.terra); vol.position.y = R.yl + .3;
   const risco = L.terraClara;
   for (let k = 1; k < AND; k++) vol.add(borda([off.map(p => [p[0], p[1]])], R.e, k * pd, risco));
-  // arco do sol de 21 de junho (posições calculadas), um arame de tinta com uma conta
-  const RA = 41, c0 = new THREE.Vector3(cl[0] * R.e, R.yl, -cl[1] * R.e), horas = [9, 15], noArco = h => { const i = Math.max(0, Math.min(D.sol.length - 1.001, (h - 7) * 10)), a = D.sol[Math.floor(i)], b = D.sol[Math.floor(i) + 1], f = i % 1; return dirSol(a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f); };
-  const tinta = o => new THREE.MeshBasicMaterial({ color: COR.tinta, transparent: true, opacity: o });
-  const mArco = tinta(1), mConta = tinta(1), mPapel = new THREE.MeshBasicMaterial({ color: COR.papel, transparent: true });
-  const arco = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([...Array(41)].map((_, i) => noArco(horas[0] + (horas[1] - horas[0]) * i / 40).multiplyScalar(RA).add(c0))), 160, .16, 8), mArco); cena.add(arco);
-  const marcasH = []; for (let h = horas[0]; h <= horas[1]; h++) { const m = new THREE.Mesh(new THREE.SphereGeometry(.42, 16, 12), mArco); m.position.copy(noArco(h)).multiplyScalar(RA).add(c0); cena.add(m); marcasH.push(m); }
-  const conta = new THREE.Mesh(new THREE.SphereGeometry(1.7, 40, 24), mConta), miolo = new THREE.Mesh(new THREE.SphereGeometry(1.35, 40, 24), mPapel); cena.add(conta, miolo);
-  // vento de leste: linhas finas que contornam os volumes mais altos e passam por cima dos outros (desenho, não simulação)
-  const obst = casas.map(c => { let a = 0; return { c: c.c, a: 0, top: R.y(0) * 0 + c.y0 + c.alto, p: null, casa: c }; });
-  const area = p => { let a = 0; p.forEach((u, i) => { const v = p[(i + 1) % p.length]; a += u[0] * v[1] - v[0] * u[1]; }); return Math.abs(a / 2); };
-  let ib = 0; for (const b of D.b) { if (b[2]) continue; const o = obst[ib++]; o.a = Math.sqrt(area(b[3]) / Math.PI) * R.e; o.p = b[3].map(q => [q[0] * R.e, q[1] * R.e]); }
-  obst.push({ c: cl, a: 7, top: R.yl + AND * pd, p: off.map(q => [q[0] * R.e, q[1] * R.e]), forte: true });
-  const chaoY = (x, y) => { let z = 3.2; D.folhas.forEach((f, i) => { if (f.some(p => dentro([x / R.e, y / R.e], p[0]))) z = 3.2 + (i + 1) * D.passo * R.e; }); return z; };
+  // sol de 21 de junho (posições calculadas), como na primeira tela: caminho amarelo, horas, disco com halo e o raio até o lote
+  const RA = 42, c0 = new THREE.Vector3(cl[0] * R.e, R.yl, -cl[1] * R.e), horas = [9, 15], noArco = h => { const i = Math.max(0, Math.min(D.sol.length - 1.001, (h - 7) * 10)), a = D.sol[Math.floor(i)], b = D.sol[Math.floor(i) + 1], f = i % 1; return dirSol(a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f); };
+  const noCeu = h => noArco(h).multiplyScalar(RA).add(c0);
+  const solto = []; const chapado = (cor, o = 1) => { const m = new THREE.MeshBasicMaterial({ color: cor, transparent: true, opacity: o, depthWrite: false }); m.userData.o = o; solto.push(m); return m; };
+  const poe = m => { cena.add(m); return m; };
+  const curva = new THREE.CatmullRomCurve3([...Array(41)].map((_, i) => noCeu(horas[0] + (horas[1] - horas[0]) * i / 40)));
+  const AMARELO = 0xE8920F, CLARO = 0xFFD45A;
+  poe(new THREE.Mesh(new THREE.TubeGeometry(curva, 160, .34, 8), chapado(AMARELO)));
+  for (let h = horas[0]; h <= horas[1]; h++) poe(new THREE.Mesh(new THREE.SphereGeometry(.75, 20, 14), chapado(AMARELO))).position.copy(noCeu(h));
+  const halo = (() => { const c = document.createElement("canvas"); c.width = c.height = 256; const g = c.getContext("2d"), d = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+    d.addColorStop(0, "rgba(255,190,40,.85)"); d.addColorStop(.3, "rgba(255,187,45,.55)"); d.addColorStop(.6, "rgba(255,196,70,.18)"); d.addColorStop(1, "rgba(255,205,90,0)"); g.fillStyle = d; g.fillRect(0, 0, 256, 256);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const m = new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false }); m.userData.o = 1; solto.push(m); const sp = new THREE.Sprite(m); sp.scale.setScalar(27); return poe(sp); })();
+  const conta = poe(new THREE.Mesh(new THREE.SphereGeometry(3.4, 40, 24), chapado(AMARELO))), miolo = poe(new THREE.Mesh(new THREE.SphereGeometry(2.65, 40, 24), chapado(CLARO)));
+  const alvoRaio = new THREE.Vector3(cl[0] * R.e, R.yl + AND * pd + 1, -cl[1] * R.e);
+  const raio = poe(new THREE.Mesh(new THREE.CylinderGeometry(.24, .24, 1, 8), chapado(AMARELO, .85)));
+  // vento de leste: escoamento potencial em volta dos prédios (a mesma conta da primeira tela; desenho, só a direção é medida)
   function dentro(p, a) { let d = false; for (let i = 0, j = a.length - 1; i < a.length; j = i++) if ((a[i][1] > p[1]) !== (a[j][1] > p[1]) && p[0] < (a[j][0] - a[i][0]) * (p[1] - a[i][1]) / (a[j][1] - a[i][1]) + a[i][0]) d = !d; return d; }
-  const linhas = [], rnd = (s => () => (s = (s * 16807) % 2147483647) / 2147483647)(77);
-  for (let k = 0; k < 34; k++) {
-    // um terço delas chega na altura do volume, para se ver o desvio
-    const perto = k % 3 === 0, y0 = perto ? cl[1] * R.e - 9 + 18 * ((k * .2061) % 1) : -45 + 90 * ((k * .618034) % 1), alt = perto ? 5 + k % 5 : [5, 9, 13][k % 3] + rnd() * 2; let x = 49, y = y0, z = chaoY(48, y0) + alt; const pts = [];
-    while (x > -50) {
-      let vx = -1, vy = 0, teto = chaoY(Math.max(-49, x - 2), y) + alt * .8;
-      for (const o of obst) {
-        const ox = o.c[0] * (o.forte ? R.e : R.e), oy = o.c[1] * R.e, dx = x - ox, dy = y - oy, d2 = dx * dx + dy * dy; if (d2 > 900) continue;
-        const acima = o.top - z;
-        if (acima > (o.forte ? 0 : 3)) { const f = Math.min(.95, o.a * o.a * 1.15 / Math.max(d2, o.a * o.a)), un = -dx / Math.sqrt(d2); vx += f * (-1 - 2 * un * dx / Math.sqrt(d2)); vy += f * (-2 * un * dy / Math.sqrt(d2)); }
-        else if (dentro([x - 3.5, y], o.p) || dentro([x, y], o.p) || dentro([x - 1.5, y], o.p)) teto = Math.max(teto, o.top + 1.1);
-      }
-      const l = Math.max(.35, Math.hypot(vx, vy)); vx = Math.min(-.25, vx / l); vy /= l; x += vx * .6; y += vy * .6;
-      z += (teto - z) * (teto > z ? .24 : .035); pts.push(new THREE.Vector3(x, z, -y));
-      if (Math.abs(y) > 50) break;
-    }
-    // alisa
-    for (let v = 0; v < 6; v++) for (let i = 1; i < pts.length - 1; i++) pts[i].multiplyScalar(.5).addScaledVector(pts[i - 1], .25).addScaledVector(pts[i + 1], .25);
-    if (pts.length < 60) continue;
-    const mt = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { f: { value: 0 }, a: { value: 0 }, c: { value: new THREE.Color(COR.tinta) } }, vertexShader: "varying float u;void main(){u=uv.x;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-      fragmentShader: "varying float u;uniform float f,a;uniform vec3 c;void main(){float d=f-u;float s=d<0.?0.:smoothstep(0.,.02,d)*pow(max(0.,1.-d/.6),.8);float b=smoothstep(0.,.05,u)*smoothstep(1.,.95,u);gl_FragColor=vec4(c,a*b*(.08+.92*s));}" });
-    const tb = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), Math.round(pts.length * 1.5), .22, 6), mt); cena.add(tb); linhas.push({ mt, tb, fase: rnd() });
+  const chaoY = (x, y) => { let z = 3.2; D.folhas.forEach((f, i) => { if (f.some(p => dentro([x / R.e, y / R.e], p[0]))) z = 3.2 + (i + 1) * D.passo * R.e; }); return z; };
+  const NG = 150, CG = .72, gx = i => (NG / 2 - i) * CG, gy = j => (j - NG / 2) * CG, cheio = new Uint8Array(NG * NG), chao = new Float32Array(NG * NG), F = new Float32Array(NG * NG);
+  for (let j = 0; j < NG; j++) for (let i = 0; i < NG; i++) { chao[j * NG + i] = chaoY(gx(i), gy(j)); F[j * NG + i] = i; }
+  const ALT = 12 * R.e;   // altura em que o ar é desenhado
+  const solidos = D.b.filter(b => !b[2] && b[0] > 6).map(b => b[3].map(q => [q[0] * R.e, q[1] * R.e])).concat([off.map(q => [q[0] * R.e, q[1] * R.e])]);
+  for (const P of solidos) {
+    const xs = P.map(q => q[0]), ys = P.map(q => q[1]), i0 = Math.max(1, Math.floor(NG / 2 - Math.max(...xs) / CG)), i1 = Math.min(NG - 2, Math.ceil(NG / 2 - Math.min(...xs) / CG));
+    const j0 = Math.max(1, Math.floor(NG / 2 + Math.min(...ys) / CG)), j1 = Math.min(NG - 2, Math.ceil(NG / 2 + Math.max(...ys) / CG));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (dentro([gx(i), gy(j)], P)) cheio[j * NG + i] = 1;
   }
-  // 0 a 13 s: o sol das 9h às 15h; 13 a 14,5 dissolve; 14 a 24: vento; volta
-  const T = { h: t => 9 + 6 * Math.max(0, Math.min(1, (t - .6) / 12)), vento: t => vai(t, 13.2, 1.5) * (1 - vai(t, 23.8, 1.5)) };
-  window.hora = t => T.h(t < 24.4 ? t : 0);
+  const viz = [-1, 1, -NG, NG];
+  for (let it = 0; it < 320; it++) for (let j = 1; j < NG - 1; j++) for (let i = 1; i < NG - 1; i++) {
+    const k = j * NG + i; if (cheio[k]) continue; let sm_ = 0, m = 0;
+    for (let w = 0; w < 4; w++) if (!cheio[k + viz[w]]) { sm_ += F[k + viz[w]]; m++; }
+    if (m) F[k] += 1.8 * (sm_ / m - F[k]);
+  }
+  const vel = k => [((cheio[k + 1] ? 0 : F[k + 1] - F[k]) + (cheio[k - 1] ? 0 : F[k] - F[k - 1])) / 2, ((cheio[k + NG] ? 0 : F[k + NG] - F[k]) + (cheio[k - NG] ? 0 : F[k] - F[k - NG])) / 2];
+  const rnd = (s => () => (s = (s * 16807) % 2147483647) / 2147483647)(77);
+  const PASSO = .6, fios = [];
+  for (let n = 0; fios.length < 560 && n < 3000; n++) {
+    let u = 3 + rnd() * (NG - 30), v = 8 + rnd() * (NG - 16); const vida = 40 + Math.floor(rnd() * 45), pts = []; let z = null;
+    for (let s = 0; s < vida; s++) {
+      if (u < 2 || u > NG - 3 || v < 2 || v > NG - 3) break;
+      const k = (v | 0) * NG + (u | 0); if (cheio[k]) break; const [a, b] = vel(k), m = Math.hypot(a, b); if (m < .06) break;
+      const p = PASSO / CG * Math.min(1.8, m) / m; u += a * p; v += b * p;
+      const alvo_ = chao[(v | 0) * NG + (u | 0)] + ALT; z = z === null ? alvo_ : z + (alvo_ - z) * .12; pts.push([gx(u), z, -gy(v)]);
+    }
+    if (pts.length > 22) fios.push({ pts, fase: rnd() });
+  }
+  const CAUDA = 27, nv = fios.length * CAUDA * 6, pos = new Float32Array(nv * 3), alfa = new Float32Array(nv), gv = new THREE.BufferGeometry();
+  gv.setAttribute("position", new THREE.BufferAttribute(pos, 3)); gv.setAttribute("al", new THREE.BufferAttribute(alfa, 1));
+  const mv = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { a: { value: 0 }, c: { value: new THREE.Color(0x1D4E7C) } },
+    vertexShader: "attribute float al;varying float v;void main(){v=al;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}", fragmentShader: "varying float v;uniform float a;uniform vec3 c;void main(){gl_FragColor=vec4(c,a*v);}" });
+  const vento = new THREE.Mesh(gv, mv); vento.frustumCulled = false; cena.add(vento);
+  function sopra(t) {
+    pos.fill(0); alfa.fill(0); let n = 0;
+    const põe = (p, a) => { pos[n * 3] = p[0]; pos[n * 3 + 1] = p[1]; pos[n * 3 + 2] = p[2]; alfa[n++] = a; };
+    for (const f of fios) {
+      const L = f.pts.length, ciclo = L + CAUDA, h = (((t * 24 + f.fase * ciclo) % ciclo) + ciclo) % ciclo;   // 24 passos por segundo
+      let ant = null;
+      for (let s = 0; s <= CAUDA; s++) {
+        const x = h - CAUDA + s; if (x < 0 || x > L - 1.001) { ant = null; continue; }
+        const i = Math.floor(x), q = x - i, A = f.pts[i], B = f.pts[i + 1], p = [A[0] + (B[0] - A[0]) * q, A[1] + (B[1] - A[1]) * q, A[2] + (B[2] - A[2]) * q];
+        const ex = B[0] - A[0], ez = B[2] - A[2], l = Math.hypot(ex, ez) || 1, k = s / CAUDA, w = .1 + .32 * k;
+        const at = [[p[0] - ez / l * w, p[1], p[2] + ex / l * w], [p[0] + ez / l * w, p[1], p[2] - ex / l * w], .96 * k * Math.min(1, x / 6, (L - 1 - x) / 6)];
+        if (ant) { põe(ant[0], ant[2]); põe(ant[1], ant[2]); põe(at[1], at[2]); põe(ant[0], ant[2]); põe(at[1], at[2]); põe(at[0], at[2]); }
+        ant = at;
+      }
+    }
+    gv.attributes.position.needsUpdate = gv.attributes.al.needsUpdate = true;
+  }
+  // 0 a 13 s: sol das 9h às 15h; 13,2 a 20,8: vento; 20,8 em diante: o volume sobe andar por andar (o que cabe)
+  const T = { h: t => 9 + 6 * Math.max(0, Math.min(1, (t - .6) / 12)), vento: t => vai(t, 13.2, 1.3) * (1 - vai(t, 20, 1.2)) };
   const horaDe = t => T.h(t < 18 ? t : 0);
   sois = t => { const w = T.vento(t); return [[sol, noArco(horaDe(t)), 1 - w], [sol2, NO, w]]; };
+  const andares = t => {   // 8 no começo; some ao fim do vento e volta um a um
+    if (t < 20.4) return AND; if (t < 21.4) return AND * (1 - vai(t, 20.4, .8));
+    let n = 0; for (let k = 0; k < AND; k++) n += vai(t, 21.5 + k * .38, .34); return n;
+  };
   anima = t => {
-    const w = T.vento(t), a = 1 - w; mArco.opacity = a * .85; mConta.opacity = mPapel.opacity = a; arco.visible = conta.visible = miolo.visible = a > .01; marcasH.forEach(m => m.visible = a > .01);
-    conta.position.copy(noArco(horaDe(t))).multiplyScalar(RA).add(c0); miolo.position.copy(conta.position).addScaledVector(t1.copy(cam.position).sub(conta.position).normalize(), 1.2);
-    for (const l of linhas) { l.tb.visible = w > .01; l.mt.uniforms.a.value = w; const f = ((t - 13) / 5.5 + l.fase) % 1; l.mt.uniforms.f.value = (f < 0 ? f + 1 : f) * 1.55; }
+    const w = T.vento(t), a = 1 - w;
+    for (const m of solto) { m.opacity = m.userData.o * a; m.visible = a > .01; }
+    conta.position.copy(noCeu(horaDe(t))); halo.position.copy(conta.position); miolo.position.copy(conta.position).addScaledVector(t1.copy(cam.position).sub(conta.position).normalize(), 1.4);
+    raio.position.copy(conta.position).add(alvoRaio).multiplyScalar(.5); raio.scale.y = conta.position.distanceTo(alvoRaio); raio.quaternion.setFromUnitVectors(t1.set(0, 1, 0), t2.copy(conta.position).sub(alvoRaio).normalize());
+    const n = andares(t); vol.visible = n > .02; vol.scale.y = Math.max(.001, n / AND);
+    vento.visible = w > .01; mv.uniforms.a.value = w; if (vento.visible) sopra(t);
   };
   pontos = { sol: () => conta.position.toArray(), lote: () => [cl[0] * R.e, R.yl + AND * pd + 1, -cl[1] * R.e], leste: () => [49, 14, 0] };
 }

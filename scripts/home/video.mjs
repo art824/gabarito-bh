@@ -6,7 +6,7 @@ import { chromium } from "file:///F:/video-tools/js/node_modules/playwright-core
 import fs from "fs"; import path from "path"; import { spawnSync } from "child_process"; import { fileURLToPath } from "url";
 const aqui = path.dirname(fileURLToPath(import.meta.url)), raiz = path.resolve(aqui, "../..");
 const [, , dir, modo, soltos] = process.argv;
-const CFG = { volume: { fps: 30, kbps: 1500 }, estudos: { fps: 30, kbps: 1500 }, explorar: { fps: 60, kbps: 1700 } }[modo] || {};
+const CFG = { volume: { fps: 30, kbps: 1500 }, estudos: { fps: 30, kbps: 400 }, explorar: { fps: 60, kbps: 1700 } }[modo] || {};
 const three = "F:/video-tools/js/node_modules/three/build/";
 const b = await chromium.launch({ channel: "msedge", args: ["--use-angle=d3d11", "--ignore-gpu-blocklist"] });
 const p = await b.newPage({ viewport: { width: 1200, height: 900 } });

@@ -422,7 +422,7 @@
     function mede() {
       var w = caixa.clientWidth, h = caixa.clientHeight, k = Math.min(2, window.devicePixelRatio || 1);
       if (!w || !h) return;
-      canvas.width = Math.round(w * k); canvas.height = Math.round(h * k); cena.cssW = w; cena.cssH = h; pinta();
+      canvas.width = Math.round(w * k); canvas.height = Math.round(h * k); L.forEach(function (l) { l.w = 0; }); cena.cssW = w; cena.cssH = h; pinta();
     }
     function pinta() {
       if (!cena.cssW || perdeu) return;
@@ -434,7 +434,8 @@
       col.forEach(function (l) { var m = l.em(); l.yy = Math.min(base - 24, projeta(cena.M, m[0], m[1], m[2])[1] * H - 6); base = l.yy - 6; });
       L.forEach(function (l) {
         if (l.coluna) { l.e.style.transform = "translate(" + (W < 420 ? 14 : 20) + "px," + nitido(l.yy) + "px)"; return; }
-        var m = l.em(), q = projeta(cena.M, m[0], m[1], m[2]), w = l.e.offsetWidth, h = l.e.offsetHeight, x = q[0] * W - w / 2, y = q[1] * H - h / 2;
+        if (!l.w) { l.w = l.e.offsetWidth; l.h = l.e.offsetHeight; }   // medir a cada quadro forçava recalcular o layout
+        var m = l.em(), q = projeta(cena.M, m[0], m[1], m[2]), w = l.w, h = l.h, x = q[0] * W - w / 2, y = q[1] * H - h / 2;
         if (l.lado) x = q[0] * W + 12;
         if (l.abaixo) y = q[1] * H + 10;
         
@@ -473,7 +474,16 @@
     new IntersectionObserver(function (es, o) { if (es[es.length - 1].isIntersecting) { o.disconnect(); carrega(); } }, { rootMargin: "500px" }).observe(fig);
     new IntersectionObserver(function (es) { visivel = es[es.length - 1].isIntersecting; acorda(); }, { threshold: .1 }).observe(fig);
     document.addEventListener("visibilitychange", acorda);
+    return carrega;
   }
-  function inicia() { [].forEach.call(document.querySelectorAll("figure[data-mq]"), monta); }
+  /* as cenas são montadas numa folga do navegador (uma por vez), para a rolagem não parar no meio do caminho;
+     quem rolar antes disso continua montando ao chegar perto */
+  function inicia() {
+    var fila = [].map.call(document.querySelectorAll("figure[data-mq]"), monta);
+    if (!window.requestIdleCallback || (navigator.connection && navigator.connection.saveData)) return;
+    function proxima() { var c = fila.shift(); if (!c) return; requestIdleCallback(function () { c(); setTimeout(proxima, 300); }, { timeout: 4000 }); }
+    function espera() { setTimeout(proxima, 2000); }
+    if (document.readyState === "complete") espera(); else window.addEventListener("load", espera, { once: true });
+  }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", inicia); else inicia();
 })();

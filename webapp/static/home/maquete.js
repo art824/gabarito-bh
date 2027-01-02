@@ -15,22 +15,28 @@
   /* relevo: altitude em textura; tudo (chão, quarteirões, prédios) sobe junto com ele */
   var RELEVO = "uniform sampler2D alt;uniform vec4 gr;uniform vec2 gn;uniform float kr;float chaoz(vec2 w){vec2 g=clamp((w-gr.xy)/gr.z,vec2(0.),gn-1.001);ivec2 i=ivec2(g);vec2 f=g-vec2(i);" +
     "float a=texelFetch(alt,i,0).r,b=texelFetch(alt,i+ivec2(1,0),0).r,c=texelFetch(alt,i+ivec2(0,1),0).r,d=texelFetch(alt,i+ivec2(1,1),0).r;return mix(mix(a,b,f.x),mix(c,d,f.x),f.y);}";
-  var VS = "#version 300 es\nprecision highp float;" + RELEVO + "in vec3 p;in vec4 n;uniform mat4 M,S;uniform float zs,laje,massa;uniform vec3 papel,chao,topo,lado,lado2,terra,luz;uniform vec4 aceso;" +
+  var VS = "#version 300 es\nprecision highp float;" + RELEVO + "in vec3 p;in vec4 n;in float h;uniform mat4 M,S;uniform float zs,laje,massa;uniform vec3 papel,chao,topo,lado,lado2,terra,luz;uniform vec4 aceso;" +
     "out vec3 cor;out vec3 sp;out vec2 w;out float dl;" +
-    "void main(){vec3 q=p*.5;float m=n.w<0.?n.w+256.:n.w;if(m<253.)q.z=laje+(q.z-laje)*zs;else if(m<254.5&&m>253.5&&q.z>laje)q.z=laje+(q.z-laje)*zs*massa;if(kr>0.)q.z+=chaoz(q.xy)*kr-(m>252.5&&m<253.5?5.*kr:0.);gl_Position=M*vec4(q,1.);vec3 nn=normalize(n.xyz);" +
+    "void main(){vec3 q=p*.5;float m=n.w<0.?n.w+256.:n.w;if(m<253.)q.z=laje+(q.z-laje)*zs;else if(m<254.5&&m>253.5&&q.z>laje)q.z=laje+(q.z-laje)*zs*massa;if(kr>0.)q.z+=h*.1*kr-(m>252.5&&m<253.5?5.*kr:0.);gl_Position=M*vec4(q,1.);vec3 nn=normalize(n.xyz);" +
     "float d=max(0.,dot(nn,luz));bool cima=nn.z>.5;vec3 c=cima?topo:mix(lado2,lado,smoothstep(0.,.62,d));" +
     "if(m>252.5&&m<253.5)c=cima?papel:lado;else if(m>253.5&&m<254.5)c=cima?chao:lado;" +
     "else{float a=m>254.5?1.:m<.5?0.:aceso[int(m)-1];vec3 t=cima?terra*1.04:terra*mix(.66,.9,smoothstep(0.,.62,d));c=mix(c,t,a);if(!cima)c*=mix(.93,1.,clamp(p.z/16.,0.,1.));}" +
     "if(kr>0.&&cima&&m>252.5&&m<254.5){float e=gr.z;vec3 g=normalize(vec3((chaoz(q.xy-vec2(e,0.))-chaoz(q.xy+vec2(e,0.)))*kr,(chaoz(q.xy-vec2(0.,e))-chaoz(q.xy+vec2(0.,e)))*kr,2.*e));c*=clamp(1.+(dot(g,luz)-luz.z)*.62,.74,1.05);}cor=min(c,vec3(1.));dl=cima?1.:smoothstep(.0,.3,d);w=q.xy;vec4 s=S*vec4(q+nn*.0,1.);sp=s.xyz*.5+.5;}";
-  var FS = "#version 300 es\nprecision highp float;precision highp sampler2DShadow;in vec3 cor;in vec3 sp;in vec2 w;in float dl;uniform sampler2DShadow mapa;uniform vec3 papel;uniform vec4 foco;uniform float tx,vies,forte;uniform vec3 tom;uniform vec2 tela;out vec4 o;" +
+  var FS = "#version 300 es\nprecision highp float;precision highp sampler2DShadow;in vec3 cor;in vec3 sp;in vec2 w;in float dl;uniform sampler2DShadow mapa;uniform vec3 papel;uniform vec4 foco;uniform float tx,vies,forte;uniform vec3 tom;uniform vec2 tela;uniform float leve;out vec4 o;" +
     "void main(){float s=0.;vec3 q=vec3(sp.xy,sp.z-vies);" +
-    "for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++)s+=texture(mapa,vec3(q.xy+vec2(i,j)*tx*1.35,q.z));s/=9.;" +
+    "if(leve>0.){for(int i=0;i<2;i++)for(int j=0;j<2;j++)s+=texture(mapa,vec3(q.xy+(vec2(i,j)-.5)*tx*1.8,q.z));s/=4.;}else{for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++)s+=texture(mapa,vec3(q.xy+vec2(i,j)*tx*1.35,q.z));s/=9.;}" +
     "if(any(lessThan(q.xy,vec2(.002)))||any(greaterThan(q.xy,vec2(.998))))s=1.;" +
     "vec3 c=cor*mix(tom,mix(vec3(.765,.745,.72),vec3(.6,.59,.62),forte),(1.-s)*dl);float f=smoothstep(foco.z*.62,foco.z,length(w-foco.xy));vec2 e=gl_FragCoord.xy/tela;f=max(f,(1.-smoothstep(.12,.46,1.-e.y))*(1.-.6*smoothstep(.45,.95,e.x)));o=vec4(mix(c,papel,f),1.);}";
-  var VSS = "#version 300 es\nprecision highp float;" + RELEVO + "in vec3 p;in vec4 n;uniform mat4 S;uniform float zs,laje,massa;void main(){vec3 q=p*.5;float m=n.w<0.?n.w+256.:n.w;if(m<253.)q.z=laje+(q.z-laje)*zs;else if(m<254.5&&m>253.5&&q.z>laje)q.z=laje+(q.z-laje)*zs*massa;if(kr>0.)q.z+=chaoz(q.xy)*kr-(m>252.5&&m<253.5?5.*kr:0.);gl_Position=S*vec4(q,1.);}";
+  var VSS = "#version 300 es\nprecision highp float;" + RELEVO + "in vec3 p;in vec4 n;in float h;uniform mat4 S;uniform float zs,laje,massa;void main(){vec3 q=p*.5;float m=n.w<0.?n.w+256.:n.w;if(m<253.)q.z=laje+(q.z-laje)*zs;else if(m<254.5&&m>253.5&&q.z>laje)q.z=laje+(q.z-laje)*zs*massa;if(kr>0.)q.z+=h*.1*kr-(m>252.5&&m<253.5?5.*kr:0.);gl_Position=S*vec4(q,1.);}";
   var FSS = "#version 300 es\nprecision mediump float;out vec4 o;void main(){o=vec4(1.);}";
   var VSL = "#version 300 es\nprecision highp float;in vec4 p;uniform mat4 M;out float a;void main(){gl_Position=M*vec4(p.xyz,1.);a=p.w;}";
   var FSL = "#version 300 es\nprecision mediump float;in float a;uniform vec4 c;out vec4 o;void main(){o=vec4(c.rgb,c.a*a);}";
+
+  /* linhas e manchas paradas (rotas, bairros, regionais): vão uma vez para a placa de vídeo; a largura na tela é feita lá */
+  var VSF = "#version 300 es\nprecision highp float;" + RELEVO + "in vec3 p;in vec2 n;uniform mat4 M;uniform float k;out float a;void main(){vec3 q=p;if(kr>0.)q.z+=chaoz(q.xy)*kr;float w=(M*vec4(q,1.)).w;gl_Position=M*vec4(q.xy+n*w*k,q.z,1.);a=1.;}";
+  /* qualidade: 0 = cheia. Só sobe de nível em aparelho que não segura 60 quadros, e vale para todas as maquetes:
+     1 = sombra com menos amostras; 2 e 3 = desenha com menos pontos e estica (o ganho maior em placa integrada) */
+  var nivel = 0, ESCALA = [1, 1, .85, .72];
 
   /* tampa: corta "orelhas" (contornos pequenos, dá para fazer no aparelho) */
   function triangula(P) {
@@ -107,7 +113,23 @@ var g = cab.relevo, alt = null;
         (cab.predios || (cab.predios = [])).push({ P: P.map(function (p) { return [p[0] / 2, p[1] / 2]; }), h: hp / 2 });
       }
     }
-    return { cab: cab, malha: M.fim(), alt: alt };
+    var malha = M.fim();
+    if (alt) { var V = new Int16Array(malha.d.buffer, 0, malha.n * 6); for (i = 0; i < V.length; i += 6) V[i + 3] = Math.round(altura(cab.relevo, alt, V[i] * .5, V[i + 1] * .5) * 10); }
+    return { cab: cab, malha: malha, alt: alt };
+  }
+
+  /* montar a malha leva centenas de milissegundos: vai para um trabalhador à parte, e a animação não para */
+  function desempacota(dados, cidade) {
+    return new Promise(function (ok, erro) {
+      function aqui() { try { ok(le(dados, cidade)); } catch (e) { erro(e); } }
+      try {
+        var codigo = [triangula, Malha, altura, le].join("\n") + "\nonmessage=function(e){var L=le(e.data[0],e.data[1]),t=[L.malha.d.buffer];if(L.alt)t.push(L.alt.buffer);postMessage(L,t);};";
+        var u = URL.createObjectURL(new Blob([codigo], { type: "text/javascript" })), w = new Worker(u);
+        w.onmessage = function (e) { w.terminate(); URL.revokeObjectURL(u); ok(e.data); };
+        w.onerror = function (e) { e.preventDefault(); w.terminate(); URL.revokeObjectURL(u); aqui(); };
+        w.postMessage([dados, cidade]);
+      } catch (e) { aqui(); }
+    });
   }
 
   /* ---- matrizes (coluna a coluna) ---- */
@@ -144,21 +166,39 @@ var g = cab.relevo, alt = null;
     var tela = fig.querySelector("canvas"), cena = fig.querySelector(".arte-cena"), info = fig.querySelector(".arte-info"), abas = fig.querySelectorAll(".arte-abas button");
     var gl = tela.getContext("webgl2", { antialias: true, alpha: false });
     if (!gl) { fig.classList.add("maq-sem"); return null; }
-    var P1, PS, PL, vao, sombra, quadroS, TS = peq ? 1024 : 2048, solto, cab, malha, alt, texA, passos, W = 0, H = 0, passo = 0, desde = 0, pausado = 0, cam = null, de = null, chaveS = "", aceso = [0, 0, 0, 0], etiq = {}, vivo = false, trocaT = 0;
+    var P1, PS, PL, PF, fixos, lentos = 0, medidos = 0, feito = 0, ruins = 0, dorme = false, comecou = false, vao, sombra, quadroS, TS = peq ? 1024 : 2048, solto, cab, malha, alt, texA, passos, W = 0, H = 0, passo = 0, desde = 0, pausado = 0, cam = null, de = null, chaveS = "", feita = null, aceso = [0, 0, 0, 0], etiq = {}, vivo = false, trocaT = 0;
 
-    function programa(v, f) {
-      var P = gl.createProgram(), u = {}, k;
-      [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]].forEach(function (s) { var o = gl.createShader(s[0]); gl.shaderSource(o, s[1]); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS) && !gl.isContextLost()) console.error("maquete", gl.getShaderInfoLog(o)); gl.attachShader(P, o); });
-      gl.bindAttribLocation(P, 0, "p"); gl.bindAttribLocation(P, 1, "n"); gl.linkProgram(P);
-      for (k = 0; k < gl.getProgramParameter(P, gl.ACTIVE_UNIFORMS); k++) { var nome = gl.getActiveUniform(P, k).name; u[nome] = gl.getUniformLocation(P, nome); }
-      return { p: P, u: u };
+    /* compila sem perguntar o resultado na hora: perguntar obriga a esperar e trava a página */
+    function inicia(v, f) {
+      var P = gl.createProgram(), S = [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]].map(function (s) { var o = gl.createShader(s[0]); gl.shaderSource(o, s[1]); gl.compileShader(o); gl.attachShader(P, o); return o; });
+      gl.bindAttribLocation(P, 0, "p"); gl.bindAttribLocation(P, 1, "n"); gl.bindAttribLocation(P, 2, "h"); gl.linkProgram(P);
+      return { p: P, s: S, u: {} };
+    }
+    function termina(g) {
+      var k, nome;
+      if (!gl.getProgramParameter(g.p, gl.LINK_STATUS) && !gl.isContextLost()) console.error("maquete", gl.getProgramInfoLog(g.p), g.s.map(function (o) { return gl.getShaderInfoLog(o); }));
+      for (k = 0; k < gl.getProgramParameter(g.p, gl.ACTIVE_UNIFORMS); k++) { nome = gl.getActiveUniform(g.p, k).name; g.u[nome] = gl.getUniformLocation(g.p, nome); }
+      return g;
+    }
+    var FONTES = [[VS, FS], [VSS, FSS], [VSL, FSL], [VSF, FSL]], prontos = null;
+    /* compila em paralelo quando a placa deixa; sem isso, um programa por fatia */
+    function compila() {
+      var par = gl.getExtension("KHR_parallel_shader_compile"), G = [];
+      return new Promise(function (ok) {
+        (function passo() {
+          if (G.length < FONTES.length) { do { G.push(inicia(FONTES[G.length][0], FONTES[G.length][1])); } while (par && G.length < FONTES.length); setTimeout(passo, 0); return; }
+          if (par && !gl.isContextLost() && G.some(function (g) { return !gl.getProgramParameter(g.p, par.COMPLETION_STATUS_KHR); })) { setTimeout(passo, 16); return; }
+          prontos = G; ok();
+        })();
+      });
     }
     function monta() {
-      P1 = programa(VS, FS); PS = programa(VSS, FSS); PL = programa(VSL, FSL);
+      var G = (prontos || FONTES.map(function (f) { return inicia(f[0], f[1]); })).map(termina); prontos = null; P1 = G[0]; PS = G[1]; PL = G[2]; PF = G[3]; fixos = new WeakMap();
       vao = gl.createVertexArray(); gl.bindVertexArray(vao);
       gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, malha.d, gl.STATIC_DRAW);
       gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.SHORT, false, 12, 0);
       gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.BYTE, false, 12, 8);
+      gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 1, gl.SHORT, false, 12, 6);   // altitude do terreno no ponto, já calculada (decímetros)
       solto = { v: gl.createVertexArray(), b: gl.createBuffer() }; gl.bindVertexArray(solto.v); gl.bindBuffer(gl.ARRAY_BUFFER, solto.b); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 16, 0); gl.bindVertexArray(null);
       sombra = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, sombra);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, TS, TS, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
@@ -166,15 +206,16 @@ var g = cab.relevo, alt = null;
       quadroS = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, quadroS); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, sombra, 0); gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       texA = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, texA); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, alt ? cab.relevo.nx : 1, alt ? cab.relevo.ny : 1, 0, gl.RED, gl.FLOAT, alt || new Float32Array(1)); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-      chaveS = "";
+      chaveS = ""; feita = null;
     }
     /* sobe o ponto com o relevo da distância d */
     function noChao(p, d) { return alt ? [p[0], p[1], (p[2] || 0) + altura(cab.relevo, alt, p[0], p[1]) * op.relevo(d)] : p; }
     function poeRelevo(u, kr) { gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, texA); gl.uniform1i(u.alt, 1); gl.uniform1f(u.kr, kr); if (alt) { var g = cab.relevo; gl.uniform4f(u.gr, g.x0, g.y0, g.passo, 0); gl.uniform2f(u.gn, g.nx, g.ny); } gl.activeTexture(gl.TEXTURE0); }
     function tamanho() {
-      W = cena.clientWidth; H = cena.clientHeight; var d = Math.min(2, window.devicePixelRatio || 1), w = Math.round(W * d), h = Math.round(H * d);
+      W = cena.clientWidth; H = cena.clientHeight; var d = Math.min(2, window.devicePixelRatio || 1); d *= ESCALA[nivel]; feito = nivel; var w = Math.round(W * d), h = Math.round(H * d);
       if (W && (tela.width !== w || tela.height !== h)) { tela.width = w; tela.height = h; }
       passos.forEach(function (p) { p.cam = null; });
+      for (var id in etiq) etiq[id]._w = 0;
       if (pronta && W && H) desenha(performance.now());   // mudar o tamanho apaga o canvas: redesenha na hora
     }
     /* enquadra os pontos do passo na parte livre da cena (o número ocupa o alto, à esquerda) */
@@ -196,7 +237,7 @@ var g = cab.relevo, alt = null;
       return (p.cam = c);
     }
 
-    function forma(V, rgb, alfa) { if (!V.length) return; gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(V), gl.DYNAMIC_DRAW); gl.uniform4f(PL.u.c, rgb[0], rgb[1], rgb[2], alfa); gl.drawArrays(gl.TRIANGLES, 0, V.length / 4); }
+    function forma(V, rgb, alfa) { if (!V.length) return; gl.bufferData(gl.ARRAY_BUFFER, V instanceof Float32Array ? V : new Float32Array(V), gl.DYNAMIC_DRAW); gl.uniform4f(PL.u.c, rgb[0], rgb[1], rgb[2], alfa); gl.drawArrays(gl.TRIANGLES, 0, V.length / 4); }
     /* fita de largura constante na tela, de "ini" a "fim" metros ao longo da linha */
     function fita(M, P, A, ini, fim, px, desl) {
       var V = [], i, n = P.length, ant = null, k = FOVk() * px / 2; desl = desl || [0, 0, 0];
@@ -210,12 +251,47 @@ var g = cab.relevo, alt = null;
       }
       return V;
     }
+    function grava(chave, monta) {
+      var g = fixos.get(chave); if (g) return g;
+      var d = monta(); g = { v: gl.createVertexArray(), n: d.V.length / 5, A: d.A };
+      gl.bindVertexArray(g.v); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(d.V), gl.STATIC_DRAW);
+      var ap = gl.getAttribLocation(PF.p, "p"), an = gl.getAttribLocation(PF.p, "n");
+      gl.enableVertexAttribArray(ap); gl.vertexAttribPointer(ap, 3, gl.FLOAT, false, 20, 0); gl.enableVertexAttribArray(an); gl.vertexAttribPointer(an, 2, gl.FLOAT, false, 20, 12);
+      gl.bindVertexArray(solto.v); gl.bindBuffer(gl.ARRAY_BUFFER, solto.b);   // quem desenha solto depois não pode escrever neste buffer
+      fixos.set(chave, g); return g;
+    }
+    function pinta(g, quantos, M, kr, px, rgb, alfa) {
+      gl.useProgram(PF.p); gl.uniformMatrix4fv(PF.u.M, false, M); gl.uniform1f(PF.u.k, FOVk() * px / 2); poeRelevo(PF.u, kr); gl.uniform4f(PF.u.c, rgb[0], rgb[1], rgb[2], alfa);
+      gl.bindVertexArray(g.v); gl.drawArrays(gl.TRIANGLES, 0, quantos);
+      gl.useProgram(PL.p); gl.bindVertexArray(solto.v); gl.bindBuffer(gl.ARRAY_BUFFER, solto.b);
+    }
+    /* P: pontos [x, y, z] sem relevo, que não mudam */
+    function risco(M, kr, P, px, rgb, alfa, ate) {
+      if (P.length < 2) return;
+      var g = grava(P, function () {
+        var V = [], ant = null, n = P.length, i;
+        for (i = 0; i < n; i++) {
+          var a = P[Math.max(0, i - 1)], b = P[Math.min(n - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1, x = P[i][0], y = P[i][1], z = P[i][2] || 0, nx = -dy / L, ny = dx / L;
+          if (ant) V.push(ant[0], ant[1], ant[2], ant[3], ant[4], ant[0], ant[1], ant[2], -ant[3], -ant[4], x, y, z, -nx, -ny, ant[0], ant[1], ant[2], ant[3], ant[4], x, y, z, -nx, -ny, x, y, z, nx, ny);
+          ant = [x, y, z, nx, ny];
+        }
+        return { V: V, A: mede(P) };
+      });
+      var q = g.n;
+      if (ate != null && ate < 1) { var lim = g.A[g.A.length - 1] * ate, j = 0; while (j < g.A.length - 1 && g.A[j + 1] <= lim) j++; q = j * 6; }
+      if (q) pinta(g, q, M, kr, px, rgb, alfa);
+    }
+    function mancha(M, kr, anel, z, rgb, alfa) {
+      var g = grava(anel, function () { var V = []; triangula(anel).t.forEach(function (j) { V.push(anel[j][0], anel[j][1], z, 0, 0); }); return { V: V }; });
+      pinta(g, g.n, M, kr, 0, rgb, alfa);
+    }
     function FOVk() { return 2 * Math.tan(FOV / 2) / H; }
     function disco(M, p, px) { var V = [], r = projeta(M, p)[2] * FOVk() * px, i, n = 28, z = p[2] || 0; for (i = 0; i < n; i++) { var a = i / n * 6.28319, b = (i + 1) / n * 6.28319; V.push(p[0], p[1], z, 1, p[0] + Math.cos(a) * r, p[1] + Math.sin(a) * r, z, 1, p[0] + Math.cos(b) * r, p[1] + Math.sin(b) * r, z, 1); } return V; }
 
-    function etiqueta(id, texto, lote) { var e = etiq[id]; if (!e) { e = etiq[id] = document.createElement("span"); e.className = "arte-etq maq-etq" + (lote ? " lote" : ""); cena.appendChild(e); } if (e.textContent !== texto) e.textContent = texto; return e; }
+    function etiqueta(id, texto, lote) { var e = etiq[id]; if (!e) { e = etiq[id] = document.createElement("span"); e.className = "arte-etq maq-etq" + (lote ? " lote" : ""); cena.appendChild(e); } if (e.textContent !== texto) { e.textContent = texto; e._w = 0; } return e; }
     function poe(M, id, p, alfa) {
-      var e = etiq[id]; if (!e) return; var q = projeta(M, p), w = e.offsetWidth / 2 + 6, x = Math.max(w, Math.min(W - w, q[0] * W)), y = Math.max(e.offsetHeight + 24, q[1] * H);
+      var e = etiq[id]; if (!e) return; if (!e._w) { e._w = e.offsetWidth; e._h = e.offsetHeight; }   // medir a cada quadro obrigava o navegador a recalcular a página
+      var q = projeta(M, p), w = e._w / 2 + 6, x = Math.max(w, Math.min(W - w, q[0] * W)), y = Math.max(e._h + 24, q[1] * H);
       e.style.transform = "translate(" + x.toFixed(1) + "px," + y.toFixed(1) + "px) translate(-50%,-100%) translateY(-16px)"; e.style.opacity = alfa;
     }
 
@@ -239,21 +315,22 @@ var g = cab.relevo, alt = null;
       }
       var c0 = [cam.x, cam.y, 0], S = vista([c0[0] + luz[0], c0[1] + luz[1] - (Math.hypot(luz[0], luz[1]) < .01 ? .01 : 0), luz[2]], c0), F = R * 2.2;
       S = vezes([1 / R, 0, 0, 0, 0, 1 / R, 0, 0, 0, 0, -1 / F, 0, 0, 0, 0, 1], S);
-      var ch = [cam.x, cam.y, cam.d, zs, luz[0], luz[1], luz[2]].map(function (v) { return v.toFixed(2); }).join();
+      var ch = [luz[0], luz[1], luz[2]].map(function (v) { return v.toFixed(3); }).join();
       gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.depthMask(true); gl.bindVertexArray(vao);
-      if (ch !== chaveS) {
-        chaveS = ch; gl.bindFramebuffer(gl.FRAMEBUFFER, quadroS); gl.viewport(0, 0, TS, TS); gl.clear(gl.DEPTH_BUFFER_BIT); gl.useProgram(PS.p);
+      var g_ = feita, passou = !g_ || ch !== chaveS || Math.hypot(cam.x - g_.x, cam.y - g_.y) > R * .012 || Math.abs(cam.d / g_.d - 1) > .012 || (k >= 1 && (cam.x !== g_.x || cam.y !== g_.y || cam.d !== g_.d));
+      if (passou) {
+        chaveS = ch; feita = { x: cam.x, y: cam.y, d: cam.d, S: S }; gl.bindFramebuffer(gl.FRAMEBUFFER, quadroS); gl.viewport(0, 0, TS, TS); gl.clear(gl.DEPTH_BUFFER_BIT); gl.useProgram(PS.p);
         gl.uniformMatrix4fv(PS.u.S, false, S); gl.uniform1f(PS.u.zs, zs); gl.uniform1f(PS.u.laje, laje); gl.uniform1f(PS.u.massa, massa); poeRelevo(PS.u, kr); gl.drawArrays(gl.TRIANGLES, 0, malha.n); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       }
       gl.viewport(0, 0, tela.width, tela.height); gl.clearColor(C.papel[0], C.papel[1], C.papel[2], 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-      gl.useProgram(P1.p); var u = P1.u; gl.uniformMatrix4fv(u.M, false, M); gl.uniformMatrix4fv(u.S, false, S); gl.uniform1f(u.zs, zs); gl.uniform1f(u.laje, laje); gl.uniform1f(u.massa, massa); poeRelevo(u, kr); gl.uniform2f(u.tela, tela.width, tela.height);
+      gl.useProgram(P1.p); var u = P1.u; gl.uniformMatrix4fv(u.M, false, M); gl.uniformMatrix4fv(u.S, false, feita.S); gl.uniform1f(u.zs, zs); gl.uniform1f(u.laje, laje); gl.uniform1f(u.massa, massa); poeRelevo(u, kr); gl.uniform2f(u.tela, tela.width, tela.height);
       ["papel", "chao", "topo", "lado", "lado2", "terra"].forEach(function (n) { gl.uniform3fv(u[n], C[n]); }); gl.uniform3fv(u.luz, luz); gl.uniform3fv(u.tom, tom); gl.uniform1f(u.forte, forte * (s ? s.forca : 0)); gl.uniform4fv(u.aceso, aceso);
-      gl.uniform4f(u.foco, cam.x, cam.y, R * .98, 0); gl.uniform1f(u.tx, 1 / TS); gl.uniform1f(u.vies, .0016); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, sombra); gl.uniform1i(u.mapa, 0);
+      gl.uniform4f(u.foco, cam.x, cam.y, R * .98, 0); gl.uniform1f(u.tx, 1 / TS); gl.uniform1f(u.vies, .0016); gl.uniform1f(u.leve, nivel ? 1 : 0); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, sombra); gl.uniform1i(u.mapa, 0);
       gl.drawArrays(gl.TRIANGLES, 0, malha.n);
 
       gl.useProgram(PL.p); gl.uniformMatrix4fv(PL.u.M, false, M); gl.bindVertexArray(solto.v); gl.bindBuffer(gl.ARRAY_BUFFER, solto.b);
       gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
-      op.quadro({ M: M, sol: s, az: cam.az, el: cam.el, peq: peq, dt: dt, gl: gl, cor: C, W: W, H: H, zs: zs, cab: cab, t: t, passado: Math.max(0, t - desde), aceso: aceso, d: cam.d, forma: forma, fita: fita, disco: disco, chao: function (p) { return noChao(p, cam.d); }, etiqueta: etiqueta, poe: poe, triangula: triangula }, p, passo);
+      op.quadro({ M: M, sol: s, az: cam.az, el: cam.el, peq: peq, dt: dt, gl: gl, cor: C, W: W, H: H, zs: zs, cab: cab, t: t, passado: Math.max(0, t - desde), aceso: aceso, d: cam.d, forma: forma, fita: fita, disco: disco, risco: function (P, px, rgb, alfa, ate) { risco(M, kr, P, px, rgb, alfa, ate); }, mancha: function (anel, z, rgb, alfa) { mancha(M, kr, anel, z, rgb, alfa); }, reenquadra: function () { p.cam = null; if (cam) { de = { x: cam.x, y: cam.y, d: cam.d }; desde = t; } }, chao: function (p) { return noChao(p, cam.d); }, etiqueta: etiqueta, poe: poe, triangula: triangula }, p, passo);
       gl.bindVertexArray(null);
     }
 
@@ -268,18 +345,27 @@ var g = cab.relevo, alt = null;
     }
     var visivel = false, rodando = 0, pronta = 0;
     function quadro(t) {
-      if (!visivel || document.hidden || !vivo) { rodando = 0; return; }
+      if (!visivel || document.hidden || !vivo || (pronta && dorme)) { rodando = 0; return; }
       if (t > pausado && t - desde > (op.dura || 6500)) vai((passo + 1) % passos.length, t);
+      /* saindo de cena (.fora) ou só aquecida (dorme): fica o último desenho, sem gastar quadro */
+      if (pronta && fig.classList.contains("fora")) { antes = 0; rodando = requestAnimationFrame(quadro); return; }
+      if (feito !== nivel) tamanho();
+      /* mais de 1 quadro perdido a cada 5, em duas medidas seguidas: desce um nível */
+      if (antes && !dorme) { medidos++; if (t - antes > 22) lentos++; if (medidos >= 45) { ruins = lentos > 9 ? ruins + 1 : 0; if (ruins >= 2 && nivel < 3) { nivel++; ruins = 0; tamanho(); } medidos = lentos = 0; } }
       if (W) { desenha(t); if (!pronta) { pronta = 1; fig.classList.add("maq-pronta"); } } rodando = requestAnimationFrame(quadro);   // só aparece depois do primeiro desenho
     }
-    function liga() { if (!rodando && vivo && visivel && !document.hidden) { var t = performance.now(); if (antes && desde < antes) desde += t - antes; antes = t;   /* vai() chamado com a cena parada já gravou um desde recente: somar o tempo parado jogava a câmera para longe (tela branca) */ rodando = requestAnimationFrame(quadro); } }
+    function liga() { if (!rodando && vivo && visivel && !document.hidden && !(pronta && dorme)) { var t = performance.now(); if (antes && desde < antes) desde += t - antes; antes = t;   /* vai() chamado com a cena parada já gravou um desde recente: somar o tempo parado jogava a câmera para longe (tela branca) */ rodando = requestAnimationFrame(quadro); } }
 
     function comeca() {
-      fetch(op.url).then(function (r) { if (!r.ok) throw r.status; return r.arrayBuffer(); }).then(function (d) {
-        var L = le(d, op.cidade); cab = L.cab; malha = L.malha; alt = L.alt; passos = op.passos(cab); monta(); tamanho();
+      if (comecou) return; comecou = true;
+      fetch(op.url).then(function (r) { if (!r.ok) throw r.status; return r.arrayBuffer(); }).then(function (d) { return desempacota(d, op.cidade); }).then(function (L) {
+        cab = L.cab; malha = L.malha; alt = L.alt; return compila().then(function () { passos = op.passos(cab); monta(); tamanho();
         [].forEach.call(abas, function (b, i) { b.addEventListener("click", function () { var t = performance.now(); pausado = t + 14000; if (i !== passo) vai(i, t); }); });
-        vivo = true; antes = 0; vai(0, performance.now(), true); liga();
+        vivo = true; antes = 0; vai(0, performance.now(), true);
+        if (dorme && W) { desenha(performance.now()); pronta = 1; fig.classList.add("maq-pronta"); antes = 0; }
+        liga();
         new ResizeObserver(tamanho).observe(cena);
+        });
       }).catch(function (e) { console.warn("maquete", e); fig.classList.add("maq-sem"); });
     }
     tela.addEventListener("webglcontextlost", function (e) { e.preventDefault(); vivo = false; });
@@ -287,6 +373,11 @@ var g = cab.relevo, alt = null;
     var perto = new IntersectionObserver(function (e) { if (e[e.length - 1].isIntersecting) { perto.disconnect(); comeca(); } }, { rootMargin: "700px 0px" }); perto.observe(fig);
     new IntersectionObserver(function (e) { visivel = e[e.length - 1].isIntersecting; liga(); }, { threshold: .05 }).observe(fig);
     document.addEventListener("visibilitychange", liga);
+    return {
+      /* baixa, monta e desenha uma vez antes de ser pedida, para a primeira troca não engasgar */
+      aquece: function () { dorme = true; perto.disconnect(); comeca(); },
+      acorda: function () { if (dorme) { dorme = false; antes = 0; desde = performance.now(); fig.recomeca = true; liga(); } }
+    };
   };
   window.Maquete.suaviza = suaviza; window.Maquete.mede = mede;
 })();

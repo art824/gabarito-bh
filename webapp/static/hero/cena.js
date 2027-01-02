@@ -58,21 +58,31 @@
     });
     for (k = 0; k < n; k++) F[k] = k % N;
     var viz = [-1, 1, -N, N];
-    for (it = 0; it < 220; it++) for (j = 1; j < N - 1; j++) for (i = 1; i < N - 1; i++) {
-      k = j * N + i; if (cheio[k]) continue; var s = 0, m = 0;
-      for (var w = 0; w < 4; w++) if (!cheio[k + viz[w]]) { s += F[k + viz[w]]; m++; }
-      if (m) F[k] += 1.8 * (s / m - F[k]);
-    }
+    function velocidades() {
     for (j = 1; j < N - 1; j++) for (i = 1; i < N - 1; i++) {
       k = j * N + i; if (cheio[k]) continue;
       U[k] = ((cheio[k + 1] ? 0 : F[k + 1] - F[k]) + (cheio[k - 1] ? 0 : F[k] - F[k - 1])) / 2;
       V[k] = ((cheio[k + N] ? 0 : F[k + N] - F[k]) + (cheio[k - N] ? 0 : F[k] - F[k - N])) / 2;
     }
-    var fios = [];
-    function nasce(f) { var t = 0, u, v; do { u = 14 + Math.random() * (N - 28); v = 22 + Math.random() * (N - 44); } while (cheio[(v | 0) * N + (u | 0)] && ++t < 30); f.u = u; f.v = v; f.id = 0; f.vida = 1.6 + Math.random() * 2.4; f.r = []; }
     for (i = 0; i < quantos; i++) { fios.push({}); nasce(fios[i]); fios[i].id = Math.random() * fios[i].vida; }
+    T = new Float32Array(quantos * 25 * 24);
+    }
+    var fios = [], T = null, falta = 220;
+    function resolve(ms) {   // o cálculo do ar vai em fatias curtas, entre um quadro e outro
+      var ate = performance.now() + ms;
+      for (; falta && performance.now() < ate; falta--) for (j = 1; j < N - 1; j++) for (i = 1; i < N - 1; i++) {
+        k = j * N + i; if (cheio[k]) continue; var s = 0, m = 0;
+        for (var w = 0; w < 4; w++) if (!cheio[k + viz[w]]) { s += F[k + viz[w]]; m++; }
+        if (m) F[k] += 1.8 * (s / m - F[k]);
+      }
+      if (falta) { setTimeout(function () { resolve(5); }, 16); return; }
+      velocidades();
+    }
+    function nasce(f) { var t = 0, u, v; do { u = 14 + Math.random() * (N - 28); v = 22 + Math.random() * (N - 44); } while (cheio[(v | 0) * N + (u | 0)] && ++t < 30); f.u = u; f.v = v; f.id = 0; f.vida = 1.6 + Math.random() * 2.4; f.r = []; }
+    resolve(3);
     return function (c, alfa, z) {   // anda e desenha: rastro que afina e some na cauda
-      var T = [], larg = 2 * Math.tan(.25) / c.H * 2.1;
+      if (!T) return; var o_ = 0, larg = 2 * Math.tan(.25) / c.H * 2.1;
+      function poe6(x, y, al) { T[o_++] = x; T[o_++] = y; T[o_++] = z; T[o_++] = al; }
       fios.forEach(function (f) {
         var k = (f.v | 0) * N + (f.u | 0), u = U[k], v = V[k], m = Math.hypot(u, v);
         f.id += c.dt;
@@ -85,11 +95,11 @@
         for (var i = 0; i < L; i++) {
           var p = f.r[i], o = f.r[Math.max(0, i - 1)], s = f.r[Math.min(L - 1, i + 1)], ex = s[0] - o[0], ey = s[1] - o[1], l = Math.hypot(ex, ey) || 1, t = i / (L - 1), h = r * (.35 + .65 * t);
           var at = [p[0] - ey / l * h, p[1] + ex / l * h, p[0] + ey / l * h, p[1] - ex / l * h, a * t];
-          if (ant) T.push(ant[0], ant[1], z, ant[4], ant[2], ant[3], z, ant[4], at[2], at[3], z, at[4], ant[0], ant[1], z, ant[4], at[2], at[3], z, at[4], at[0], at[1], z, at[4]);
+          if (ant) { poe6(ant[0], ant[1], ant[4]); poe6(ant[2], ant[3], ant[4]); poe6(at[2], at[3], at[4]); poe6(ant[0], ant[1], ant[4]); poe6(at[2], at[3], at[4]); poe6(at[0], at[1], at[4]); }
           ant = at;
         }
       });
-      c.forma(T, [.13, .32, .47], 1);
+      c.forma(T.subarray(0, o_), [.13, .32, .47], 1);
     };
   }
   function bola(c, p, px, cor, alfa) {   // disco de frente para a câmera
@@ -171,12 +181,12 @@
     function denso(P) { var S = [[P[0][0], P[0][1], 14]], i, j; for (i = 1; i < P.length; i++) { var a = P[i - 1], b = P[i], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 60)); for (j = 1; j <= n; j++) S.push([a[0] + (b[0] - a[0]) * j / n, a[1] + (b[1] - a[1]) * j / n, 14]); } return S; }
     function marca(c, f) { var q = c.chao(LOTE); c.forma(c.disco(c.M, q, 10), c.cor.papel, f); c.forma(c.disco(c.M, q, 7), c.cor.terra, f); c.etiqueta("lote", "O lote", true); c.poe(c.M, "lote", q, f); }
     if (k === "transporte") {
-      var D = cab.destinos.slice(0, 2), R = []; D.forEach(function (d) { d.seg.forEach(function (s) { R.push({ d: d, P: denso(window.Maquete.suaviza(s, 60, 2)) }); }); });
+      var D = cab.destinos.slice(0, 2), R = []; D.forEach(function (d) { d.seg.forEach(function (s) { R.push({ d: d, P: denso(window.Maquete.suaviza(s, 60, 2)) }); }); });   // denso: altura 14, o relevo entra na placa de vídeo
       p.pontos = [LOTE].concat(D.map(function (d) { return [d.p[0], d.p[1], 0]; }));
       p.quadro = function (c, f) {
         c.gl.disable(c.gl.DEPTH_TEST);
-        R.forEach(function (r) { var P = r.P.map(c.chao), u = Math.min(1, Math.max(0, (c.passado - 500) / 1800)); linha(c, P, 8, c.cor.papel, f, u); linha(c, P, 4.5, null, f, u);
-          if (u >= 1) { var i = Math.floor(((c.t / 5200) % 1) * (P.length - 1)); c.forma(c.disco(c.M, P[i], 6.5), c.cor.tinta, f); c.forma(c.disco(c.M, P[i], 4), c.cor.papel, f); } });
+        R.forEach(function (r) { var u = Math.min(1, Math.max(0, (c.passado - 500) / 1800)); c.risco(r.P, 8, c.cor.papel, f, u); c.risco(r.P, 4.5, c.cor.terra, f, u);
+          if (u >= 1) { var q = c.chao(r.P[Math.floor(((c.t / 5200) % 1) * (r.P.length - 1))]); c.forma(c.disco(c.M, q, 6.5), c.cor.tinta, f); c.forma(c.disco(c.M, q, 4), c.cor.papel, f); } });
         D.forEach(function (d, i) { var q = c.chao([d.p[0], d.p[1], 14]); c.forma(c.disco(c.M, q, 6), c.cor.terra, f); c.etiqueta("d" + i, d.n + " · " + d.min + " min"); c.poe(c.M, "d" + i, q, c.passado > 1800 ? f : 0); });
         marca(c, f);
       };
@@ -185,20 +195,22 @@
       p.pontos = [[-2600, -2200, 0], [2900, -2200, 0], [-2600, 2000, 0], [2900, 2000, 0]];
       p.quadro = function (c, f) {
         if (!mercado) return; c.gl.disable(c.gl.DEPTH_TEST);
-        mercado.bairros.forEach(function (b) { b.a.forEach(function (anel) { var P = anel.map(function (q) { return c.chao([q[0], q[1], 16]); });
-          if (b.n === mercado.meu) { var T = c.triangula(anel), V = []; T.t.forEach(function (j) { V.push(P[j][0], P[j][1], P[j][2], 1); }); c.forma(V, c.cor.terra, .62 * f); }
-          linha(c, P, 1.6, c.cor.tinta, .55 * f); }); });
+        mercado.bairros.forEach(function (b) { b.a.forEach(function (anel) {
+          if (b.n === mercado.meu) c.mancha(anel, 16, c.cor.terra, .62 * f);
+          c.risco(anel.z || (anel.z = anel.map(function (q) { return [q[0], q[1], 16]; })), 1.6, c.cor.tinta, .55 * f); }); });
         c.etiqueta("lote", "Floresta", true); c.poe(c.M, "lote", c.chao(LOTE), f);
       };
     }
     if (k === "encontrar") {   // as 9 regionais de verdade; a Centro-Sul acesa, com o número do quadro "Explorar a cidade"
       p.pontos = [[-12500, -9000, 0], [3500, -9000, 0], [-12500, 14000, 0], [3500, 14000, 0]];
+      var ajusta = function () { p.ok = 1; var xs = [], ys = []; regionais.forEach(function (r) { r.aneis.forEach(function (a) { a.forEach(function (q) { xs.push(q[0]); ys.push(q[1]); }); }); }); var x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs), y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys); p.pontos = [[x0, y0, 0], [x1, y0, 0], [x0, y1, 0], [x1, y1, 0]]; };
+      if (regionais) ajusta();   // já chegou: a câmera voa direto para o enquadramento certo
       p.quadro = function (c, f) {
-        if (!regionais) return; if (!p.ok) { p.ok = 1; var xs = [], ys = []; regionais.forEach(function (r) { r.aneis.forEach(function (a) { a.forEach(function (q) { xs.push(q[0]); ys.push(q[1]); }); }); }); var x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs), y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys); p.pontos = [[x0, y0, 0], [x1, y0, 0], [x0, y1, 0], [x1, y1, 0]]; p.cam = null; return; }
+        if (!regionais) return; if (!p.ok) { ajusta(); c.reenquadra(); return; }
         c.gl.disable(c.gl.DEPTH_TEST);
         regionais.forEach(function (r) { var cs = r.nome === "CENTRO-SUL"; r.aneis.forEach(function (a) {
-          if (cs) { var P0 = a.map(function (q) { return c.chao([q[0], q[1], 40]); }), T = c.triangula(a), V = []; T.t.forEach(function (j) { V.push(P0[j][0], P0[j][1], P0[j][2], 1); }); c.forma(V, c.cor.terra, .75 * f); }
-          linha(c, fecha(a, 0).map(function (q) { return c.chao([q[0], q[1], 40]); }), 1.8, c.cor.tinta, .7 * f, Math.min(1, c.passado / 1400));
+          if (cs) c.mancha(a, 40, c.cor.terra, .75 * f);
+          c.risco(a.z || (a.z = fecha(a, 40)), 1.8, c.cor.tinta, .7 * f, Math.min(1, c.passado / 1400));
           if (cs && a.length > 20) { var mx = 0, my = 0; a.forEach(function (q) { mx += q[0] / a.length; my += q[1] / a.length; }); c.etiqueta("cs", "Centro-Sul 23%", true); c.poe(c.M, "cs", c.chao([mx, my, 40]), f); }
         }); });
       };
@@ -218,7 +230,7 @@
     var base = "/static/home/", atual = "a-ficha", figs = {}, pronta = {}, some = 0, espera = 0;
     function cena(cidade) {
       var nome = cidade ? "c" : "q"; if (figs[nome]) return figs[nome];
-      var chaves = cidade ? CIDADE : QUADRA, f = figs[nome] = figura(raiz, cidade, chaves), passos = [], entrou = 0, ultimo = null;
+      var chaves = cidade ? CIDADE : QUADRA, f = figs[nome] = figura(raiz, cidade, chaves), passos = [], entrou = 0, ultimo = null, sai = null;
       var cfg = {
         url: bin(cidade ? "t3d" : "p3d", cidade ? "cidade3d.bin" : "perto3d.bin"), cidade: cidade, az: cidade ? -1.22 : -Math.PI / 2 - .42, el: cidade ? .9 : .7, perto: cidade ? 900 : 170, raio: cidade ? .85 : .9, viagem: 1700, dura: 1e12,
         livre: function (p, W, H) { return op.livre(W, H, p.k); },
@@ -228,7 +240,15 @@
           return passos;
         },
         troca: function () {},
-        quadro: function (c, p) { if (p !== ultimo) { ultimo = p; entrou = c.t; [].forEach.call(f.querySelectorAll(".maq-etq"), function (e) { e.style.opacity = 0; }); } var s = c.passado; c.passado = c.t - entrou; p.quadro(c, Math.min(1, c.passado / 500)); c.passado = s; }
+        quadro: function (c, p) {
+          if (f.recomeca) { f.recomeca = false; ultimo = null; }
+          if (p !== ultimo) { sai = ultimo; ultimo = p; entrou = c.t; }
+          var s = c.passado, n = c.t - entrou;
+          if (sai) {   // o desenho anterior se apaga em vez de sumir de um quadro para o outro
+            if (n < 300) { c.passado = 1e5; var sol_ = c.sol; c.sol = null; sai.quadro(c, 1 - n / 300); c.sol = sol_; c.gl.enable(c.gl.DEPTH_TEST); }
+            else { sai = null; [].forEach.call(f.querySelectorAll(".maq-etq"), function (e) { e.style.opacity = 0; }); }
+          }
+          c.passado = n; p.quadro(c, Math.min(1, n / 500)); c.passado = s; }
       };
       if (cidade) { cfg.massa = function (d) { return Math.min(1, Math.max(0, (d - 5000) / 7000)); }; cfg.relevo = function (d) { return Math.min(3.4, Math.max(1, .4 + d / 5500)); }; cfg.zs = function (d) { return Math.min(3, Math.max(1, .5 + d / 6000)); };
         if (!mercado) fetch(base + "mercado.json").then(function (r) { return r.json(); }).then(function (j) { mercado = j; }).catch(function () {});
@@ -236,7 +256,7 @@
           var LAT = -19.912494, LON = -43.931667, KX = 111320 * Math.cos(LAT * Math.PI / 180), KY = 110540;
           regionais = j.regionais.map(function (r) { return { nome: r.nome, aneis: r.aneis.map(function (a) { return a.filter(function (_, i) { return i % 3 === 0; }).map(function (q) { return [(q[0] - LON) * KX, (q[1] - LAT) * KY]; }); }) }; });
         }).catch(function () {}); }
-      window.Maquete(f, cfg);
+      f.maq = window.Maquete(f, cfg);
       return f;
     }
     /* a cena antiga só sai depois que a nova desenhou (a cidade ainda está baixando na primeira vez): nunca fica em branco */
@@ -250,13 +270,20 @@
       if (!TXT[k]) return;
       if (k === "estudos") pedeVento();
       var cidade = CIDADE.indexOf(k) >= 0, f = cena(cidade), outra = figs[cidade ? "q" : "c"];
-      atual = k; f.style.display = ""; void f.offsetWidth; troca(f, outra);
+      atual = k; f.style.display = ""; f.style.visibility = ""; if (f.maq) f.maq.acorda(); void f.offsetWidth; troca(f, outra);
       var b = f.querySelectorAll(".arte-abas button")[(cidade ? CIDADE : QUADRA).indexOf(k)]; b.click();
       var n = raiz.parentNode.querySelector(".hnum");
       if (n) { n.classList.add("troca"); setTimeout(function () { var t = TXT[atual]; n.innerHTML = "<b></b><span></span>" + (t[2] ? "<small></small>" : ""); n.querySelector("b").textContent = t[0]; n.querySelector("span").textContent = t[1]; if (t[2]) n.querySelector("small").textContent = t[2]; n.classList.remove("troca"); }, 260); }
       if (op.aoMostrar) op.aoMostrar(k);
     }
-    return { vai: vai, k: function () { return atual; } };
+    /* a cidade é montada no primeiro momento de folga, escondida, e só então esperar ser chamada */
+    function aquece() {
+      if (figs.c) return;
+      var f = cena(true); if (!f.maq) return;
+      f.classList.add("fora"); f.style.visibility = "hidden"; f.style.display = ""; f.maq.aquece();
+      (function pronta() { if (f.style.visibility !== "hidden") return; if (f.classList.contains("maq-pronta") || f.classList.contains("maq-sem")) f.style.display = "none"; else setTimeout(pronta, 200); })();
+    }
+    return { vai: vai, aquece: aquece, k: function () { return atual; } };
   };
 
   /* assuntos: passar o mouse mostra no 3D; clicar rola suave até o quadro que explica. Sozinho, troca a cada 5,5 s. */
@@ -303,6 +330,8 @@
     /* os dados da cidade já ficam no cache: a primeira troca para Transporte não espera o download */
     setTimeout(function () { [bin("t3d", "cidade3d.bin"), "/static/home/mercado.json", "/static/onde-regionais.json", "/static/vento_bh.json"].forEach(function (u) { fetch(u).catch(function () {}); }); }, 2500);
     new IntersectionObserver(function (e) { visivel = e[e.length - 1].isIntersecting; }, { threshold: .2 }).observe(hero);
+    var ocioso = window.requestIdleCallback || function (f) { setTimeout(f, 200); };
+    setTimeout(function () { ocioso(function () { pedeVento(); cenas.aquece(); }, { timeout: 2000 }); }, 2800);
     var api = { vaiAte: vaiAte, segura: function () { parado = Date.now() + 30000; } };
     if (semGiro) return api;   // quem chama escolhe a cena (4: rolagem; 5: antes e agora)
     cenas.vai(ordem[0]);
